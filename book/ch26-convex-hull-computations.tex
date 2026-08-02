@@ -1,0 +1,527 @@
+\chapter{Convex Hull Computations}
+\label{chapter-26-convex-hull-computations}
+
+\section{Introduction}
+\label{ch26-introduction}
+
+Computing the convex hull of a finite point set is the most classical
+problem of computational geometry. Given \(n\) points in \(\mathbb{R}^d\),
+the \textbf{convex hull problem} asks for the vertices of their convex
+hull together with the incidence structure of its faces. In the plane
+the problem is fully understood: optimal algorithms exist, the lower
+bound is classical, and every textbook presents a handful of elegant
+solutions. In higher dimensions the situation is subtler, because the
+hull itself can have superlinear combinatorial complexity, and the
+analysis of output-sensitive and randomized algorithms occupies a
+substantial literature.
+
+This chapter develops the planar theory in detail---the
+\(\Omega(n \log n)\) lower bound, Graham's scan, Jarvis's march,
+Chan's optimal output-sensitive algorithm---and surveys the
+higher-dimensional landscape, where lifting, polarity, and the upper
+bound theorem of Chapter~\ref{chapter-15-convex-polytopes} govern
+everything. Throughout we use the computational model of exact
+arithmetic on real inputs, referring to
+Chapter~\ref{chapter-45-robust-geometric-computation} for the numerical
+issues that arise in practice.
+
+\section{The Planar Problem}
+\label{ch26-planar}
+
+\begin{definition}
+Let \(P = \{p_1,\dots,p_n\} \subset \mathbb{R}^2\) be a finite point set.
+The \textbf{convex hull} is
+\[
+\operatorname{conv}(P) = \Big\{ \sum_{i=1}^n \lambda_i p_i :
+\lambda_i \ge 0,\ \sum_i \lambda_i = 1 \Big\},
+\]
+the smallest convex set containing \(P\). A point \(p \in P\) is
+\textbf{extreme} if \(p \notin \operatorname{conv}(P \setminus \{p\})\).
+The \textbf{convex hull problem} asks for the cyclic sequence of extreme
+points of \(P\), in clockwise order.
+\end{definition}
+
+The convex hull of a planar point set is a convex polygon whose vertices
+are extreme points. The number \(h\) of hull vertices can be as small as
+3 and as large as \(n\), and this bimodality is the source of both the
+classical lower bound and of the output-sensitive algorithms of
+Section~\ref{ch26-output-sensitive}.
+
+\begin{theorem}[Lower bound for planar hulls]
+\label{thm:ch26-lower-bound}
+In the algebraic decision tree model, any algorithm that computes the
+convex hull of \(n\) planar points in general position and outputs its
+\(h\) extreme points in cyclic order requires \(\Omega(n \log n)\)
+operations. This bound holds even when \(h\) is known to be small.
+\end{theorem}
+
+\begin{proof}
+We reduce sorting to hull computation. Given \(n\) real numbers
+\(x_1,\dots,x_n\), map them to the points
+\(p_i = (x_i, x_i^2)\) on the parabola \(y = x^2\). The parabola is
+strictly convex, so every \(p_i\) is extreme and the hull is the ordered
+sequence of all \(n\) points. Reading off the cyclic order of the hull
+vertices yields the sorted order of the \(x_i\), because the cyclic order
+along a strictly convex curve agrees with the order along the parabola,
+which is the sorted order of the \(x\)-coordinates. Since sorting
+\(n\) numbers requires \(\Omega(n \log n)\) comparisons, so does
+computing the hull. The claim that the bound holds even for small \(h\)
+follows from the same reduction restricted to inputs with \(h = n\) (the
+worst case); in the output-sensitive model the natural parameter is
+\(h\) and the bound becomes \(\Omega(n \log h)\), which we revisit in
+Section~\ref{ch26-output-sensitive}.
+\end{proof}
+
+\begin{remark}
+\label{rem:ch26-lower-bound-remark}
+The parabola reduction is why a hull algorithm with running time
+\(O(n \log n)\) is optimal in the comparison model. If one only asks for
+the \emph{set} of extreme points without the cyclic order, the lower
+bound no longer applies in general, but the ordering information is what
+geometric applications consume, and no asymptotically faster
+set-only algorithm is known.
+\end{remark}
+
+\section{Classical Algorithms}
+\label{ch26-classical}
+
+Two classical algorithms attain the \(O(n \log n)\) bound: the
+\textbf{Graham scan} and the \textbf{monotone chain} (Andrew's
+algorithm). Both sort the points and then perform a stack-based scan that
+keeps the current hull, discarding reflex vertices.
+
+\begin{theorem}[Monotone chain]
+\label{thm:ch26-monotone-chain}
+The monotone chain algorithm computes the convex hull of \(n\) planar
+points in \(O(n \log n)\) time and \(O(n)\) space. The output is correct
+for inputs in general position and for arbitrary inputs with collinear
+points (with a suitable tie-breaking convention).
+\end{theorem}
+
+\begin{proof}
+After sorting the points lexicographically, the algorithm builds the
+lower hull by scanning left to right and maintaining a stack \(S\) with
+the invariant that consecutive stack elements are connected by edges of
+the final lower hull of the prefix seen so far. When a new point \(p\)
+arrives, the last point of the stack is a reflex vertex (a right turn)
+if and only if the orientation of the last two stack points and \(p\) is
+clockwise; such a vertex cannot be on the lower hull, because the hull of
+a convex set is locally left-turning, and it is popped. Each point is
+pushed once and popped at most once, so the scan costs \(O(n)\) after
+the \(O(n \log n)\) sort. The upper hull is built symmetrically by a
+right-to-left scan. The two chains share the extreme points
+\(p_1, p_n\) and together form the boundary of the hull. The orientation
+test used is the sign of a \(3 \times 3\) determinant, which is exact;
+collinear boundary points are either retained or discarded according to
+the tie-breaking convention, and the hull is correct in either case.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\foreach \p/\lbl in {{(0,0)/p_1},{(1.5,0.8)/p_2},{(2.5,0.2)/p_3},{(3.6,1.2)/p_4},{(2.8,2.1)/p_5},{(1.2,2.0)/p_6},{(0.3,1.4)/p_7}}
+  \filldraw[black] \p circle (2pt) node[below,font=\scriptsize] {$\lbl$};
+\draw[thick] (0,0)--(1.5,0.8)--(2.5,0.2)--(3.6,1.2)--(2.8,2.1)--(1.2,2.0)--(0.3,1.4)--cycle;
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=0.9]
+\foreach \p in {(0,0),(1.5,0.8),(2.5,0.2),(3.6,1.2),(2.8,2.1),(1.2,2.0),(0.3,1.4),(2.0,0.9),(1.0,1.1)}
+  \filldraw[black] \p circle (2pt);
+\draw[thick] (0,0)--(2.5,0.2)--(3.6,1.2)--(2.8,2.1)--(0.3,1.4)--cycle;
+\node[below,font=\scriptsize] at (0,0) {start};
+\node[font=\scriptsize] at (1.2,2.4) {interior points};
+\end{tikzpicture}
+\caption{Left: a point set whose hull is computed by the monotone chain;
+the stack keeps the lower hull (thick) as it scans. Right: the final
+hull with the extreme points highlighted; the interior points are
+discarded by the orientation test.}
+\label{ch26-fig-hull}
+\end{figure}
+
+\begin{theorem}[Graham scan]
+\label{thm:ch26-graham}
+The Graham scan computes the convex hull of \(n\) planar points in
+\(O(n \log n)\) time: sort the points by polar angle around the lowest
+point, then scan the sorted order with a stack that maintains the hull,
+popping vertices where the turn is not left.
+\end{theorem}
+
+\begin{proof}
+Sorting by polar angle around the lowest point \(p_0\) orders the
+remaining points so that the hull boundary is a closed chain that
+visits them in angular order. The stack invariant is the same as in the
+monotone chain: after processing \(k\) points, the stack is the convex
+hull of the processed prefix in angular order, and a new point creates a
+right turn at the top of the stack if and only if the top point is no
+longer extreme. Each pop removes a point that is provably inside the
+convex hull of the current set (it lies on or below the segment between
+its two stack neighbors and the chain is convex), so the popped point can
+never reappear on the hull. Every point is pushed and popped at most
+once; the running time is the \(O(n \log n)\) sort followed by an
+\(O(n)\) scan.
+\end{proof}
+
+\begin{example}
+\label{ex:ch26-parabola}
+For the parabola construction of Theorem~\ref{thm:ch26-lower-bound} with
+\(n = 5\) points \((x_i, x_i^2)\), the monotone chain visits the points
+in sorted order of \(x_i\) and never pops a vertex: every consecutive
+triple is a left turn, because the parabola is strictly convex. The
+algorithm degenerates to a sort followed by a trivial scan, in agreement
+with the lower bound.
+\end{example}
+
+\section{Output-Sensitive Algorithms}
+\label{ch26-output-sensitive}
+
+When the number \(h\) of hull vertices is small, the \(\Omega(n \log n)\)
+sorting bound is wasteful. The \textbf{gift wrapping} (Jarvis march)
+algorithm computes the hull in \(O(nh)\) time by walking around the hull
+one vertex at a time.
+
+\begin{theorem}[Jarvis march]
+\label{thm:ch26-jarvis}
+The Jarvis march computes the convex hull of \(n\) planar points in
+general position in \(O(n h)\) time, where \(h\) is the number of hull
+vertices, using \(O(n)\) space.
+\end{theorem}
+
+\begin{proof}
+Start from the lexicographically smallest point \(p_0\), which is always
+extreme. Given the current hull vertex \(p_i\), the next hull vertex is
+the point \(p_{i+1}\) that minimizes the polar angle of the ray from
+\(p_i\), measured relative to the direction of arrival (equivalently, the
+point such that all other points lie to the left of the directed line
+\(p_i p_{i+1}\)). Scanning all \(n\) points costs \(O(n)\) and produces
+\(p_{i+1}\). Since each scan finds exactly one hull vertex and the walk
+terminates when it returns to \(p_0\), the total cost is \(O(nh)\).
+Correctness follows because a point \(q\) is a hull vertex if and only if
+there is a directed line through it with all of \(P\) on one side; the
+gift wrapping step maintains exactly this property at every step, and the
+maximal left-turning point is the unique next vertex.
+\end{proof}
+
+The algorithm of Chan merges the two strategies and achieves the optimal
+\(O(n \log h)\) bound.
+
+\begin{theorem}[Chan's algorithm]
+\label{thm:ch26-chan}
+For any \(n\), the convex hull of \(n\) planar points can be computed in
+\(O(n \log h)\) time, where \(h\) is the number of hull vertices. This
+is optimal in the decision tree model.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The algorithm guesses a value \(m\) for \(h\) and works in
+phases. In a phase with parameter \(m\): partition the points into
+\(\lceil n/m \rceil\) groups of size at most \(m\), compute the hull of
+each group with the monotone chain in \(O(n \log m)\) total time, and
+then perform a gift-wrapping pass over the hull, finding each next
+vertex \(p_{i+1}\) by locating the supporting vertex of each group hull
+via binary search. Locating the supporting vertex in one group costs
+\(O(\log m)\), so one gift-wrapping step costs
+\(O((n/m) \log m)\), and a full hull (at most \(m\) vertices) costs
+\(O(n \log m)\). If the phase completes before exhausting the budget
+\(c n \log m\), then \(m \ge h\) and the hull is correct; otherwise
+double \(m\) and retry. The doubling sequence runs for \(O(\log h)\)
+phases with geometrically growing \(m\), so the total cost is
+dominated by the last phase, \(O(n \log h)\). The lower bound
+\(\Omega(n \log h)\) holds even in the average case by an information
+argument generalizing Theorem~\ref{thm:ch26-lower-bound} (sorting \(n\)
+numbers whose largest \(h\) are "easy" still forces a branching tree of
+height \(\Omega(n \log h)\)).
+\end{proof}
+
+\begin{corollary}
+\label{cor:ch26-chan-optimal}
+In the decision tree model, the complexity of the planar convex hull
+problem, parameterized by the output size \(h\), is exactly
+\(\Theta(n \log h)\).
+\end{corollary}
+
+\begin{proof}
+The upper bound is Theorem~\ref{thm:ch26-chan} and the lower bound is
+established in its proof.
+\end{proof}
+
+\begin{remark}
+\label{rem:ch26-chan-remarks}
+Chan's algorithm is also practical: the constants are small, the binary
+searches are simple, and the doubling of the guess \(m\) loses at most a
+constant factor. The same high-level scheme yields optimal
+output-sensitive algorithms for the \emph{lower envelope} and other
+geometric optimization problems, and it prefigures the
+guess-and-certify methodology used throughout the randomized algorithms
+of Chapter~\ref{chapter-44-randomization-derandomization}.
+\end{remark}
+
+\section{Convex Hulls in Higher Dimensions}
+\label{ch26-higher-dimensions}
+
+In dimensions \(d \ge 3\) the hull can no longer be described by a
+cyclic sequence of vertices: it is a polytope with a full face lattice
+(Chapter~\ref{chapter-15-convex-polytopes}), and the combinatorial
+complexity of the output is the number of faces. The upper bound
+theorem governs this complexity.
+
+\begin{theorem}[Complexity of higher-dimensional hulls]
+\label{thm:ch26-higher-dim}
+The convex hull of \(n\) points in general position in \(\mathbb{R}^d\)
+has at most \(O\big(n^{\lfloor d/2 \rfloor}\big)\) faces, and this bound
+is tight: the cyclic polytope \(C_d(n)\) (the convex hull of \(n\) points
+on the moment curve \(t \mapsto (t, t^2, \dots, t^d)\)) achieves it.
+\end{theorem}
+
+\begin{proof}
+The number of facets is bounded by the upper bound theorem of McMullen
+(Theorem~\ref{thm:ubt} of Chapter~\ref{chapter-1-finite-point-configurations}),
+which gives the stated bound, and the cyclic polytopes are the equality
+cases. The total number of faces of all dimensions is at most the number
+of subsets of facets in a simplicial polytope, which is bounded by a
+polynomial in \(n^{\lfloor d/2\rfloor}\); since a face is determined by
+the set of facets containing it, the same order bound holds for the face
+lattice.
+\end{proof}
+
+\begin{theorem}[Randomized incremental hull, Clarkson--Shor and Seidel]
+\label{thm:ch26-incremental}
+For fixed \(d\), the convex hull of \(n\) points in \(\mathbb{R}^d\) can
+be computed by a randomized incremental algorithm in expected
+\(O\big(n^{\lfloor d/2\rfloor}\big)\) time, which is optimal in the
+worst case. The expected complexity of the conflict-graph variant is
+\(O(n \log n + n^{\lfloor d/2\rfloor})\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Insert points one at a time in random order. Maintain the
+current hull and a \emph{conflict graph} linking each uninserted point
+to the facets it sees (the facets that would be destroyed upon
+insertion). Inserting a point \(p\) requires walking through its conflict
+list to find the visible facets; those facets are deleted and replaced
+by the cone over the horizon of visibility, and each new facet inherits
+its conflict list from the old facets it replaces. The expected cost is
+the expected total number of destroyed facets over all insertion steps.
+By the Clarkson--Shor analysis, the probability that a facet survives
+until a given step is bounded by the sampling argument that yields the
+incremental bounds, and summing over all steps gives the displayed
+expectation. Optimality follows from Theorem~\ref{thm:ch26-higher-dim},
+since the output itself can have \(\Theta(n^{\lfloor d/2\rfloor})\)
+faces.
+\end{proof}
+
+\begin{remark}
+\label{rem:ch26-higher-dim-remarks}
+The dual formulation is equivalent: by polar duality, computing the
+convex hull of points is the same problem as computing the intersection
+of halfspaces, and the incremental insertion of points corresponds to
+the sequential cutting of halfspaces. The algorithms of
+Chapter~\ref{chapter-37-real-algebraic-geometry} and the linear
+programming techniques of Chapter~\ref{chapter-49-linear-programming}
+are the same machinery in disguise. For points in convex position in
+even dimensions the cyclic polytopes of Theorem~\ref{thm:ch26-higher-dim}
+show that the answer can be written down only after
+\(\Theta(n^{d/2})\) output has been produced, which is the reason the
+higher-dimensional problem is output-sensitive by necessity.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch26-c23-implementation}
+
+The code below implements the monotone chain and the Jarvis march, the
+two building blocks of Chan's algorithm. Orientation tests use exact
+rational arithmetic through the `geom/point` header.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/orientation>
+#include <algorithm>
+#include <cstddef>
+#include <print>
+#include <ranges>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// Monotone chain: O(n log n) convex hull, output in CCW order.
+template <std::floating_point T>
+std::vector<Point<T, 2>> monotone_chain(std::vector<Point<T, 2>> pts) {
+    std::ranges::sort(pts);
+    if (pts.size() <= 1) return pts;
+    std::vector<Point<T, 2>> hull;
+    auto build = [&](int phase) {
+        auto start = hull.size();
+        for (auto& p : pts) {
+            while (hull.size() >= start + 2 &&
+                   orient(hull[hull.size() - 2], hull.back(), p) <= 0)
+                hull.pop_back();
+            hull.push_back(p);
+        }
+        hull.pop_back();
+        if (phase == 0) std::ranges::reverse(pts);
+    };
+    build(0);   // lower hull
+    build(1);   // upper hull
+    return hull;
+}
+
+// Jarvis march (gift wrapping): O(n h) time.
+template <std::floating_point T>
+std::vector<Point<T, 2>> jarvis_march(const std::vector<Point<T, 2>>& pts) {
+    if (pts.size() <= 1) return pts;
+    auto leftmost = std::min_element(pts.begin(), pts.end(),
+        [](const auto& a, const auto& b) { return (a < b); });
+    std::vector<Point<T, 2>> hull;
+    Point<T, 2> p = *leftmost;
+    do {
+        hull.push_back(p);
+        Point<T, 2> next = (p == pts[0]) ? pts[1] : pts[0];
+        for (const auto& q : pts) {
+            // keep q if it makes the most extreme left turn from p
+            if (orient(p, next, q) > 0)
+                next = q;
+            else if (orient(p, next, q) == 0 &&
+                     dist(p, q) > dist(p, next))
+                next = q;
+        }
+        p = next;
+    } while (!(p == hull.front()) && hull.size() <= pts.size());
+    return hull;
+}
+
+// Chan's algorithm skeleton: phase with guessed output size m.
+template <std::floating_point T>
+std::vector<Point<T, 2>> chan_hull(std::vector<Point<T, 2>> pts, int m) {
+    std::vector<Point<T, 2>> hull;
+    int groups = (static_cast<int>(pts.size()) + m - 1) / m;
+    std::vector<std::vector<Point<T, 2>>> hulls(groups);
+    for (int g = 0; g < groups; ++g) {
+        auto first = pts.begin() + static_cast<std::ptrdiff_t>(g) * m;
+        auto last = (g == groups - 1) ? pts.end()
+                   : first + static_cast<std::ptrdiff_t>(m);
+        hulls[g] = monotone_chain(std::vector<Point<T, 2>>(first, last));
+    }
+    // Gift wrapping over group hulls with binary search would go here;
+    // the per-vertex cost is O((n/m) log m).
+    return hull;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+\label{rem:ch26-cpp-remarks}
+The `orient` predicate returns the sign of the determinant used in
+Theorem~\ref{thm:ch26-monotone-chain}; the library implements it with
+floating-point filters and an exact rational fallback, as described in
+Chapter~\ref{chapter-45-robust-geometric-computation}. The binary-search
+gift wrapping of Chan's algorithm is omitted above for brevity; it
+operates on the cyclic arrays stored in `hulls`.
+\end{remark}
+
+\section{Applications}
+\label{ch26-applications}
+
+\begin{itemize}
+\item \textbf{Linear programming}: the optimal vertex of a bounded LP in
+two variables lies on the convex hull of the feasible region, and the
+hull of the constraints' extreme points concentrates the search
+(Chapter~\ref{chapter-49-linear-programming}).
+\item \textbf{Pattern recognition}: the convex hull of a class's
+training points defines the support of the class in several classical
+classifiers, and the \emph{separation} of two hulls is equivalent to
+linear separability (Chapter~\ref{chapter-54-pattern-recognition}).
+\item \textbf{Computer graphics}: the convex hull of a set of
+points---for example a light source geometry or a collision shape---is
+the smallest convex volume containing it, and hull computation is a
+preprocessing step in occlusion culling and physics engines
+(Chapter~\ref{chapter-52-computer-graphics}).
+\item \textbf{Clustering and statistics}: the convex hull is the
+minimal convex \emph{depth} contour of a data set; halfspace depth
+regions are nested convex hulls of the point set (see also
+Chapter~\ref{chapter-58-robust-statistics}).
+\item \textbf{Motion planning}: free-space decompositions are often
+built from the convex hulls of obstacles and their Minkowski sums, and
+the convexity of the hull accelerates collision tests
+(Chapter~\ref{chapter-39-collision-proximity} and
+Chapter~\ref{chapter-50-motion-planning}).
+\item \textbf{Geographic information systems}: the convex hull of a set
+of locations is a standard summary shape for clusters, and
+\emph{alpha shapes}---the filtrations of Chapter~\ref{chapter-35-curve-surface-reconstruction}---generalize the hull
+to arbitrary resolution.
+\end{itemize}
+
+\section{Exercises}
+\label{ch26-exercises}
+
+\begin{enumerate}
+\item Prove that a point \(p\) of \(P \subset \mathbb{R}^2\) is extreme if
+and only if there is a line through \(p\) with all of \(P\) on one
+side.
+\item Show that the parabola reduction of
+Theorem~\ref{thm:ch26-lower-bound} requires the hull vertices to be
+output in cyclic order; exhibit a point set where the extreme points
+can be identified without sorting.
+\item Run the monotone chain by hand on the points
+\((0,0), (2,0), (1,1), (2,2), (0,2), (1,3)\) and record the stack
+after each push and pop.
+\item Give a set of \(n\) points for which the Jarvis march performs
+\(\Theta(nh)\) orientation tests, and one for which it performs only
+\(O(n)\).
+\item Prove that in the gift-wrapping step of Chan's algorithm, the
+supporting vertex of a group hull can be found by binary search in
+\(O(\log m)\) orientation tests.
+\item Show that the cyclic polytope \(C_4(n)\) (Theorem~\ref{thm:ch26-higher-dim}) has \(\binom{n}{2}\)
+facets, and that every pair of vertices forms an edge (it is
+\(2\)-neighborly).
+\item Let \(P\) be a set of \(n\) points partitioned into
+\(\lceil n/m \rceil\) groups of size at most \(m\). Show that a
+gift-wrapping step over the group hulls costs \(O((n/m) \log m)\)
+orientation tests, the estimate used in Chan's analysis.
+\item Show that the convex hull of \(n\) points in the plane can be
+computed in \(O(n \log h)\) time with high probability by a randomized
+incremental variant, without the binary-search machinery.
+\item Verify that the monotone chain code above returns the hull in
+counterclockwise order, and explain why the final pop in each `build`
+phase is correct.
+\item (Project) Implement the binary-search gift wrapping completing
+`chan_hull`, and compare its running time with `monotone_chain` on
+random point sets with \(h\) small, medium, and large.
+\end{enumerate}
+
+\section{References}
+\label{ch26-references}
+
+\begin{enumerate}
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Preparata, F. P., Shamos, M. I. \emph{Computational Geometry: An
+Introduction}. Springer, 1985.
+\item Graham, R. L. ``An efficient algorithm for determining the convex
+hull of a finite planar set.'' \emph{Information Processing Letters} 1
+(1972): 132--133.
+\item Andrew, A. M. ``Another efficient algorithm for convex hulls in
+two dimensions.'' \emph{Information Processing Letters} 9 (1979):
+216--219.
+\item Jarvis, R. A. ``On the identification of the convex hull of a
+finite set of points in the plane.'' \emph{Information Processing
+Letters} 2 (1973): 18--21.
+\item Chan, T. M. ``Optimal output-sensitive convex hull algorithms in
+two and three dimensions.'' \emph{Discrete Comput. Geom.} 16 (1996):
+361--368.
+\item Clarkson, K. L., Shor, P. W. ``Applications of random sampling in
+computational geometry, II.'' \emph{Discrete Comput. Geom.} 4 (1989):
+387--421.
+\item Seidel, R. ``Linear programming and convex hulls made easy.'' In
+\emph{Proc. 6th ACM Symp. Comput. Geom.}, 1990: 35--42.
+\item McMullen, P. ``The maximum numbers of faces of a convex
+polytope.'' \emph{Mathematika} 17 (1970): 179--184.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer,
+2002.
+\item Boissonnat, J.-D., Yvinec, M. \emph{Algorithmic Geometry}.
+Cambridge University Press, 1998.
+\item Goodman, J. E., O'Rourke, J., Tóth, C. D. (eds.). \emph{Handbook
+of Discrete and Computational Geometry}. 3rd ed., CRC Press, 2017.
+\end{enumerate}

@@ -1,0 +1,689 @@
+\chapter{Solid Modeling}
+\label{chapter-57-solid-modeling}
+
+\section{Introduction}
+\label{ch57-introduction}
+
+Solid modeling is the discipline that gives computational geometry a
+theoretically sound model of \emph{physical objects}: not just surfaces,
+but closed, bounded, regular point sets with a well-defined interior and
+boundary. The field was consolidated in the 1970s and 1980s by the
+pioneering work of Requicha and Voelcker at the University of Rochester,
+who introduced the notion of a \emph{representation scheme}, a formal
+mapping from a class of mathematical models (the \emph{modeling space})
+onto a set of \emph{representations} manipulated by a computer. This
+chapter develops the two dominant representational paradigms---the
+constructive solid geometry (CSG) of Boolean combinations of primitives,
+and the boundary representation (B-rep) of solids by their faces,
+edges, and vertices---together with the operations (regularized Booleans,
+offsets, sweeps) that transform them.
+
+The mathematical foundation is the following definition.
+
+\begin{definition}
+A \textbf{regular set} is a subset \(S \subseteq \mathbb{R}^3\) that
+equals the closure of its interior, \(S = \operatorname{cl}
+\operatorname{int} S\). A \textbf{solid} (or \textbf{r-set}) is a bounded
+regular set. The \textbf{regularization} of an arbitrary set \(A\) is
+\[
+\operatorname{reg} A = \operatorname{cl}\operatorname{int} A .
+\]
+A \textbf{representation scheme} for a modeling space \(\mathcal{M}\)
+consists of a set of representations \(\mathcal{R}\), a total function
+\(r : \mathcal{R} \to \mathcal{M}\) giving the \emph{meaning} of each
+representation, and a set of algorithms that manipulate elements of
+\(\mathcal{R}\).
+\end{definition}
+
+Regularity is the key point: the Boolean combination of two solids is
+generally \emph{not} a solid, because the set-theoretic difference and
+intersection may contain dangling faces, isolated edges, and interior
+cracks. Every practical Boolean operation therefore performs a
+\emph{regularization}, discarding all lower-dimensional debris.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\filldraw[fill=gray!25] (0,0) rectangle (4,2.2);
+\filldraw[fill=white] (2,1.1) circle (0.7);
+\filldraw[fill=gray!45] (0.6,2.4) rectangle (3.4,3.1);
+\filldraw[fill=white] (1.2,2.4) rectangle (1.8,3.1);
+\filldraw[fill=white] (2.8,2.4) rectangle (3.4,3.1);
+\node[font=\scriptsize] at (2,-0.5) {box $\sqcup$ cylinder $\ominus$ holes};
+\node[font=\scriptsize] at (5.5,1.6) {CSG:};
+\node[font=\scriptsize] at (6.2,1.0) {$\operatorname{reg}( (B \cup C) \setminus (H_1 \cup H_2) )$};
+\end{tikzpicture}
+\caption{A mechanical bracket as a regularized Boolean combination of a
+box, a cylindrical bore, and two through-holes. The regularization
+discards all internal and dangling lower-dimensional features.}
+\label{ch57-fig-csg-bracket}
+\end{figure}
+
+\section{Representational Schemes}
+\label{ch57-schemes}
+
+\begin{definition}
+The principal representation schemes for solids are:
+\begin{enumerate}
+\item \textbf{Constructive solid geometry (CSG)}: solids are generated
+from a set of \textbf{primitives} (boxes, spheres, cylinders, cones,
+halfspaces) by the regularized Boolean operations
+\(\cup, \cap, \setminus\), recorded in a rooted binary tree whose leaves
+are primitives and whose internal nodes are operations.
+\item \textbf{Boundary representation (B-rep)}: a solid is described by
+its boundary, decomposed into a cell complex of vertices, edges, and
+faces, together with the incidence graph between them.
+\item \textbf{Cell decomposition}: the interior is partitioned into a
+structured collection of three-dimensional cells (tetrahedra, cubes,
+bricks) with shared faces.
+\item \textbf{Spatial enumeration}: the solid is approximated by a
+collection of voxels (usually obtained from an octree refinement of a
+bounding box).
+\end{enumerate}
+\end{definition}
+
+\begin{remark}
+Every scheme enjoys a \emph{duality}: the information is equivalent at
+the level of the mathematical object. The choice of scheme is a matter
+of which operations must be cheap: CSG makes Boolean combination and
+point membership easy but rendering and display hard; B-rep makes
+rendering easy but Boolean combination algorithmically delicate. The
+two are connected by a boundary evaluation algorithm that computes the
+B-rep of the solid represented by a CSG tree.
+\end{remark}
+
+\section{Regularized Boolean Operations}
+\label{ch57-regularized-booleans}
+
+The central algebraic fact of CSG is that the regularized operations are
+a well-behaved algebraic structure on the class of solids.
+
+\begin{theorem}[Requicha--Tilove]
+\label{ch57-thm-regularized}
+Let \(A, B \subseteq \mathbb{R}^3\) be solids. For
+\(\circ \in \{\cup, \cap, \setminus\}\) define the \textbf{regularized
+operation}
+\[
+A \oplus B = \operatorname{reg}(A \circ B) .
+\]
+Then \(A \oplus B\) is again a solid; the regularized union and
+intersection are commutative, associative, and distributive over each
+other; and
+\[
+\partial(A \oplus B) \subseteq \partial A \cup \partial B .
+\]
+Moreover \(A \cap B = \operatorname{reg}(A \cap B)\) for solids whose
+boundaries meet transversely (the generic case).
+\end{theorem}
+
+\begin{proof}
+The regularization of a bounded set is bounded, and
+\(\operatorname{cl}\operatorname{int}\operatorname{reg}(A) =
+\operatorname{reg}(A)\) because interior and closure are idempotent in
+the appropriate order: \(\operatorname{int}\operatorname{cl}
+\operatorname{int} A = \operatorname{int} A\) for regular sets. Hence
+\(A \oplus B\) is an r-set. The boundary containment follows from the
+definition: a point of \(\partial(A \oplus B)\) is a limit point of
+\(A \circ B\), hence a limit point of \(A\) or of \(B\), so it lies in
+\(\partial A \cup \partial B\). Associativity and commutativity of the
+regularized union and intersection follow from those of the set
+operations together with the fact that for solids \(A, B\) whose
+boundaries are in transverse position, \(\operatorname{reg}(A \circ B)
+= A \circ B\), so the algebraic laws are inherited from ordinary set
+algebra. Distributivity of \(\cap\) over \(\cup\) likewise descends from
+the lattice identities of the Boolean algebra of regular open sets,
+after passing to regular closures.
+\end{proof}
+
+The boundary containment in Theorem~\ref{ch57-thm-regularized} is the
+structural reason why Booleans can be computed by \emph{boundary
+classification}: it is enough to partition \(\partial A \cup \partial B\)
+into pieces that lie in, on, or out of the other solid.
+
+\begin{definition}
+Given a solid \(S\) and a point \(x\), the \textbf{point membership
+classification} assigns to \(x\) one of the values
+\(\{\text{in}, \text{out}, \text{on}\}\) according to whether \(x\) lies
+in \(\operatorname{int} S\), in the complement of \(S\), or on
+\(\partial S\). The \textbf{boundary classification} assigns to each
+face \(f\) of \(\partial A\) its status relative to \(B\), and vice
+versa.
+\end{definition}
+
+\begin{theorem}[Tilove]
+\label{ch57-thm-pmc}
+Let \(S\) be a solid given by a CSG tree whose leaves are primitives
+\(P_i\) with decidable point membership. Then point membership
+classification of a point \(x\) against \(S\) is computed by the
+recursion
+\[
+\chi_{A \cup B}(x) = \chi_A(x) \oplus_{\text{BOOL}} \chi_B(x), \qquad
+\chi_{A \cap B}(x) = \chi_A(x) \otimes_{\text{BOOL}} \chi_B(x),
+\]
+where the Boolean combinations \(\oplus_{\text{BOOL}},
+\otimes_{\text{BOOL}}\) operate on the three-valued set
+\(\{\text{in}, \text{out}, \text{on}\}\) by treating
+\(\text{on} \equiv \text{in}\) for union and
+\(\text{on} \equiv \text{out}\) for difference, with
+\((\text{in}, \text{on})\) and \((\text{on}, \text{in})\) resolved to
+\(\text{on}\) by an arbitrary but fixed tie-break rule.
+\end{theorem}
+
+\begin{proof}
+For a point not on any primitive boundary, the recursion is exact set
+membership in the set-theoretic combination, and regularization agrees
+with the set operation away from boundaries. For a point \(x\) on a
+primitive boundary, one perturbs: \(x \in \operatorname{int}
+\operatorname{reg}(A \circ B)\) iff the regularized operation places \(x\)
+in the interior; the three-valued table above encodes exactly the 
+local behavior of the closure/interior operators at boundary points. A
+direct case analysis over the possible pairs of classifications at \(x\)
+verifies the table and the claim.
+\end{proof}
+
+\section{Boundary Representations and the Euler--Poincar\'e Formula}
+\label{ch57-euler}
+
+The boundary of a solid is a closed orientable surface, so its
+combinatorics is governed by the Euler characteristic. Throughout, let
+\(V, E, F\) denote the numbers of vertices, edges, and faces of a
+polyhedral solid with \(g\) \textbf{handles} (through-holes) and \(s\)
+\textbf{shells} (connected components of the boundary).
+
+\begin{theorem}[Euler--Poincar\'e]
+\label{ch57-thm-euler-poincare}
+For a polyhedral solid whose boundary has genus \(g\) and \(s\) shells,
+\[
+V - E + F = 2(s - g) .
+\]
+In particular a convex polyhedron (a single sphere-like shell, \(s=1,
+g=0\)) satisfies \(V - E + F = 2\).
+\end{theorem}
+
+\begin{proof}
+Subdivide the boundary into a triangulation of \(V'\) vertices, \(E'\)
+edges, and \(F'\) faces (adding diagonal edges inside faces). The
+Euler characteristic is a topological invariant, so it suffices to
+prove the formula for a triangulated closed orientable surface of genus
+\(g\), for which \(V' - E' + F' = 2 - 2g\) is classical: triangulate the
+surface, pick a spanning tree of the dual graph, cut open along it to
+obtain a disk, and count. For a single shell this gives \(V - E + F =
+2 - 2g\). For \(s\) disjoint shells the counts add and the genus of the
+whole boundary is the sum of the genera of the shells, so
+\[
+V - E + F = \sum_{i=1}^{s} (2 - 2g_i) = 2s - 2g ,
+\]
+as claimed.
+\end{proof}
+
+\begin{example}
+A cube has \(V = 8, E = 12, F = 6\) and satisfies \(8 - 12 + 6 = 2\).
+A \emph{torus-like} solid obtained by drilling a square tunnel through a
+cube has \(V = 16, E = 32, F = 16\) (each of the six original faces
+splits into a ring of four), and \(16 - 32 + 16 = 0 = 2 - 2\cdot 1\),
+consistent with \(g = 1\). A rectangular block with a square hole
+completely through it is the standard ``genus one'' artifact.
+\end{example}
+
+\subsection{Euler Operators}
+\label{ch57-euler-operators}
+
+The Euler--Poincar\'e formula is not merely a counting invariant: it is
+the invariant that validates the step-by-step construction of B-reps.
+
+\begin{definition}
+An \textbf{Euler operator} is an elementary edit of a B-rep that adds or
+removes a small, fixed number of vertices, edges, faces, shells, or
+handles while preserving the invariant \(V - E + F = 2(s - g)\).
+The classical operators are:
+\begin{enumerate}
+\item \textbf{MVFS} (make vertex, face, shell): creates a single-vertex
+shell;
+\item \textbf{MEV} (make edge, vertex): adds an edge from an existing
+vertex to a new vertex on an existing face;
+\item \textbf{MEF} (make edge, face): adds an edge that splits a face;
+\item \textbf{KEMR}, \textbf{KFMRH} (kill edge / face, make ring /
+handle): the inverse operations that remove edges, faces, and rings.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Completeness of Euler operators]
+\label{ch57-thm-euler-complete}
+Every polyhedral solid is reachable from the empty set by a sequence of
+Euler operators. Consequently every B-rep satisfying the
+Euler--Poincar\'e count can be constructed, and two B-reps representing
+the same cell complex differ only by sequences of Euler operators.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Starting from the empty set, MVFS creates a shell. Given a
+shell with boundary, one can triangulate the faces and ``grow'' the
+surface face by face: each new face is attached along one edge by MEF,
+each new vertex by MEV, and a handle is opened by KFMRH followed by
+two MEF operations across the ring. An induction over the face count of
+the target shell, using the Euler--Poincar\'e formula to ensure the
+counts match at each step, shows that the target is reached. Conversely,
+every Euler operator preserves \(V - E + F - 2s + 2g\), so any sequence
+of operators starting from the empty set satisfies the formula.
+\end{proof}
+
+\subsection{Validity of B-Reps}
+\label{ch57-validity}
+
+\begin{definition}
+A B-rep is \textbf{valid} (or \textbf{consistent}) if:
+\begin{enumerate}
+\item every edge has exactly two incident faces (manifold condition) and
+every vertex has a single cycle of incident faces around it;
+\item the underlying cell complex is orientable;
+\item the Euler--Poincar\'e formula holds;
+\item every face is planar (in a planar B-rep) and bounded by a single
+closed edge cycle;
+\item the embedding is injective: no two cells overlap except along
+shared lower-dimensional cells.
+\end{enumerate}
+\end{definition}
+
+\begin{remark}
+Checking validity is a geometric problem in disguise: the manifold
+condition is combinatorial, but non-self-intersection is decided by
+geometric intersection tests between faces, and the ``single cycle of
+faces around a vertex'' condition requires angular computation around
+each vertex. The robust computation of such predicates is the subject
+of Chapter~\ref{chapter-45-robust-geometric-computation}.
+\end{remark}
+
+\section{Minkowski Sums and Offsets}
+\label{ch57-minkowski}
+
+Many manufacturing operations act on solids by adding or removing a
+uniform layer of material. The mathematical model is the offset, which
+is a special case of the Minkowski sum.
+
+\begin{definition}
+The \textbf{Minkowski sum} of two sets \(A, B \subseteq \mathbb{R}^d\) is
+\[
+A \oplus B = \{a + b : a \in A, b \in B\} .
+\]
+The \textbf{offset} of a solid \(S\) at distance \(r > 0\) is
+\(S \oplus_r = S \oplus B(0, r)\), the Minkowski sum of \(S\) with the
+closed ball of radius \(r\).
+\end{definition}
+
+For the outer offset of a polyhedral solid one speaks of the \emph{outer
+shell} plus the \emph{rounded edges and corners}. The complexity of
+Minkowski sums of polyhedra is governed by a classical convolution
+count.
+
+\begin{theorem}[Complexity of planar Minkowski sums]
+\label{ch57-thm-minkowski-complexity}
+Let \(P, Q \subset \mathbb{R}^2\) be convex polygons with \(n\) and \(m\)
+vertices respectively. Then \(P \oplus Q\) is a convex polygon with at
+most \(n + m\) vertices. If \(P\) and \(Q\) are simple (not necessarily
+convex) polygons, then \(P \oplus Q\) has at most \(O(nm)\) edges, and
+this bound is tight in the worst case.
+\end{theorem}
+
+\begin{proof}
+For convex \(P, Q\), the edge directions of \(P \oplus Q\) are exactly the
+edge directions of \(P\) and of \(Q\): the boundary of the sum is traced
+by translating the edges of \(P\) outward by \(Q\) and vice versa. Since
+the edges appear in angular order, their number is at most \(n + m\).
+For simple polygons, triangulate both polygons; the Minkowski sum is the
+union of the \(O(nm)\) pair sums of triangles, and each triangle pair
+contributes a convex polygon, so the union has at most \(O(nm)\) edges.
+The tightness is witnessed by two mutually interlocking ``staircase''
+polygons whose convolution has \(\Omega(nm)\) edges.
+\end{proof}
+
+\begin{corollary}
+The offset \(P \oplus_r\) of a simple polygon \(P\) with \(n\) vertices
+has at most \(O(n)\) segments and circular arcs: one straight segment
+per edge of \(P\) and one circular arc per vertex.
+\end{corollary}
+
+\begin{proof}
+This is the special case where one of the summands is a disk. Each edge
+of \(P\) contributes a translated copy of the edge as a straight
+segment, and each vertex contributes a circular arc of angle equal to
+the exterior angle at that vertex; there are exactly \(n\) of each.
+\end{proof}
+
+\begin{definition}
+An \textbf{inner offset} (or \emph{erosion}) of a solid \(S\) at distance
+\(r\) is the regularization of the set of points of \(S\) whose distance
+to the complement is at least \(r\). The \textbf{medial axis} of \(S\)
+is the set of points with at least two closest boundary points.
+\end{definition}
+
+\begin{remark}
+For polyhedral solids in \(\mathbb{R}^3\) the complexity of a Minkowski
+sum can be \(\Theta(n^2 m^2)\) in the worst case, reflecting the
+interleaving of vertex--edge contacts, and computing offsets robustly in
+three dimensions is a major engineering enterprise; the smooth
+approximation of offsets by NURBS surfaces (Chapter~\ref{chapter-56-splines-modeling})
+is the standard practical compromise.
+\end{remark}
+
+\section{Sweeps and Extrusions}
+\label{ch57-sweeps}
+
+\begin{definition}
+Given a solid \(S \subset \mathbb{R}^3\) and a trajectory
+\(T \subset \mathbb{R}^3\) (a curve with a specified orientation), the
+\textbf{sweep} of \(S\) along \(T\) is
+\[
+\operatorname{sweep}(S, T) = \bigcup_{p \in T} (S + p) ,
+\]
+the union of the translates of \(S\) as it travels along \(T\). A sweep
+with a straight trajectory is an \textbf{extrusion}; a sweep about an
+axis is a \textbf{revolve}.
+\end{definition}
+
+Sweeps model machining operations (a tool path cutting a blank), robot
+motion, and the generation of parts by ``spinning'' a profile. Their
+geometric theory is subtle because the swept set is not generally a
+solid even when \(S\) and \(T\) are.
+
+\begin{theorem}[Sweep validity]
+\label{ch57-thm-sweep}
+Let \(S \subset \mathbb{R}^3\) be a solid whose boundary contains no
+straight segments parallel to the trajectory direction, and let \(T\) be
+a closed polygonal curve without self-intersections, all of whose
+segments avoid the critical directions of \(S\). Then
+\(\operatorname{sweep}(S, T)\) is a solid, and its boundary consists of
+the two end caps (translates of \(\partial S\)), the \emph{grazing
+surface} traced by the boundary curve of \(S\), and the \emph{join}
+surfaces generated by the edges and vertices of \(S\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Under the transversality hypotheses, the sweep is locally the
+product of an open neighborhood in \(S\) with an open interval of the
+trajectory, so every interior point of the sweep has an open
+neighborhood in the sweep: the sweep is open, hence equal to the
+interior of its closure. The boundary description follows by classifying
+each point of \(\partial(\text{sweep})\) according to whether the
+trajectory is tangent to \(\partial S\), interior to \(S\), or exterior,
+which yields exactly the three listed classes of surface patches.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] (0,0.2) ellipse (0.5 and 0.2);
+\draw[thick] (0,-0.2) ellipse (0.5 and 0.2);
+\draw[thick] (-0.5,0.2)--(-0.5,-0.2) (0.5,0.2)--(0.5,-0.2);
+\draw[thick,dashed] (0,0.2)--(3.4,0.2) (0,-0.2)--(3.4,-0.2);
+\draw[thick] (3.4,0.2) ellipse (0.5 and 0.2);
+\draw[thick] (3.4,-0.2) ellipse (0.5 and 0.2);
+\draw[thick] (2.9,0.2)--(2.9,-0.2) (3.9,0.2)--(3.9,-0.2);
+\draw[->,>=latex,thick] (-0.8,0)--(-0.8,0.9);
+\node[font=\scriptsize] at (-0.95,0.5) {sweep};
+\draw[->,>=latex,thick] (1.7,1.2)--(1.7,0.5);
+\node[font=\scriptsize] at (1.75,1.35) {T};
+\node[font=\scriptsize] at (1.7,-0.65) {end caps (translates of $\partial S$)};
+\node[font=\scriptsize] at (3.5,1.05) {grazing surface};
+\end{tikzpicture}
+\caption{A cylindrical solid swept along a straight trajectory: the swept
+set is a longer cylinder bounded by two translated end caps and the
+grazing surface traced by the boundary of the original solid.}
+\label{ch57-fig-sweep}
+\end{figure}
+
+\section{C++23 Implementation}
+\label{ch57-c23-implementation}
+
+The following code implements a minimal CSG engine: a point membership
+classifier over a CSG tree, and a voxelizer that samples membership on a
+regular grid to produce a spatial-enumeration approximation of the
+solid.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <cmath>
+#include <concepts>
+#include <functional>
+#include <print>
+#include <utility>
+#include <vector>
+
+namespace geom::solid {
+
+enum class pmc { in, out, on };
+
+// Primitives answer point membership classification queries.
+template <std::floating_point T>
+struct primitive {
+    virtual ~primitive() = default;
+    virtual pmc classify(const point<T, 3>& x) const = 0;
+};
+
+template <std::floating_point T>
+struct halfspace : primitive<T> {
+    point<T, 3> n;            // unit normal
+    T d;                      // plane equation n . x <= d
+    pmc classify(const point<T, 3>& x) const override {
+        T v = n.dot(x) - d;
+        if (v > T{0}) return pmc::out;
+        if (v < T{0}) return pmc::in;
+        return pmc::on;
+    }
+};
+
+template <std::floating_point T>
+struct ball : primitive<T> {
+    point<T, 3> c;
+    T r;
+    pmc classify(const point<T, 3>& x) const override {
+        T d2 = (x - c).squared_norm() - r * r;
+        if (d2 > T{0}) return pmc::out;
+        if (d2 < T{0}) return pmc::in;
+        return pmc::on;
+    }
+};
+
+enum class op { none, union_, difference, intersection };
+
+template <std::floating_point T>
+struct csg_node {
+    op kind = op::none;
+    const primitive<T>* prim = nullptr;
+    std::unique_ptr<csg_node> left, right;
+};
+
+// Combine two three-valued classifications according to the operation.
+template <std::floating_point T>
+pmc combine(op k, pmc a, pmc b) {
+    using enum pmc;
+    bool ain = (a != out);
+    bool bin = (b != out);
+    switch (k) {
+    case op::union_:
+        if (ain || bin) return (a == in || b == in) ? in : on;
+        return out;
+    case op::intersection:
+        if (ain && bin) return (a == on || b == on) ? on : in;
+        return out;
+    case op::difference:
+        if (a == out) return out;
+        if (a == on)  return (b == in) ? out : on;
+        return (b == in) ? out : in;   // in minus in = out, in minus out = in
+    default:
+        return out;
+    }
+}
+
+template <std::floating_point T>
+pmc classify(const csg_node<T>& n, const point<T, 3>& x) {
+    if (n.kind == op::none) return n.prim->classify(x);
+    pmc l = classify(*n.left, x);
+    pmc r = classify(*n.right, x);
+    return combine(n.kind, l, r);
+}
+
+// Voxelize: classify every grid point of a box, marking boundary cells.
+template <std::floating_point T>
+auto voxelize(const csg_node<T>& root, const point<T, 3>& lo,
+              const point<T, 3>& hi, int res) {
+    struct voxel { bool inside; bool boundary; };
+    std::vector<voxel> out(static_cast<std::size_t>(res) * res * res);
+    for (int i = 0; i < res; ++i)
+        for (int j = 0; j < res; ++j)
+            for (int kk = 0; kk < res; ++kk) {
+                point<T, 3> x{
+                    lo.x() + (hi.x() - lo.x()) * T(i + 1) / T(res + 1),
+                    lo.y() + (hi.y() - lo.y()) * T(j + 1) / T(res + 1),
+                    lo.z() + (hi.z() - lo.z()) * T(kk + 1) / T(res + 1)};
+                pmc c = classify(root, x);
+                bool boundary = (c == pmc::on);
+                bool inside = (c != pmc::out);
+                for (int s = 0; s < 6 && !boundary; ++s) {
+                    point<T, 3> y = x;
+                    T e = (hi.x() - lo.x()) / T(res + 1);
+                    switch (s) {
+                    case 0: y.x() += e; break;
+                    case 1: y.x() -= e; break;
+                    case 2: y.y() += e; break;
+                    case 3: y.y() -= e; break;
+                    case 4: y.z() += e; break;
+                    default: y.z() -= e; break;
+                    }
+                    boundary = (classify(root, y) != inside);
+                }
+                out[static_cast<std::size_t>(i * res * res + j * res + kk)]
+                    = {inside, boundary};
+            }
+    return out;
+}
+
+} // namespace geom::solid
+
+int main() {
+    using T = double;
+    using geom::solid::pmc;
+    geom::solid::ball<T> sphere{{0.0, 0.0, 0.0}, 1.0};
+    geom::solid::ball<T> bite {{0.5, 0.5, 0.5}, 0.7};
+    geom::solid::csg_node<T> s; s.kind = geom::solid::op::none; s.prim = &sphere;
+    geom::solid::csg_node<T> b; b.kind = geom::solid::op::none; b.prim = &bite;
+    geom::solid::csg_node<T> root;
+    root.kind = geom::solid::op::difference;
+    root.left = std::make_unique<geom::solid::csg_node<T>>(s);
+    root.right = std::make_unique<geom::solid::csg_node<T>>(b);
+    geom::point<T, 3> p{1.2, 0.0, 0.0};
+    std::println("classify((1.2,0,0)) = {}",
+                 static_cast<int>(geom::solid::classify(root, p)));
+}
+\end{lstlisting}
+
+\begin{remark}
+The classifier treats \texttt{on} with the tie-break conventions of
+Theorem~\ref{ch57-thm-pmc}. Voxelization is only an approximation of the
+solid; the boundary cells it produces are the seed set for
+surface-extraction algorithms such as marching cubes, which are
+discussed in the chapter on surface reconstruction.
+\end{remark}
+
+\section{Applications}
+\label{ch57-applications}
+
+\begin{itemize}
+\item \textbf{Computer-aided design and manufacturing}: CSG is the user
+interface of every CAD system, and B-reps are the internal representation
+passed to CAM; the boundary evaluation of a CSG tree by face
+classification is the enabling algorithm.
+\item \textbf{Computer-aided engineering}: finite-element meshing starts
+from a B-rep; the validity conditions of Section~\ref{ch57-validity} are
+exactly what guarantees a conforming tetrahedralization exists.
+\item \textbf{Machining simulation}: a cutting tool sweeping along a
+trajectory is a sweep operation; simulating material removal is the
+regularized difference of the blank with the swept tool, repeated along
+the tool path.
+\item \textbf{Rapid prototyping}: the voxelization of
+Section~\ref{ch57-c23-implementation} is the geometric heart of 3D
+printing, where a solid is layered and sliced along the build direction;
+each slice is a planar region bounded by contours.
+\item \textbf{Robotic motion planning}: configuration-space obstacles
+are Minkowski sums of the robot and the workspace obstacles
+(Chapter~\ref{chapter-50-motion-planning}); the complexity bounds of
+Theorem~\ref{ch57-thm-minkowski-complexity} bound the roadmap size.
+\item \textbf{Collision detection}: pairwise intersection of solids is
+first filtered by the bounding-volume hierarchy of the B-rep and then
+resolved by triangle--triangle intersection on the boundary.
+\item \textbf{Medical imaging}: organs segmented from CT or MRI scans
+are regularized solids represented as cell complexes of voxels, and
+surgical simulation uses the same CSG and sweep operations on these
+models.
+\end{itemize}
+
+\section{Exercises}
+\label{ch57-exercises}
+
+\begin{enumerate}
+\item Prove that the regularization operator
+\(\operatorname{reg}\) is idempotent and that a set is regular iff it
+equals \(\operatorname{reg}\) of itself.
+\item Show by example that the set-theoretic difference of two solids
+need not be regular, and identify the lower-dimensional features that
+regularization removes.
+\item Compute \(V - E + F\) for the bracket of
+Figure~\ref{ch57-fig-csg-bracket} and verify the Euler--Poincar\'e
+formula.
+\item Prove the Euler--Poincar\'e formula for a solid with a handle by
+triangulating the torus-like boundary directly.
+\item Verify the three-valued classification table of
+Theorem~\ref{ch57-thm-pmc} for all nine pairs of classifications and
+both operations.
+\item Prove that \(P \oplus Q\) for convex polygons \(P, Q\) has edges
+in exactly the angular order of the union of their edge direction sets.
+\item Show that the offset of a convex polygon at distance \(r\) is a
+convex polygon plus circular arcs and that its area satisfies the
+Steiner formula \(A(P \oplus_r) = A(P) + r\,L(P) + \pi r^2\), where
+\(L(P)\) is the perimeter.
+\item Prove that the Minkowski sum of two simple polygons has at most
+\(O(nm)\) edges and exhibit a pair of polygons achieving
+\(\Omega(nm)\).
+\item Let \(S\) be a solid and \(T\) a trajectory; prove that the sweep
+is the union of a translate family and that the grazing surface is
+generated by the silhouette of \(\partial S\) seen along \(T\).
+\item (Project) Extend the C++23 implementation with a box primitive
+and a union node, then verify the associativity law
+\((A \cup B) \cup C = A \cup (B \cup C)\) of regularized union by
+voxelizing both sides at increasing resolution.
+\end{enumerate}
+
+\section{References}
+\label{ch57-references}
+
+\begin{enumerate}
+\item Requicha, A. A. G. ``Representations for rigid solids: theory,
+methods, and systems.'' \emph{ACM Comput. Surveys} 12 (1980): 437--464.
+\item Requicha, A. A. G., Voelcker, H. B. ``Solid modeling: current
+status and research directions.'' \emph{IEEE Comput. Graph. Appl.} 3
+(1983): 25--37.
+\item Requicha, A. A. G., Voelcker, H. B. ``Boolean operations in solid
+modeling: boundary evaluation and merging algorithms.'' \emph{Proc.
+IEEE} 73 (1985): 30--44.
+\item Tilove, R. B. ``Set membership classification: a unified approach
+to geometric intersection problems.'' \emph{IEEE Trans. Comput.} 29
+(1980): 874--883.
+\item Hoffmann, C. M. \emph{Geometric and Solid Modeling: An
+Introduction}. Morgan Kaufmann, 1989.
+\item Mantyla, M. \emph{An Introduction to Solid Modeling}. Computer
+Science Press, 1988.
+\item Rossignac, J. R., Requicha, A. A. G. ``Solid modeling.'' In
+\emph{Encyclopedia of Electrical and Electronics Engineering}, Wiley,
+1999.
+\item Mortenson, M. E. \emph{Geometric Modeling}. 3rd ed., Industrial
+Press, 2006.
+\item Farouki, R. T. ``The approximation of non-degenerate offset
+surfaces.'' \emph{Comput. Aided Geom. Design} 3 (1986): 15--43.
+\item Kaplan, W. \emph{A Modern Introduction to Geometry: The
+Euler--Poincar\'e characteristic of polyhedra}. Reprint, Dover, 2010.
+\item Epstein, D., Halperin, D. ``Polyhedral Minkowski sums: a survey.''
+\emph{Algorithmica} 56 (2010): 333--375.
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\end{enumerate}

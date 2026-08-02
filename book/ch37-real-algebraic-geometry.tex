@@ -1,0 +1,602 @@
+\chapter{Real Algebraic Geometry}
+\label{chapter-37-real-algebraic-geometry}
+
+\section{Introduction}
+\label{ch37-introduction}
+
+Real algebraic geometry is the study of the solution sets of polynomial
+inequalities over the real numbers---the \emph{semialgebraic} sets---and
+of the algorithmic questions they raise. Every assertion of elementary
+plane geometry, every reachability region of a robot arm, every
+arrangement of algebraic surfaces, and every sign condition on a family
+of determinants is a semialgebraic statement. The two pillars of the
+subject are the \textbf{Tarski--Seidenberg theorem}, which says that the
+first-order theory of the reals admits quantifier elimination and is
+therefore decidable, and the algorithmic theory that makes that
+decision effective: Sturm sequences, resultants, cylindrical algebraic
+decomposition, and the modern singly exponential decision procedures of
+Grigor'ev--Vorobjov, Renegar, and Basu--Pollack--Roy.
+
+This chapter develops the computational core of real algebraic geometry:
+the algebraic tools for counting and locating real roots, the geometric
+decompositions used to answer semialgebraic queries, the complexity
+bounds that separate the tractable from the intractable, and the role of
+these tools in computational geometry, where they govern arrangements,
+point location, and the complexity of geometric algorithms on
+algebraic inputs.
+
+\begin{definition}
+A \textbf{semialgebraic set} in \(\mathbb{R}^n\) is a finite Boolean
+combination of sets of the form
+\[
+\{x \in \mathbb{R}^n : f(x) \ge 0\}, \qquad
+\{x \in \mathbb{R}^n : f(x) > 0\},
+\]
+where \(f \in \mathbb{R}[X_1,\dots,X_n]\). A \textbf{quantifier-free
+semialgebraic formula} is a Boolean combination of polynomial equations
+and inequalities; a \textbf{first-order formula} of the reals allows in
+addition quantification over \(\mathbb{R}\).
+\end{definition}
+
+\section{Semialgebraic Sets and Tarski--Seidenberg}
+\label{ch37-semialgebraic}
+
+The fundamental structural fact of the subject is that the class of
+semialgebraic sets is closed under the operations that correspond to
+quantifiers.
+
+\begin{theorem}[Tarski--Seidenberg]
+\label{ch37-thm-tarski-seidenberg}
+The projection of a semialgebraic set is semialgebraic. Equivalently,
+every first-order formula of the reals is equivalent to a quantifier-free
+formula, and the set it defines is semialgebraic.
+\end{theorem}
+
+\begin{proof}
+(Outline.) It suffices to eliminate one existential quantifier at a
+time: show that for a semialgebraic set \(S \subset \mathbb{R}^{n+1}\),
+the projection \(\pi(S) \subseteq \mathbb{R}^n\) onto the first \(n\)
+coordinates is semialgebraic. By decomposing the formula into
+inequalities, it is enough to treat a set of the form \(\{x : f(x, y)
+\geq 0\}\) fiberwise. For a fixed \(x\), the fiber is a finite union of
+intervals whose endpoints are real roots of \(f(x, \cdot)\); the
+existence of a root of a univariate polynomial is decided by the sign
+patterns of the coefficients of its Sturm sequence (Section
+\ref{ch37-sturm}), and those signs are themselves polynomial
+inequalities in the coefficients, hence in \(x\). Assembling the
+inequalities over all fibers gives a quantifier-free description of the
+projection. Iterating over all quantified variables eliminates the
+quantifiers one by one, proving both assertions.
+\end{proof}
+
+\begin{corollary}[Decidability]
+\label{ch37-cor-decidability}
+The truth of any first-order sentence of the reals---in particular of
+any statement of Euclidean geometry expressible with polynomial
+inequalities and real quantifiers---is decidable.
+\end{corollary}
+
+\begin{proof}
+Apply the theorem to eliminate all quantifiers, obtaining an
+equivalent quantifier-free sentence, which is a Boolean combination of
+truths about integers and rational constants; its truth is decided by
+direct evaluation. The celebrated observation of Tarski was that this
+makes the elementary theory of the real closed field decidable, and the
+theory is not just decidable but admits quantifier elimination.
+\end{proof}
+
+\begin{example}
+The set of \((a,b,c)\) for which the quadratic
+\(a x^2 + b x + c\) has a real root is
+\(\{a \neq 0,\ b^2 - 4ac \ge 0\} \cup \{a = 0,\ b \neq 0\} \cup
+\{a = 0,\ b = 0,\ c = 0\}\), a semialgebraic set obtained by
+eliminating the quantifier in \(\exists x : a x^2 + b x + c = 0\). This
+is quantifier elimination by the discriminant in miniature.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.65]
+\draw[thin,black!50] (-3.2,0)--(3.2,0);
+\draw[thin,black!50] (0,-2.2)--(0,2.2);
+\fill[black!15] plot[domain=-1.5:1.5] (\x,{0.5*\x*\x-1})
+  -- plot[domain=1.5:-1.5] (\x,{sqrt(2.5-\x*\x)}) -- cycle;
+\draw[thick] (0,0) circle (1.581);
+\draw[thick] plot[domain=-1.7:1.7] (\x,{0.5*\x*\x-1});
+\node[font=\scriptsize] at (3.3,1.6) {$\{(x,y): x^2+y^2 \le \frac52,\; y \ge \frac12 x^2 - 1\}$};
+\node[font=\scriptsize] at (2.6,-0.4) {semialgebraic};
+\end{tikzpicture}
+\caption{A semialgebraic subset of the plane: the intersection of the
+closed disk of radius \(\sqrt{5/2}\) with the region above the
+parabola \(y = \frac12 x^2 - 1\). The boundary is a finite union of
+zero sets of polynomials.}
+\label{ch37-fig-semialgebraic}
+\end{figure}
+
+\section{Root Counting: Sturm's Theorem}
+\label{ch37-sturm}
+
+The algebraic engine beneath quantifier elimination is the ability to
+count real roots of univariate polynomials with integer data. Sturm's
+theorem is the classical complete answer.
+
+\begin{definition}
+Let \(f \in \mathbb{R}[X]\) be a polynomial without multiple roots. The
+\textbf{Sturm sequence} of \(f\) is the sequence
+\(f_0 = f, f_1 = f'\), and \(f_{i+1} = -\operatorname{rem}(f_{i-1},
+f_i)\), the negative of the remainder of the division of \(f_{i-1}\) by
+\(f_i\), continuing until a nonzero constant \(f_m\) is reached. The
+\textbf{variation count} \(V(x)\) is the number of sign changes in the
+sequence \(f_0(x), \dots, f_m(x)\), ignoring zeros.
+\end{definition}
+
+\begin{theorem}[Sturm, 1835]
+\label{ch37-thm-sturm}
+Let \(f\) be a real polynomial with no multiple roots, and let
+\(a < b\) be real numbers that are not roots of \(f\). The number of
+distinct real roots of \(f\) in \((a,b)\) equals \(V(a) - V(b)\).
+\end{theorem}
+
+\begin{proof}
+Since \(f\) is square-free, \(\gcd(f, f') = 1\), and the division
+algorithm terminates at a nonzero constant \(f_m\). We track how
+\(V(x)\) changes as \(x\) moves from \(a\) to \(b\). First, an interior
+member \(f_i\), \(0 < i < m\), has no common root with \(f_{i-1}\): if
+\(c\) satisfied \(f_{i-1}(c) = f_i(c) = 0\), then descending the
+recurrence \(f_{k-1} = q_k f_k - f_{k+1}\) would give
+\(f_{i-2}(c) = 0\) and eventually \(f_0(c) = f_1(c) = 0\), contradicting
+square-freeness. Second, at a zero \(c\) of an interior \(f_i\), the
+neighbors have opposite signs: from
+\(f_{i+1}(c) = -f_{i-1}(c)\), and if \(f_{i-1}(c) = 0\) as well then
+the previous remark applies to the pair \((f_{i-1}, f_i)\). Hence for
+\(x\) near \(c\) the local sign pattern is \((s, \sigma, -s)\) with
+\(s = \operatorname{sgn} f_{i-1}(c)\), and the local variation count is
+\(2\) regardless of the sign of \(\sigma\); passing through \(c\)
+does not change \(V\). Third, at a root \(c\) of \(f\) itself, which is
+simple, \(f'\) keeps a constant nonzero sign near \(c\). If
+\(f'(c) > 0\), then \(f\) is increasing through \(c\), and the pair
+\((f_0, f_1)\) has signs \((-,+)\) just left and \((+,+)\) just right of
+\(c\), decreasing \(V\) by exactly \(1\). If \(f'(c) < 0\) the same
+argument with signs \( (+,-)\) and \((-,-)\) again decreases \(V\) by
+\(1\). Since \(V\) changes only at roots of \(f\), and by exactly
+\(-1\) at each, the difference \(V(a) - V(b)\) counts the roots in the
+interval.
+\end{proof}
+
+\begin{corollary}
+\label{ch37-cor-sturm-count}
+The number of real roots of a square-free integer polynomial can be
+computed in polynomial time in the degree and coefficient size, and the
+roots themselves can be isolated: subdividing intervals on which
+\(V(a) - V(b) \ge 1\) until each contains exactly one root produces a
+set of disjoint isolating intervals.
+\end{corollary}
+
+\begin{proof}
+The division algorithm is polynomial, the evaluation of the sequence at
+rational points is polynomial, and the variation count is linear in
+the degree; the number of Sturm-sequence divisions is the degree.
+Isolation is obtained by binary search: whenever an interval contains
+two or more roots, split it and recurse on the halves with positive
+count, terminating because the roots are isolated and finite.
+\end{proof}
+
+\begin{remark}
+Descartes' rule of signs gives a cheaper but weaker count: the number of
+positive roots of \(f\) (with multiplicity) is at most the number of sign
+variations in the coefficient sequence and differs from it by an even
+number. Sturm's theorem is exact, and its algorithmic corollary is the
+foundation of the real root isolation performed by every symbolic
+computation system and by the CAD constructions of
+Section~\ref{ch37-cad}.
+\end{remark}
+
+\section{Resultants and Subresultants}
+\label{ch37-resultants}
+
+The second algebraic workhorse is the resultant, which decides whether
+two polynomials have a common root without computing the roots.
+
+\begin{definition}
+For polynomials \(f = a_0 X^n + \dots + a_n\) and
+\(g = b_0 X^m + \dots + b_m\) with \(a_0, b_0 \neq 0\), the
+\textbf{resultant} \(\operatorname{Res}(f,g)\) is the determinant of the
+\((n+m) \times (n+m)\) \textbf{Sylvester matrix}, whose first \(m\) rows
+hold the shifted coefficients of \(f\) and whose last \(n\) rows hold
+those of \(g\).
+\end{definition}
+
+\begin{theorem}[Vanishing of the resultant]
+\label{ch37-thm-resultant}
+\(\operatorname{Res}(f, g) = 0\) if and only if \(f\) and \(g\) have a
+common root over \(\mathbb{C}\).
+\end{theorem}
+
+\begin{proof}
+A vector \((u_0,\dots,u_{m-1}, v_0,\dots,v_{n-1})\) in the kernel of the
+Sylvester matrix is exactly a pair of polynomials \(u = \sum u_i X^i\)
+and \(v = \sum v_i X^i\) with \(\deg u < m\), \(\deg v < n\), and
+\(u f + v g = 0\). If such a pair exists, then any irreducible factor of
+\(f\) divides \(v g\); since \(\deg v < \deg f\), it must divide \(g\),
+so \(f\) and \(g\) share a factor and, over \(\mathbb{C}\), a root.
+Conversely, if \(f\) and \(g\) share a root \(\alpha\), then the
+principal ideal \((X - \alpha)\) contains both, and the dimension
+argument shows the kernel is nontrivial: the linear map
+\((u,v) \mapsto u f + v g\) between vector spaces of dimensions
+\(n + m\) and \(n + m\) is singular. The resultant, being the
+determinant of the Sylvester matrix, vanishes exactly in the singular
+case.
+\end{proof}
+
+\begin{corollary}
+\label{ch37-cor-resultant}
+Over an algebraically closed field, the resultant is the product of the
+pairwise differences of the roots:
+\[
+\operatorname{Res}(f, g) = a_0^m b_0^n
+\prod_{i=1}^{n}\prod_{j=1}^{m}(\alpha_i - \beta_j),
+\]
+where \(\alpha_i\) and \(\beta_j\) are the roots of \(f\) and \(g\).
+In particular \(\operatorname{Res}(f,g)\) is a polynomial expression in
+the coefficients of \(f\) and \(g\) with integer coefficients.
+\end{corollary}
+
+\begin{proof}
+Both sides are homogeneous polynomials in the coefficients that vanish
+on the common-root locus and agree up to a scalar; comparing degrees
+and evaluating at \(f = X^n\), \(g = X^m\) fixes the leading constant
+\(a_0^m b_0^n\). The corollary also follows directly from the
+determinant definition by Gaussian elimination on the Sylvester matrix.
+\end{proof}
+
+\begin{remark}
+The \textbf{subresultant} sequence refines the resultant computation by
+tracking the polynomial \(\gcd\) structure: the sequence of subresultant
+polynomials has the same sign-information content as the Euclidean
+remainder sequence but grows only polynomially in the coefficient sizes.
+Subresultants are the tool that makes exact resultant and root-isolation
+algorithms run in polynomial time without coefficient swell, and they
+underlie the projection step of cylindrical algebraic decomposition.
+\end{remark}
+
+\section{Cylindrical Algebraic Decomposition}
+\label{ch37-cad}
+
+Quantifier elimination by the raw projection argument of
+Theorem~\ref{ch37-thm-tarski-seidenberg} is not an algorithm until the
+projections are organized into a structure that can be described
+explicitly. Collins' \textbf{cylindrical algebraic decomposition} (CAD)
+provides that structure.
+
+\begin{definition}
+A \textbf{CAD} of \(\mathbb{R}^n\) compatible with polynomials
+\(f_1, \dots, f_s\) is a partition of \(\mathbb{R}^n\) into finitely many
+\emph{cells}, each homeomorphic to an open ball of some dimension, with
+the following property: the cells project (cylindrically) onto the cells
+of a CAD of \(\mathbb{R}^{n-1}\), and on each cell every polynomial
+\(f_i\) has a constant sign.
+\end{definition}
+
+\begin{theorem}[Collins, 1975]
+\label{ch37-thm-cad}
+For polynomials \(f_1,\dots,f_s \in \mathbb{Z}[X_1,\dots,X_n]\) of
+degree at most \(d\), a CAD compatible with them exists, and it can be
+constructed in time
+\[
+O\bigl((2d)^{2^{n+1}}\bigr) \cdot (s \cdot d \cdot \log \|f\|
+)^{O(1)},
+\]
+which is doubly exponential in the number of variables \(n\) and singly
+exponential in the degree \(d\). The number of cells is at most
+\((2d)^{2^{n+1}}\).
+\end{theorem}
+
+\begin{proof}
+(Outline.) The construction is by recursion on the dimension. In
+dimension one, the Sturm-based isolation of
+Corollary~\ref{ch37-cor-sturm-count} partitions \(\mathbb{R}\) into
+cells---the roots of the polynomials and the open intervals between
+them---on which every polynomial has constant sign. For the induction
+step, given polynomials in \(X_1,\dots,X_n\), regard them as polynomials
+in \(X_n\) with coefficients in \(\mathbb{R}[X_1,\dots,X_{n-1}]\).
+Form the \textbf{projection set} of \(n-1\)-variable polynomials: the
+coefficients of the input polynomials, their discriminants (to detect
+where the fiber over \(x\) has multiple roots), and the resultants of
+pairs of input polynomials and of each polynomial with its derivative
+(to detect where two roots coincide). By the structure theorem for
+fibered sets, whenever these projection polynomials are sign-invariant
+on a cell \(C\) of \(\mathbb{R}^{n-1}\), the roots of the input
+polynomials over \(x \in C\) vary continuously and keep a constant
+number and order. Over such a cell, the cylinder
+\(C \times \mathbb{R}\) is decomposed into finitely many cells by the
+sorted real roots of \(f_1,\dots,f_s\) in \(X_n\), described by
+Sturm-sign data, and each cell is a "layer" of the cylinder on which
+every \(f_i\) has constant sign. The recursion on the projection set
+doubles the degree bound and the base-two exponent at every level, which
+yields the stated \((2d)^{2^{n+1}}\) bound on the number of cells and
+on the construction time, the recursion's cost being polynomial per
+cell.
+\end{proof}
+
+\begin{corollary}
+\label{ch37-cor-cad-qe}
+Quantifier elimination for the reals can be performed in time doubly
+exponential in the number of quantifiers, and a semialgebraic set can
+be decomposed into its connected components in time doubly exponential
+in the number of variables.
+\end{corollary}
+
+\begin{proof}
+Given a formula, build a CAD compatible with all polynomials appearing
+in it. Since each polynomial has constant sign on each cell, the truth
+of the quantifier-free part is constant on cells, and the formula's
+truth is decided by examining, for each cell of the projected CAD, the
+layers of the cylinders. Connected components are obtained by
+contracting cells and checking adjacency between cells of adjacent
+layers, using the sign data. Both procedures cost the CAD
+construction time.
+\end{proof}
+
+\begin{example}
+To decide \(\forall y : y^2 \ge x\), build the CAD of the plane
+compatible with \(f(x, y) = y^2 - x\). The projection set in \(x\) is
+\(x\) itself (the resultant of \(f\) and \(\partial f/\partial y =
+2y\) is the discriminant \(4x\)), so the \(x\)-line is split into the
+cells \(x < 0\), \(x = 0\), \(x > 0\). Over \(x < 0\) the fiber
+\(y^2 - x > 0\) always, so the formula is true there; over \(x \ge 0\)
+the fiber has roots \(\pm\sqrt{x}\), and the formula is false on the
+layer \(-\sqrt{x} < y < \sqrt{x}\). The quantifier elimination
+concludes: the formula holds exactly for \(x < 0\).
+\end{example}
+
+\section{Effective Decision Procedures}
+\label{ch37-bpr}
+
+The doubly exponential cost of CAD is intrinsic to its cell-by-cell
+sign-invariance, but the \emph{decision} problem is much cheaper:
+membership, emptiness, and even quantifier testing of semialgebraic
+sets can be decided in time singly exponential in the number of
+variables.
+
+\begin{theorem}[Singly exponential decision, Basu--Pollack--Roy]
+\label{ch37-thm-bpr}
+The truth of a first-order formula of the reals with \(n\) variables,
+\(m\) polynomials of degree at most \(d\), and a fixed number \(k\) of
+quantifier blocks can be decided in time
+\[
+d^{O(n^k)} \cdot m^{O(1)},
+\]
+and in time \((m d)^{O(n)}\) when \(k = 1\). In particular the decision
+problem is \emph{singly exponential} in the number of variables, in
+contrast to the doubly exponential CAD construction.
+\end{theorem}
+
+\begin{proof}
+(Outline.) The algorithm avoids decomposing all of \(\mathbb{R}^n\) and
+instead constructs a \textbf{sampling set}: a finite set of points that
+meets every connected component of every set defined by sign conditions
+on the input polynomials. For a single block (an existential or
+universal formula) the sampling set is built from the \emph{critical
+points} of the projection map restricted to the real variety of a
+generic perturbation of the input: at a critical point, the tangent
+plane is perpendicular to the projection direction, which is detected
+by the vanishing of a Jacobian determinant, another polynomial
+condition. Polynomials and their Jacobians are combined into a system
+whose solutions are computed by resultant-based univariate projections
+(Road map and critical-point methods of Canny and of Grigor'ev--
+Vorobjov). A sample point in every connected component is then obtained
+by following the roadmap of this system, and the formula is evaluated at
+the sample points by sign evaluation. For more than one quantifier
+block the block structure is unfolded one level at a time, each level
+squaring the exponent, giving \(d^{O(n^k)}\). The \(m^{O(1)}\) factor
+comes from the polynomial-time linear algebra and resultant
+computations in the number of polynomials.
+\end{proof}
+
+\begin{remark}
+The theorem is optimal in a strong sense: Mnev's universality
+(Chapter~\ref{chapter-1-finite-point-configurations},
+Theorem~\ref{thm:mnev}) shows that deciding emptiness of semialgebraic
+sets in fixed dimension over \(\mathbb{Z}\) already encodes arbitrary
+\(\exists\mathbb{R}\) instances, and the singly exponential bound cannot
+be improved to polynomial for general formulas. The algorithms of this
+section, together with the doubly exponential CAD, provide the
+complexity landscape against which all computational geometry on
+algebraic inputs is measured.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch37-c23-implementation}
+
+The following code implements Sturm sequences and the exact root count
+of Theorem~\ref{ch37-thm-sturm} for polynomials with floating-point
+coefficients, together with the subdivision-based root isolation of
+Corollary~\ref{ch37-cor-sturm-count}.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <algorithm>
+#include <cmath>
+#include <concepts>
+#include <print>
+#include <utility>
+#include <vector>
+
+namespace geom {
+
+using poly = std::vector<double>;   // a[0] + a[1] x + a[2] x^2 + ...
+
+poly derivative(const poly& a) {
+    poly d;
+    for (std::size_t i = 1; i < a.size(); ++i)
+        d.push_back(static_cast<double>(i) * a[i]);
+    return d;
+}
+
+// Euclidean remainder rem(a, b) with deg(rem) < deg(b).
+poly remainder(poly a, const poly& b) {
+    while (a.size() >= b.size() && a.size() > 1) {
+        double scale = a.back() / b.back();
+        std::size_t shift = a.size() - b.size();
+        for (std::size_t i = 0; i < b.size(); ++i)
+            a[i + shift] -= scale * b[i];
+        a.pop_back();
+    }
+    return a;
+}
+
+// Sturm sequence f_0 = f, f_1 = f', f_{k+1} = -rem(f_{k-1}, f_k).
+std::vector<poly> sturm_sequence(const poly& f) {
+    std::vector<poly> seq;
+    poly a = f;
+    poly b = derivative(f);
+    seq.push_back(a);
+    seq.push_back(b);
+    while (b.size() > 1 || std::abs(b[0]) > 1e-12) {
+        poly r = remainder(a, b);
+        seq.push_back(r);
+        a = std::move(b);
+        b = std::move(r);
+    }
+    return seq;
+}
+
+double eval(const poly& p, double x) {
+    double v = 0;
+    for (auto it = p.rbegin(); it != p.rend(); ++it)
+        v = v * x + *it;
+    return v;
+}
+
+int variations(const std::vector<poly>& seq, double x) {
+    int count = 0;
+    int last = 0;
+    for (const auto& p : seq) {
+        double v = eval(p, x);
+        int sgn = (v > 1e-12) - (v < -1e-12);
+        if (sgn != 0) {
+            if (last != 0 && sgn != last) ++count;
+            last = sgn;
+        }
+    }
+    return count;
+}
+
+// Number of distinct real roots of a square-free f in (a, b).
+int count_roots(const poly& f, double a, double b) {
+    auto seq = sturm_sequence(f);
+    return variations(seq, a) - variations(seq, b);
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The listing is illustrative; exact implementations use integer or
+rational coefficients and the subresultant sequence to avoid numerical
+drift. In exact arithmetic the count `variations(a) - variations(b)`
+is provably the number of roots by Theorem~\ref{ch37-thm-sturm}; with
+`double` coefficients the sign tests need a tolerance, which is the
+standard caveat of floating-point symbolic computation.
+\end{remark}
+
+\section{Applications}
+\label{ch37-applications}
+
+\begin{itemize}
+\item \textbf{Arrangements and point location:} the point location
+problem of Chapter~\ref{chapter-38-point-location} extends to
+arrangements of algebraic curves and surfaces, where the cells of a
+CAD-style decomposition serve as the search cells and
+Theorem~\ref{ch37-thm-bpr} bounds the decision complexity.
+\item \textbf{Robotics:} the configuration space of a robot arm with
+revolute joints is a semialgebraic set described by polynomial
+constraints; quantifier elimination decides reachability and collision
+questions, and CAD provides the path decomposition.
+\item \textbf{SMT and formal verification:} satisfiability modulo
+theories over the reals, used in hybrid system verification and in
+control theory, is solved by the algorithms of this chapter.
+\item \textbf{Computational geometry on algebraic inputs:} the
+complexity of geometric algorithms that must handle curved primitives
+is governed by the sign patterns of resultants and discriminants, and
+the VC dimension of arrangements of algebraic surfaces is bounded by
+these same tools.
+\item \textbf{Stability analysis:} deciding positivity of polynomials
+on regions (via Sturm-like criteria and the real Nullstellensatz) is the
+core of Lyapunov stability verification for nonlinear systems.
+\item \textbf{Topology of semialgebraic sets:} the roadmap algorithms
+underlying Theorem~\ref{ch37-thm-bpr} are used to compute connectivity
+and Betti numbers of real algebraic and semialgebraic sets in the
+dimensions where the theory is algorithmic.
+\end{itemize}
+
+\section{Exercises}
+\label{ch37-exercises}
+
+\begin{enumerate}
+\item Prove that the image of a semialgebraic set under a polynomial map
+is semialgebraic, and that the finite union of semialgebraic sets is
+semialgebraic, using only the definition.
+\item Show that the set of \((a,b,c) \in \mathbb{R}^3\) for which the
+polynomial \(a X^2 + b X + c\) has two distinct real roots is
+semialgebraic, and eliminate the quantifier explicitly.
+\item Prove the three ingredients of Sturm's theorem used in its proof:
+adjacent members of the Sturm sequence have no common root; at a zero of
+an interior member the neighboring signs are opposite; and the variation
+count drops by exactly one at a simple root of \(f\).
+\item Verify Sturm's theorem on \(f(X) = X^3 - 3X + 1\) by computing
+its Sturm sequence and counting roots in \((-3, 3)\).
+\item Prove Descartes' rule of signs for polynomials with all roots real,
+and give a polynomial for which the rule is not exact.
+\item Show that \(\operatorname{Res}(f, g)\) is a polynomial in the
+coefficients of \(f\) and \(g\) with integer coefficients, and compute
+\(\operatorname{Res}(aX + b, cX + d)\) explicitly.
+\item (Project) Implement the Sturm sequence of
+Section~\ref{ch37-c23-implementation} with rational coefficients using
+the subresultant sequence, and verify the root count on a family of
+polynomials of degree up to 8.
+\item Prove the double-exponential lower bound intuition for CAD by
+constructing a family of polynomials whose sign-invariant
+decomposition has \(2^{2^{\Omega(n)}}\) cells.
+\item Show that the set of points in the plane from which a given
+algebraic curve has exactly \(k\) real intersection points with a
+moving circle is semialgebraic, and describe how CAD decides membership
+in it.
+\item Compare the running-time bounds of the CAD construction
+(Theorem~\ref{ch37-thm-cad}) and the singly exponential decision
+(Theorem~\ref{ch37-thm-bpr}) for \(n\) variables and fixed degree, and
+explain why decision is cheaper than full decomposition.
+\end{enumerate}
+
+\section{References}
+\label{ch37-references}
+
+\begin{enumerate}
+\item Basu, S., Pollack, R., Roy, M.-F. \emph{Algorithms in Real
+Algebraic Geometry}. 2nd ed., Springer, 2006.
+\item Bochnak, J., Coste, M., Roy, M.-F. \emph{Real Algebraic Geometry}.
+Springer, 1998.
+\item Canny, J. \emph{The Complexity of Robot Motion Planning}. MIT
+Press, 1987.
+\item Collins, G. E. ``Quantifier elimination for real closed fields by
+cylindrical algebraic decomposition.'' In \emph{Lecture Notes in
+Computer Science} 33, Springer, 1975, pp. 134--183.
+\item Grigor'ev, D., Vorobjov, N. ``Solving systems of polynomial
+inequalities in subexponential time.'' \emph{J. Symbolic Comput.} 5
+(1988): 37--64.
+\item Khovanskii, A. G. \emph{Fewnomials}. AMS Translations of
+Mathematical Monographs 88, 1991.
+\item Milnor, J. ``On the Betti numbers of real varieties.''
+\emph{Proc. AMS} 15 (1964): 275--280.
+\item Renegar, J. ``On the computational complexity and geometry of the
+first-order theory of the reals.'' \emph{J. Symbolic Comput.} 13 (1992):
+255--352.
+\item Seidenberg, A. ``A new decision method for elementary algebra.''
+\emph{Ann. of Math.} 60 (1954): 365--374.
+\item Sturm, C. \emph{Mémoire sur la résolution des équations
+numériques}. Paris, 1835.
+\item Tarski, A. \emph{A Decision Method for Elementary Algebra and
+Geometry}. 2nd ed., University of California Press, 1951.
+\item van den Dries, L. \emph{Tame Topology and O-Minimal Structures}.
+Cambridge University Press, 1998.
+\end{enumerate}

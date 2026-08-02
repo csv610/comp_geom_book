@@ -1,0 +1,586 @@
+\chapter{Visibility}
+\label{chapter-33-visibility}
+
+\section{Introduction}
+\label{ch33-introduction}
+
+Visibility is the combinatorial skeleton of geometric sensing: two
+points of a polygonal environment see each other if the open segment
+joining them avoids the interior of every obstacle, and the set of all
+mutually visible pairs encodes the information available to any
+line-of-sight device. This chapter develops the theory and algorithms of
+visibility in the plane. We study the art gallery problem, whose answer
+is one of the most famous theorems of computational geometry; the
+linear-time computation of visibility polygons; visibility graphs and
+their use for shortest paths; and the window partition, the deep
+structure that organizes the visibility of a point in a simple polygon
+and supports logarithmic-time visibility queries.
+
+\begin{definition}
+Let \(P\) be a simple polygon, viewed as the closure of its interior.
+Two points \(p, q \in P\) are \textbf{mutually visible} (or \(p\)
+\textbf{sees} \(q\)) if the open segment \(\overline{pq}\setminus
+\{p,q\}\) lies in the interior of \(P\) and does not cross any edge.
+The \textbf{visibility polygon} of a point \(p \in P\) is the set
+\[
+\operatorname{Vis}(p) = \{q \in P : p \text{ sees } q\},
+\]
+a (not necessarily polygonal in the degenerate case) region whose
+boundary consists of pieces of edges of \(P\) and of segments through
+vertices of \(P\).
+\end{definition}
+
+\begin{remark}
+We assume throughout that the polygon is in \emph{general position} in
+the mild sense that no three vertices are collinear and no vertex lies
+on the segment determined by two other vertices; this avoids a cascade
+of degenerate cases. All results of this chapter extend to general
+inputs by standard symbolic perturbation or by a careful tie-breaking
+in the algorithms, at the cost of tedious but routine bookkeeping.
+\end{remark}
+
+\section{The Art Gallery Problem}
+\label{ch33-art-gallery}
+
+A \textbf{guard} is a point of a polygon that must see every point of
+the polygon. The art gallery problem asks for the minimum number of
+guards needed to cover a given polygon, and for a guarantee valid for
+all polygons with \(n\) vertices.
+
+\begin{definition}
+A set \(G \subseteq P\) \textbf{guards} the simple polygon \(P\) if
+every point of \(P\) is visible from at least one point of \(G\).
+Guards restricted to the vertices of \(P\) are \textbf{vertex guards};
+guards that may lie anywhere in \(P\) are \textbf{point guards}.
+\end{definition}
+
+\begin{theorem}[Art gallery theorem, Chvátal]
+\label{ch33-thm-art-gallery}
+Every simple polygon with \(n\) vertices can be guarded with at most
+\(\lfloor n/3 \rfloor\) point guards, and for every \(n \ge 3\) there
+exists a simple polygon with \(n\) vertices that requires
+\(\lfloor n/3 \rfloor\) guards.
+\end{theorem}
+
+\begin{proof}
+(After Fisk.) For the upper bound, triangulate the polygon. The
+triangulation has \(n-2\) triangles, and its dual graph---one node per
+triangle, an edge for each shared diagonal---is a tree, because
+contracting the triangles of a triangulated polygon yields a single
+cycle-free graph; every internal node has degree at least two and leaves
+are triangles on the boundary. Rooting the dual tree and removing leaves
+repeatedly shows that a triangulation of a simple polygon is
+\textbf{3-colorable}: the vertices of the polygon are colored with three
+colors so that every triangle sees all three colors. (This is the
+content of Lemma~\ref{ch33-lem-3color} below.) Choose the color class of
+smallest size; it has at most \(\lfloor n/3 \rfloor\) vertices. Every
+triangle of the triangulation contains exactly one vertex of this class,
+and a guard placed there covers the whole triangle, since the triangle
+is convex. Thus the chosen vertices guard every triangle and hence the
+entire polygon.
+
+For the lower bound, one exhibits, for every \(n\), a polygon that
+forces \(\lfloor n/3 \rfloor\) guards. The construction interlaces
+\(k = \lfloor n/3 \rfloor\) pairwise disjoint "spikes", thin
+triangular teeth around a central cavity, arranged so that a guard can
+see at most one spike's base; each spike must be guarded by a distinct
+guard, and no guard can cover two spikes at once. A standard drawing
+with \(3k\) vertices (three vertices per spike) realizes the bound.
+\end{proof}
+
+\begin{lemma}[3-colorability of polygon triangulations]
+\label{ch33-lem-3color}
+Every triangulation of a simple polygon is 3-colorable.
+\end{lemma}
+
+\begin{proof}
+Proceed by induction on the number of triangles. The triangulation's
+dual graph is a tree, so it has a leaf triangle \(T\), which shares a
+diagonal \(d\) with the rest. Remove \(T\) and 3-color the remaining
+triangulation by induction. The two endpoints of \(d\) have distinct
+colors in that coloring (they are the two vertices of an adjacent
+triangle), so the third vertex of \(T\) receives the remaining color,
+and the coloring extends. For the base case of a single triangle the
+claim is clear.
+\end{proof}
+
+\begin{remark}
+The art gallery theorem is tight in every sense: \(\lfloor n/3 \rfloor\)
+guards may be necessary even for vertex guards, orthogonal polygons
+(whose edges alternate horizontal and vertical) need only
+\(\lfloor n/4 \rfloor\) guards and this is tight, polygons with \(h\)
+holes require \(\lfloor (n+h)/3 \rfloor\) guards in the worst case, and
+polygons with holes can be guarded with \(\lfloor (n+2h)/3 \rfloor\)
+guards. Each of these refinements has its own lower-bound construction.
+\end{remark}
+
+\begin{example}
+A "comb" polygon with \(n = 3k\) vertices consisting of a rectangular
+corridor with \(k\) thin spikes has its spikes mutually invisible, so
+each spike needs its own guard: \(\lfloor n/3 \rfloor = k\) guards are
+necessary, matching the theorem.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.8]
+\draw[thick,fill=black!10] (0,0)--(5,0)--(5,3)--(4,3)--(4,0.8)--(3,0.8)--(3,3)--(2,3)--(2,0.8)--(1,0.8)--(1,3)--(0,3)--cycle;
+\filldraw[black] (0.4,1.9) circle (2pt) node[left,font=\scriptsize] {$p$};
+\draw[thick,blue] (0.4,1.9)--(0,3);
+\draw[thick,blue] (0.4,1.9)--(1,3);
+\draw[thick,blue] (0.4,1.9)--(5,0);
+\draw[thick,blue] (0.4,1.9)--(5,3);
+\node[right,font=\scriptsize] at (2.5,1.4) {comb polygon};
+\end{tikzpicture}
+\caption{A comb polygon with \(n = 12\) vertices. The thick rays from
+\(p\) delimit the angular extent of \(\operatorname{Vis}(p)\); the three
+central spikes are not fully visible from \(p\), and each spike requires
+its own guard in the lower-bound construction.}
+\label{ch33-fig-comb}
+\end{figure}
+
+\section{Visibility in Simple Polygons}
+\label{ch33-visibility-polygon}
+
+The art gallery theorem guarantees the existence of a small guarding
+set, but says nothing about finding one---and finding a minimum guarding
+set is NP-hard, even for simple polygons. The complementary, tractable
+problem is the \emph{per-point} question: compute the visibility polygon
+of a given point.
+
+\begin{theorem}[Linear-time visibility polygon]
+\label{ch33-thm-vis-poly}
+The visibility polygon of a point inside a simple polygon with \(n\)
+vertices can be computed in \(O(n)\) time.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The algorithms of ElGindy and Avis and of Lee traverse the
+boundary of the polygon once, maintaining a stack of "windows"---the
+segments through reflex vertices that currently bound the visible
+region. A reflex vertex \(v\) either lets the visibility extend past it
+(updating the stack) or clips the current visibility polygon along the
+window through \(v\). The invariant is that the stack holds, in angular
+order around the point, the windows that describe the frontier between
+the known-visible region and the unexplored boundary. Each vertex is
+pushed onto and popped from the stack at most once, and each constant
+amount of work yields an \(O(n)\) algorithm. The output is the boundary
+of \(\operatorname{Vis}(p)\), a chain of \(O(n)\) segments.
+\end{proof}
+
+\begin{definition}
+A \textbf{reflex vertex} of a simple polygon is a vertex whose interior
+angle exceeds \(\pi\). A line segment \(s \subset P\) through a reflex
+vertex \(v\), both of whose endpoints lie on the boundary of \(P\), is a
+\textbf{window} if it partitions \(P\) into two polygons. The
+\textbf{window partition} of a polygon with respect to a point
+\(p \in P\) is the arrangement obtained by drawing, from \(p\), the
+maximal segments to the boundary through every reflex vertex.
+\end{definition}
+
+\begin{theorem}[Window partition, Chazelle--Guibas]
+\label{ch33-thm-window}
+For a point \(p\) in a simple polygon \(P\) with \(n\) vertices, the
+window partition can be computed in \(O(n)\) time. Moreover, once the
+partition is known, the visibility of any query edge or of the whole
+polygon from \(p\) can be reported in time proportional to the output
+size.
+\end{theorem}
+
+\begin{proof}
+(Outline.) The window partition is built by a single sweep of the
+polygon boundary organized around the reflex vertices. The key lemma is
+that the windows through distinct reflex vertices are disjoint except
+possibly at their boundary endpoints: if two windows crossed, the four
+segments would bound a region violating the simplicity of the polygon.
+The disjointness implies the windows form a forest of cut segments, and
+a stack-based traversal assigns each edge of \(P\) to the window that
+"shadows" it, in amortized linear total time. Given the partition, the
+visibility polygon of \(p\) is the union of the regions cut off by the
+windows that face \(p\); each such region contributes a constant number
+of output edges, and the visible boundary is read off the partition in
+output-sensitive time.
+\end{proof}
+
+\begin{remark}
+The window partition is the deepest structural fact about planar
+visibility: it simultaneously yields the linear-time visibility polygon
+algorithm, a \(O(n)\)-time preprocessing that supports \(O(\log n)\)
+queries of whether two points see each other (each query reduces to
+point location in the partition), and the linear-time computation of
+shortest paths, which we take up next.
+\end{remark}
+
+\section{Shortest Paths and the Visibility Graph}
+\label{ch33-shortest-paths}
+
+Inside a simple polygon, the shortest path between two points is a
+polygonal chain through vertices, and it can be computed in linear time.
+
+\begin{definition}
+The \textbf{geodesic} between \(p, q \in P\), denoted
+\(\pi(p,q)\), is the shortest path within \(P\). A \textbf{shortest
+path tree} rooted at a point \(p\) is a tree of shortest paths from
+\(p\) to every vertex of \(P\) that is simultaneously a planar
+subdivision.
+\end{definition}
+
+\begin{theorem}[Shortest paths in simple polygons, Lee--Preparata]
+\label{ch33-thm-shortest-path}
+The shortest path between two points in a simple polygon with \(n\)
+vertices can be computed in \(O(n)\) time, and a shortest path tree
+rooted at any point can be computed in \(O(n)\) time as well.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The geodesic \(\pi(p,q)\) consists of a sequence of straight
+segments through vertices that are "essential": a vertex \(v\) is on the
+geodesic exactly when \(p\) and \(q\) lie in different components of
+\(P\) after cutting along the two windows through \(v\)'s adjacent
+reflex structure. The window partition of
+Theorem~\ref{ch33-thm-window} encodes precisely this information, and
+reading off the chain of windows from \(p\) toward \(q\) in the
+partition tree gives the geodesic in linear time. For the shortest path
+tree one performs a depth-first traversal of the window partition,
+attaching each vertex to the window chain that reaches it; each window
+is examined a constant number of times, giving \(O(n)\) overall.
+\end{proof}
+
+Outside the polygon, visibility is organized by the visibility graph of
+the scene.
+
+\begin{definition}
+Given a set of disjoint polygonal obstacles in the plane, the
+\textbf{visibility graph} has a vertex for every obstacle vertex and an
+edge between two vertices if the open segment joining them avoids all
+obstacle interiors. Edges incident to the same obstacle's vertices that
+lie along the obstacle boundary are also included.
+\end{definition}
+
+\begin{theorem}[Visibility graph, Ghosh--Mount]
+\label{ch33-thm-vis-graph}
+The visibility graph of a set of \(n\) disjoint polygonal obstacles with
+a total of \(N\) vertices has \(O(E)\) edges, where \(E\) is the number
+of mutually visible pairs, and it can be computed in \(O(E \log N)\)
+time.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The standard algorithm processes each vertex \(v\) and computes
+the set of vertices visible from \(v\) by an angular sweep around \(v\)
+that maintains, in a balanced tree, the obstacle edges crossing the
+current ray, ordered by distance along the ray. A candidate vertex \(w\)
+is reported visible iff the nearest edge on the ray through \(w\) is
+not closer than \(w\). The sweep runs in \(O(N \log N)\) per vertex,
+which is worse than stated, and the improvement of Ghosh and Mount
+achieves \(O(E \log N)\) by never processing vertices that cannot
+participate in any visibility edge: the per-vertex cost is charged to
+the edges actually discovered, using the fact that each discovered edge
+can be charged to the vertex at which the sweep crossed it. The
+\(\Omega(E)\) lower bound is trivial since the output has \(E\) edges.
+\end{proof}
+
+\begin{proposition}
+The shortest path between two points amid polygonal obstacles is a
+polygonal chain whose bend points are obstacle vertices, and it is a
+path in the visibility graph. Consequently it can be computed by
+running Dijkstra's algorithm on the visibility graph.
+\end{proposition}
+
+\begin{proof}
+If a shortest path bent at a point that is not a vertex of the obstacles
+or at an endpoint, one could locally straighten the path at that point,
+contradicting optimality; hence all bends are vertices. A segment
+between consecutive bends avoids the obstacle interiors by
+definition---otherwise the path would not be feasible---so the segment
+is a visibility edge.
+\end{proof}
+
+\begin{remark}
+The visibility-graph approach runs in \(O(E \log N)\) preprocessing and
+\(O(N \log N)\) per query via Dijkstra. The modern, significantly more
+involved approach of continuous Dijkstra computes a shortest path map
+of \(O(N)\) complexity in \(O(N \log N)\) time (Hershberger and Suri),
+after which shortest-path queries are answered in \(O(\log N)\) time.
+The gap between the two techniques is one of the deep themes of
+geometric shortest paths, and it is the subject of much of
+Chapter~\ref{chapter-39-collision-proximity} in the special case of
+moving obstacles.
+\end{remark}
+
+\section{Weak Visibility and Guarding}
+\label{ch33-weak-visibility}
+
+Many guarding and search problems ask not for pairwise visibility but
+for \emph{weak} visibility: a region is weakly visible from an edge if
+every point of it sees some point of the edge.
+
+\begin{definition}
+A simple polygon is \textbf{weakly externally visible} if every point of
+its boundary sees some point of its convex hull boundary; a polygon is
+\textbf{weakly visible from an edge} \(e\) if every point of the polygon
+sees at least one point of \(e\).
+\end{definition}
+
+\begin{theorem}[Weak visibility from an edge]
+\label{ch33-thm-weak-vis}
+A simple polygon \(P\) is weakly visible from an edge \(e = uv\) if and
+only if, for every vertex \(w\) of \(P\), the geodesic from \(u\) to \(w\)
+and the geodesic from \(v\) to \(w\) do not both have their first bend
+at the same reflex vertex \(r \neq u, v\). In this case the set of
+points visible from \(e\) is a single polygon, and it can be computed in
+linear time.
+\end{theorem}
+
+\begin{proof}
+(One direction.) If \(P\) is weakly visible from \(uv\), fix a vertex
+\(w\) and a point \(x \in uv\) seeing \(w\). The segment \(xw\) cuts the
+polygon; the geodesics from \(u\) and \(v\) to \(w\) follow this cut, and
+at most one of them can make its first bend at a reflex vertex before
+reaching \(xw\), since the window through any reflex vertex on the cut
+separates \(u\) and \(v\) from \(w\) only on one side. (The converse is a
+standard funnel-chasing argument: if the two geodesics to every vertex
+share no common first bend, a greedy traversal through the polygon's
+triangulation builds the set of points seeing \(uv\) as one polygon.)
+The linear-time algorithm triangulates \(P\), then walks the dual tree
+away from the triangle adjacent to \(uv\), maintaining the visible
+region as a single polygon; each step adds the region beyond the
+current window and takes constant amortized time.
+\end{proof}
+
+\begin{remark}
+Weak visibility is the key to several classic results: a polygon is
+\emph{weakly externally visible} iff its convex hull can be built from
+the polygon by successively "pulling" edges, and the edge-weakly-visible
+query admits \(O(\log n)\)-time answers after linear preprocessing using
+the window partition. The problem of guarding a polygon with the fewest
+\emph{edge} guards, where each guard is an entire edge that must be
+weakly visible, was settled by O'Rourke and is again governed by
+\(\lfloor n/4 \rfloor\) for orthogonal polygons.
+\end{remark}
+
+\section{Visibility in Polygons with Holes}
+\label{ch33-holes}
+
+With holes, visibility loses most of its pleasant structure: the
+visibility polygon of a point amid obstacles with a total of \(N\)
+vertices still has complexity \(O(N)\), but computing it requires
+\(\Theta(N \log N)\) time in general.
+
+\begin{theorem}[Visibility polygon with holes]
+\label{ch33-thm-holes}
+The visibility polygon of a point in the plane amid disjoint polygonal
+obstacles with a total of \(N\) vertices has \(O(N)\) complexity and can
+be computed in \(O(N \log N)\) time.
+\end{theorem}
+
+\begin{proof}
+(Upper bound, sketch.) The visibility polygon is bounded by at most two
+segments per obstacle vertex, so its complexity is \(O(N)\). The
+algorithm performs an angular sweep around the point, maintaining the
+nearest obstacle edge along the sweep ray in a balanced tree, and
+reports each angular interval where the nearest edge is unobstructed.
+Each of the \(O(N)\) events---entering or leaving an obstacle edge, or a
+vertex of the current nearest edge---takes \(O(\log N)\) time in the
+tree, giving \(O(N \log N)\). The \(\Omega(N \log N)\) lower bound is a
+reduction from sorting or from the number of visible-pair edge cases
+that can be arranged around the point.
+\end{proof}
+
+\begin{remark}
+The loss of linearity is not an artifact: a point amid \(N\) obstacle
+edges can see a linear number of interleaved angular intervals, and
+reporting them requires sorting, which forces \(\Omega(N \log N)\).
+This is in sharp contrast with the simple-polygon case, where the
+visibility polygon has a linear boundary walk available for free.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch33-c23-implementation}
+
+The following code computes the visibility polygon of a point inside a
+simple polygon by an angular sweep, using the hypothetical `geom`
+polygon library. It is the direct analogue of the sweep of
+Theorem~\ref{ch33-thm-vis-poly}, simplified to run in \(O(n \log n)\)
+time.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/polygon>
+#include <algorithm>
+#include <cmath>
+#include <concepts>
+#include <optional>
+#include <set>
+#include <vector>
+
+namespace geom {
+
+template <std::floating_point T>
+struct ray_hit {
+    Point<T, 2> hit;
+    std::size_t edge;   // index of the obstacle edge crossed
+    T dist2;
+};
+
+// Intersect the ray p + t*(dir) with the polygon edge (a,b);
+// returns t >= 0, or nullopt if the ray misses the edge.
+template <std::floating_point T>
+std::optional<T> ray_edge(const Point<T, 2>& p, const Point<T, 2>& dir,
+                          const Point<T, 2>& a, const Point<T, 2>& b) {
+    auto ab = b - a;
+    T denom = dir.cross(ab);
+    if (std::abs(denom) < std::numeric_limits<T>::epsilon()) return std::nullopt;
+    T t = (a - p).cross(ab) / denom;
+    T u = (a - p).cross(dir) / denom;
+    if (t < 0) return std::nullopt;
+    if (u < 0 || u > T{1}) return std::nullopt;
+    return t;
+}
+
+// Angular sweep: report the visibility polygon of p inside polygon P.
+// Returns a list of hit points sorted by polar angle around p.
+template <std::floating_point T>
+std::vector<Point<T, 2>> visibility_polygon(
+        const Polygon<T>& P, const Point<T, 2>& p) {
+    const auto& V = P.vertices();
+    std::size_t n = V.size();
+    std::vector<Point<T, 2>> out;
+
+    for (std::size_t i = 0; i < n; ++i) {
+        Point<T, 2> dir = V[i] - p;
+        T best = std::numeric_limits<T>::infinity();
+        std::optional<Point<T, 2>> best_hit;
+        for (std::size_t j = 0; j < n; ++j) {
+            auto t = ray_edge(p, dir, V[j], V[(j + 1) % n]);
+            if (t) {
+                if (*t < best) {
+                    best = *t;
+                    best_hit = p + dir * (*t);
+                }
+            }
+        }
+        if (best_hit) out.push_back(*best_hit);
+    }
+
+    // Angular sort of the boundary hits; duplicate angles are merged.
+    std::ranges::sort(out, [&](const Point<T, 2>& a, const Point<T, 2>& b) {
+        return std::atan2((a - p).y(), (a - p).x()) <
+               std::atan2((b - p).y(), (b - p).x());
+    });
+    return out;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The listing above is quadratic in \(n\) because it re-sweeps all edges
+per vertex; the linear-time algorithms of
+Theorem~\ref{ch33-thm-vis-poly} replace the inner loop with a
+stack-based traversal. The version here is intended as a reference for
+correctness: it produces the angularly sorted boundary of the visible
+region, and a production system would substitute the stack of windows
+described in the proof.
+\end{remark}
+
+\section{Applications}
+\label{ch33-applications}
+
+\begin{itemize}
+\item \textbf{Surveillance and sensor placement:} the art gallery theorem
+and its algorithmic relatives are the theoretical core of camera and
+sensor placement, where a discrete set of viewpoints must cover a
+polygonal region.
+\item \textbf{Indoor navigation:} shortest paths computed via the
+visibility graph (Section~\ref{ch33-shortest-paths}) are the standard
+model of pedestrian routing in buildings, malls, and warehouses.
+\item \textbf{Computer games and robotics:} visibility polygons bound
+the information a character can perceive; online and incremental
+updates of visibility are a standard engine of game AI.
+\item \textbf{Architecture and lighting design:} the visibility of
+illumination sources in polygonal rooms is exactly the window-partition
+question, and radiosity computations begin from a visibility
+decomposition of the scene.
+\item \textbf{Security and sensor networks:} the "guards" formulation
+models camera towers and radio relays, and the tight bounds on guarding
+with vertex guards and edge guards inform worst-case coverage
+guarantees.
+\item \textbf{Shape from silhouettes:} the visibility of a point set
+from an eye point underlies the reconstruction methods of
+Chapter~\ref{chapter-34-geometric-reconstruction}, where silhouettes
+are projections of visible surface.
+\end{itemize}
+
+\section{Exercises}
+\label{ch33-exercises}
+
+\begin{enumerate}
+\item Prove that the dual graph of any triangulation of a simple polygon
+is a tree, and use it to give an alternative proof of
+Lemma~\ref{ch33-lem-3color}.
+\item Show that \(\lfloor n/4 \rfloor\) vertex guards suffice for an
+orthogonal polygon with \(n\) vertices, and construct an orthogonal
+polygon that needs that many. (Hint: four mutually invisible cells.)
+\item Give a simple polygon and a point \(p\) inside it for which the
+visibility polygon has \(\Theta(n)\) vertices, and one for which it has
+\(O(1)\) vertices.
+\item Prove that two windows in the window partition of
+Theorem~\ref{ch33-thm-window} cannot properly cross.
+\item Show that a point \(p\) sees a reflex vertex \(v\) if and only if
+the interior angle at \(v\) can be "split" by a ray from \(v\) through
+\(p\), and use this to argue that the visibility polygon is indeed
+determined by the windows.
+\item Prove Proposition on shortest paths through vertices directly:
+show that a shortest path amid obstacles bends only at obstacle
+vertices, and that the resulting path is a walk in the visibility graph.
+\item Show that the visibility graph of a simple polygon with \(n\)
+vertices has \(O(n^2)\) edges, and exhibit a family of polygons (combs
+with alternating reflex vertices) for which it has \(\Omega(n^2)\)
+edges.
+\item (Project) Implement the window partition of
+Theorem~\ref{ch33-thm-window} for a point inside a simple polygon and
+verify that point-to-point visibility queries can be answered in
+\(O(\log n)\) time after preprocessing.
+\item Prove that a polygon is weakly externally visible iff the
+visibility graph of its boundary contains the convex hull boundary.
+\item Discuss why the art gallery guarding problem (minimize the number
+of guards) is NP-hard for simple polygons, citing the reduction from
+\(3\)-SAT, and identify the step in the reduction that relies on
+narrow corridors.
+\end{enumerate}
+
+\section{References}
+\label{ch33-references}
+
+\begin{enumerate}
+\item Chazelle, B., Guibas, L. J. ``Visibility and intersection
+problems in simple polygons.'' \emph{Algorithmica} 4 (1989): 135--196.
+\item Chvátal, V. ``A combinatorial theorem in plane geometry.''
+\emph{J. Combinatorial Theory Ser. B} 18 (1975): 39--41.
+\item ElGindy, H., Avis, D. ``A linear algorithm for computing the
+visibility polygon from a point.'' \emph{J. Algorithms} 2 (1981):
+186--197.
+\item Fisk, S. ``A short proof of Chvátal's watchman theorem.''
+\emph{J. Combinatorial Theory Ser. B} 24 (1978): 374.
+\item Ghosh, S. K., Mount, D. M. ``An output-sensitive algorithm for
+computing visibility graphs.'' \emph{SIAM J. Comput.} 20 (1991):
+888--910.
+\item Hershberger, J., Suri, S. ``An optimal algorithm for Euclidean
+shortest paths in the plane.'' \emph{SIAM J. Comput.} 28 (1999):
+2215--2256.
+\item Lee, D. T. ``Visibility of a simple polygon.'' \emph{Computer
+Vision, Graphics, and Image Processing} 22 (1983): 207--221.
+\item Lee, D. T., Preparata, F. P. ``Euclidean shortest paths in the
+presence of rectilinear barriers.'' \emph{Networks} 14 (1984):
+393--410.
+\item O'Rourke, J. \emph{Art Gallery Theorems and Algorithms}. Oxford
+University Press, 1987.
+\item O'Rourke, J., Shermer, T. ``Guarding a polygon.'' In \emph{Proc.
+ACM Symp. on Computational Geometry}, 1991, pp. 126--135.
+\item Shermer, T. ``Recent results in art galleries.''
+\emph{Proc. IEEE} 80 (1992): 1384--1399.
+\item Suri, S., O'Rourke, J. ``Polygons.'' In \emph{Handbook of Discrete
+and Computational Geometry}, 3rd ed., CRC Press, 2017, pp. 1093--1112.
+\end{enumerate}

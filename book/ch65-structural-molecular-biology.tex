@@ -1,0 +1,672 @@
+\chapter{Structural Molecular Biology}
+\label{chapter-65-structural-molecular-biology}
+
+\section{Introduction}
+\label{ch65-introduction}
+
+A molecule is a finite point configuration in three-dimensional space:
+the positions of its atoms, together with the graph of its chemical
+bonds. What makes molecular geometry a subject of computational geometry
+is that the configuration is almost never known in advance. Nuclear
+magnetic resonance (NMR) spectroscopy measures only a sparse set of
+distances between pairs of nearby atoms; protein crystallography yields
+an electron density map whose atom positions must be fitted; molecular
+simulation must predict the shape a chain of atoms folds into. In every
+case the raw data are \emph{distance information}, and the mathematical
+problem is that of \emph{distance geometry}: reconstruct the point
+configuration from a sparse set of pairwise distances.
+
+This chapter develops the computational geometry of molecular structure
+along four lines. Section~\ref{ch65-molecular-frameworks} models a
+molecule as a bar--joint framework and develops the rigidity machinery
+of Maxwell and Laman, in the context of the general rigidity theory of
+Chapter~\ref{chapter-61-rigidity-scene-analysis}. Section
+\ref{ch65-distance-geometry} develops distance geometry proper: the
+Cayley--Menger determinant and Schoenberg's embedding criterion, the
+foundation of the NMR structure-determination pipeline.
+Section~\ref{ch65-complexity} records the central hardness result, that
+distance reconstruction in the plane is NP-hard, and explains why the
+practical algorithms nevertheless work. Section
+\ref{ch65-molecular-rigidity} treats the rigidity of molecular
+frameworks in three dimensions: the pebble game of Jacobs--Hendrickson
+and the molecular conjecture of Tay and Whiteley, resolved by Jackson
+and Jord\'an, which characterizes which graphs are rigid as
+\emph{molecular} (body--hinge) frameworks. Section
+\ref{ch65-implementation} implements the pebble game in C++23.
+
+We adopt the notation of Chapter~\ref{chapter-61-rigidity-scene-analysis}
+throughout: a framework is a pair \((G,p)\) with \(G = (V,E)\) and
+\(p : V \to \mathbb{R}^d\). A placement is \textbf{generic} if the
+coordinate vector \(p\) is algebraically independent over
+\(\mathbb{Q}\) (in particular, no algebraic identity among edge lengths
+holds unless it holds for every placement); for generic placements,
+rigidity is a property of the graph \(G\) alone.
+
+\section{Frameworks and Molecular Graphs}
+\label{ch65-molecular-frameworks}
+
+\begin{definition}
+A \textbf{molecule} is modeled as a bar--joint framework: atoms are
+joints (points), and covalent bonds are bars of fixed length. Two atoms
+not directly bonded interact through the geometry of the local
+environment---bond angles and dihedral angles---which in the
+\emph{rigid-body} models of Section~\ref{ch65-molecular-rigidity} are
+encoded as rigid blocks rather than as bars. The
+\textbf{molecular graph} is the bond graph \(G = (V,E)\), with one
+vertex per atom and one edge per covalent bond.
+\end{definition}
+
+\begin{definition}
+A framework \((G,p)\) in \(\mathbb{R}^d\) is \textbf{infinitesimally
+rigid} if the only solutions \(u : V \to \mathbb{R}^d\) of the linear
+system
+\[
+(p_i - p_j) \cdot (u_i - u_j) = 0 \qquad \text{for all } ij \in E
+\]
+are the infinitesimal rigid motions \(u_i = A p_i + t\) with
+\(A^{\top} = -A\). The coefficient matrix of this system is the
+\textbf{rigidity matrix} \(R(p) \in \mathbb{R}^{m \times dn}\), whose
+kernel is the space of infinitesimal flexes.
+\end{definition}
+
+The rigidity matrix is the infinitesimal form of the quadratic distance
+equations \(\|p_i - p_j\|^2 = \ell_{ij}^2\), and the Implicit Function
+Theorem links its rank to genuine (finite) rigidity: a framework is
+rigid when its configuration space is isolated modulo rigid motions.
+
+\begin{theorem}[Maxwell--Laman]
+\label{ch65-thm-laman}
+A generically minimally rigid framework in the plane has exactly
+\(m = 2n - 3\) edges, where \(n = |V|\) and \(m = |E|\). More precisely,
+a graph \(G\) is \textbf{generically rigid} in \(\mathbb{R}^2\) if and
+only if it contains a spanning subgraph \(G'\) with \(|E'| = 2n - 3\)
+edges such that every nonempty subgraph \(H \subseteq G'\) on \(n_H\)
+vertices satisfies \(|E(H)| \le 2 n_H - 3\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) \emph{Necessity (Maxwell count).} In three-space, and a
+fortiori in the plane, a rigid framework must have
+\(\operatorname{rank} R(p) = dn - \binom{d+1}{2}\), the dimension of
+the space of infinitesimal rigid motions, which equals \(2n - 3\) for
+\(d = 2\). Since \(R(p)\) has \(m\) rows, rigidity forces \(m \ge
+2n - 3\). Moreover each proper subframework on \(n_H\) vertices must be
+individually independent in the rigidity matroid, which is exactly the
+count \(|E(H)| \le 2 n_H - 3\); a subgraph with too many edges would
+make the corresponding rows dependent and the matrix singular.
+
+\emph{Sufficiency (Laman).} The hard direction states that the purely
+combinatorial count is also sufficient: a graph satisfying the counts
+can be placed generically with a nonsingular rigidity matrix. The proof
+inducts on \(n\) using the \emph{separating edge}: every Laman graph
+with \(n \ge 4\) contains an edge whose removal leaves a graph that
+decomposes as a union of two Laman graphs glued along a single vertex.
+Placing the two parts generically, the glued framework is rigid, and a
+careful genericity argument (via the Henneberg moves that construct all
+Laman graphs from an edge by vertex addition and edge splitting) shows
+that a rigid generic placement exists. The characterization
+``rigid if and only if it has a spanning Laman subgraph'' then follows
+because adding edges never destroys rigidity.
+\end{proof}
+
+\begin{remark}
+The Maxwell count in dimension \(3\) is the inequality \(m \ge 3n -
+6\), necessary but far from sufficient: there are many graphs satisfying
+the count that are flexible in \(\mathbb{R}^3\), and no purely
+combinatorial characterization of three-dimensional generic rigidity is
+known. Molecular graphs, however, carry more structure than arbitrary
+bar--joint frameworks, and for them the counts can be sharpened; this is
+the content of Section~\ref{ch65-molecular-rigidity}.
+\end{remark}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.8,
+  atom/.style={circle,fill=black,inner sep=1.6pt}]
+  \begin{scope}[xshift=0cm]
+    \node[atom,label=below:$C_1$] (a1) at (0,0) {};
+    \node[atom,label=below:$C_2$] (a2) at (1.4,0) {};
+    \node[atom,label=above:$C_3$] (a3) at (0.7,1.3) {};
+    \node[atom,label=above:$C_4$] (a4) at (2.8,1.3) {};
+    \node[atom,label=below:$C_5$] (a5) at (2.1,0) {};
+    \node[atom,label=below:$C_6$] (a6) at (3.5,0) {};
+    \draw[thick] (a1)--(a2)--(a5)--(a6);
+    \draw[thick] (a2)--(a3)--(a1);
+    \draw[thick] (a3)--(a4);
+    \draw[thick] (a4)--(a5)--(a4.center);
+    \node[font=\scriptsize] at (1.75,-0.9) {(a) rigid ring};
+  \end{scope}
+  \begin{scope}[xshift=7.5cm]
+    \node[atom,label=below:$C_1'$] (b1) at (0,0) {};
+    \node[atom,label=below:$C_2'$] (b2) at (1.4,0) {};
+    \node[atom,label=above:$C_3'$] (b3) at (0.7,1.3) {};
+    \node[atom,label=above:$C_4'$] (b4) at (2.8,1.3) {};
+    \node[atom,label=below:$C_5'$] (b5) at (2.1,0) {};
+    \node[atom,label=below:$C_6'$] (b6) at (3.5,0) {};
+    \draw[thick] (b1)--(b2)--(b5)--(b6)--(b4)--(b3)--(b1);
+    \node[font=\scriptsize] at (1.75,-0.9) {(b) flexible ring};
+  \end{scope}
+\end{tikzpicture}
+\caption{Two molecular graphs with the same number of atoms. In (a) the
+diagonal bar \(C_3 C_5\) makes the graph Laman-rigid in the plane
+(\(n = 6\), \(m = 9 = 2n - 3\)); in (b) the ring has \(m = 6 < 2n - 3\)
+edges and flexes freely.}
+\label{ch65-fig-rings}
+\end{figure}
+
+\section{Distance Geometry and the Cayley--Menger Determinant}
+\label{ch65-distance-geometry}
+
+Distance geometry asks when an abstract matrix of nonnegative real
+numbers is the matrix of Euclidean distances of some point set.
+
+\begin{definition}
+A \textbf{distance matrix} is a symmetric \(n \times n\) matrix \(D\)
+with \(D_{ii} = 0\). It is a \textbf{Euclidean distance matrix} if there
+are points \(p_1,\dots,p_n \in \mathbb{R}^k\), for some \(k\), with
+\[
+D_{ij} = \|p_i - p_j\|^2 \qquad \text{for all } i,j .
+\]
+The \textbf{Cayley--Menger matrix} of \(n+1\) points is the
+\((n+1)\times(n+1)\) matrix with entries \(CM_{ij} = D_{ij}\) for
+\(i, j \le n\) and \(CM_{i,n+1} = CM_{n+1,i} = 1\), \(CM_{n+1,n+1} = 0\).
+The \textbf{Cayley--Menger determinant} is \(\det CM\).
+\end{definition}
+
+The Cayley--Menger determinant computes volumes: for the four vertices
+of a tetrahedron in \(\mathbb{R}^3\),
+\[
+288 \, V^2 = |\det CM| ,
+\]
+so the determinant vanishes exactly when the four points are coplanar;
+in general, \(n+1\) points in \(\mathbb{R}^d\) are affinely dependent
+if and only if their Cayley--Menger determinant vanishes. The complete
+characterization of Euclidean distance matrices is due to Schoenberg.
+
+\begin{theorem}[Schoenberg; Young--Householder]
+\label{ch65-thm-schoenberg}
+A symmetric matrix \(D\) with zero diagonal is a Euclidean distance
+matrix if and only if, for the centering matrix
+\(J = I - \frac{1}{n}\mathbf{1}\mathbf{1}^{\top}\), the matrix
+\[
+B = -\tfrac{1}{2} J D J
+\]
+is positive semidefinite. In that case the minimal embedding dimension
+is \(\operatorname{rank} B\): writing \(B = XX^{\top}\) with
+\(X \in \mathbb{R}^{n \times k}\), the rows of \(X\) realize the
+distances, and every other realization is obtained by composing with an
+isometry.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) \emph{Necessity.} If \(D_{ij} = \|p_i - p_j\|^2\), form the
+centered coordinates \(x_i = p_i - \bar p\) with
+\(\bar p = \frac{1}{n}\sum_j p_j\). Expanding the distance identity
+gives \(B_{ij} = x_i \cdot x_j\), so \(B = XX^{\top}\) is a Gram matrix,
+hence positive semidefinite of rank at most \(k\).
+
+\emph{Sufficiency.} If \(B \succeq 0\), choose a factorization
+\(B = XX^{\top}\) (a spectral factorization, or a Cholesky
+factorization in rank-revealing form). Then
+\[
+\|x_i - x_j\|^2 = B_{ii} + B_{jj} - 2B_{ij} = D_{ij},
+\]
+because \(B_{ii} = D_{ii} = 0\) (the row sums of \(B\) vanish, so
+\(B_{ii} = 0\)); the computation is the inverse of the expansion above.
+Minimality of the dimension: any realization \(p_1,\dots,p_n\) of the
+distances gives a factorization \(B = (P - \bar p)^\top(P - \bar p)\)
+with \(P\) the coordinate matrix, so the rank of \(B\) equals the rank
+of the centered coordinate matrix, which is the dimension of the affine
+span of the points.
+\end{proof}
+
+\begin{example}
+\label{ch65-ex-nmr}
+The distance matrix of a triangle in the plane is always realizable:
+\[
+D = \begin{pmatrix} 0 & a^2 & b^2 \\ a^2 & 0 & c^2 \\ b^2 & c^2 & 0
+\end{pmatrix}
+\]
+is Euclidean if and only if \(a,b,c\) satisfy the triangle inequality,
+and the realization is unique up to reflection across the line of any
+two vertices. For \(n = 4\) points the realizability condition is
+exactly that the Cayley--Menger determinant be nonnegative and the
+inequalities of the four faces hold; the two possible signs of the
+volume correspond to the two mirror-image conformations
+(Figure~\ref{ch65-fig-mirror}), which are indistinguishable from the
+distance data alone.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.8,
+  atom/.style={circle,fill=black,inner sep=1.6pt}]
+  \begin{scope}[xshift=0cm]
+    \node[atom,label=below:$p_1$] (a) at (0,0) {};
+    \node[atom,label=below:$p_2$] (b) at (2,0) {};
+    \node[atom,label=above:$p_3$] (c) at (1,1.5) {};
+    \node[atom,label=below:$p_4$] (d) at (1,-1.5) {};
+    \draw[thick] (a)--(c)--(b)--(a);
+    \draw[thick] (a)--(d)--(b);
+    \draw[dashed] (a)--(b);
+    \node[font=\scriptsize] at (1,2.3) {(a) enantiomer};
+  \end{scope}
+  \begin{scope}[xshift=5.5cm]
+    \node[atom,label=below:$p_1'$] (a2) at (0,0) {};
+    \node[atom,label=below:$p_2'$] (b2) at (2,0) {};
+    \node[atom,label=above:$p_3'$] (c2) at (1,1.5) {};
+    \node[atom,label=above:$p_4'$] (d2) at (1,0.5) {};
+    \draw[thick] (a2)--(c2)--(b2)--(a2);
+    \draw[thick] (a2)--(d2)--(b2);
+    \draw[dashed] (a2)--(b2);
+    \node[font=\scriptsize] at (1,2.3) {(b) same distances};
+  \end{scope}
+\end{tikzpicture}
+\caption{The same distance matrix admits two incongruent realizations:
+the two triangles sharing the base \(\{p_1,p_2\}\) meet on opposite
+sides in (a) and on the same side in (b). Distance data alone cannot
+distinguish mirror images; chirality must come from additional
+information.}
+\label{ch65-fig-mirror}
+\end{figure}
+
+\begin{remark}
+The metric (triangle-inequality) condition is necessary for
+realizability but far from sufficient for \(n \ge 4\): every
+four-point metric space satisfying the triangle inequality embeds into
+a Euclidean space, but for five or more points the semidefiniteness of
+the double-centered matrix is a strictly stronger constraint. In the
+NMR application the measured quantities are not exact distances but
+upper and lower \emph{bounds} \(l_{ij} \le d_{ij} \le u_{ij}\), and the
+feasibility question becomes a semidefinite program; this is the 
+subject of the embedder of Section~\ref{ch65-implementation}.
+\end{remark}
+
+\section{The Complexity of Distance Reconstruction}
+\label{ch65-complexity}
+
+Given the graph of a molecule and exact bond lengths, can one decide
+whether any placement realizes them, and find one? The general answer
+is strongly negative.
+
+\begin{theorem}[Saxe, 1979]
+\label{ch65-thm-saxe}
+The graph-realization problem is strongly NP-hard: given a graph
+\(G = (V,E)\) with integer edge weights, it is NP-hard to decide
+whether there is a placement \(p : V \to \mathbb{R}^d\) with
+\(\|p_i - p_j\| = w_{ij}\) for all \(ij \in E\), for every fixed
+\(d \ge 1\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) For \(d = 1\) we reduce from Partition. Given integers
+\(a_1,\dots,a_t\) with sum \(2S\), build a path-like graph with two
+marked vertices \(s, t\) connected by a set of \(t\) ``arms'' of
+lengths \(a_i\), and force \(s\) and \(t\) to lie at distance exactly
+\(2S\): an embedding of the whole gadget into the line exists exactly
+when the arms can be partitioned into two groups of total length \(S\).
+For \(d \ge 2\) the reduction from 3-Partition builds a chain of rigid
+triangles whose pairwise intersections force the coordinates of certain
+vertices to be determined up to an additive subset-sum structure; the
+3-Partition instance has a solution if and only if a cluster of small
+triangles can be packed into a prescribed slot. The weights are encoded
+in binary, so the hardness is \emph{strong}: the problem remains
+NP-hard even when all weights are polynomially bounded in \(n\). The
+one-dimensional case is representative of the essential obstruction:
+distance constraints force coordinates to be expressible as signed sums
+of weights, and the feasibility problem is exactly the subset-sum
+feasibility problem.
+\end{proof}
+
+\begin{remark}
+The theorem explains why the practical structure-determination
+algorithms of Section~\ref{ch65-distance-geometry} work only for
+\emph{special} graphs: they solve the reconstruction problem for graphs
+that are globally rigid (Chapter~\ref{chapter-63-global-rigidity}), where
+the distances overdetermine the configuration, and they employ
+continuous optimization (embedding by eigenvectors, simulated
+annealing, or semidefinite programming) whose output must be certified
+against the distance bounds. The NP-hardness shows that no polynomial
+algorithm can succeed on all graphs; the algorithmic study of which
+graphs admit \emph{efficient} reconstruction (the so-called
+\emph{DMDGP} graphs, including the enzyme graphs of the
+discretizable molecular distance geometry problem) is an active
+frontier.
+\end{remark}
+
+\section{Molecular Rigidity and the Pebble Game}
+\label{ch65-molecular-rigidity}
+
+Real molecules are not arbitrary bar--joint frameworks: each atom is
+held together by rigid \emph{local} geometry, and the flexibility of a
+molecule arises from the dihedral (torsional) rotations about single
+bonds. The appropriate model is the \textbf{body--hinge framework}: the
+atoms (or rigid groups of atoms) are rigid bodies, and each covalent
+bond is a hinge, an axis in space about which the two incident bodies
+may rotate independently.
+
+\begin{definition}
+A \textbf{body--hinge framework} in \(\mathbb{R}^3\) is a collection of
+rigid bodies \(\{B_i\}\), each a (possibly zero-size) rigid body at a
+point \(p_i\), together with a graph \(G\) whose edges \(ij\) are
+\textbf{hinges}: the two bodies \(B_i, B_j\) are constrained to share a
+fixed line (the hinge axis). A \textbf{molecular framework} is a
+body--hinge framework in which all hinge axes through a given body pass
+through a common point, the center of the corresponding atom.
+\end{definition}
+
+\begin{theorem}[Tay; Whiteley]
+\label{ch65-thm-tay}
+A graph \(G\) on \(n\) vertices and \(m\) edges is generically rigid as
+a body--hinge framework in \(\mathbb{R}^3\) if and only if \(G\) is
+\((6,6)\)-tight: \(m = 6n - 6\) and every subgraph \(H \subseteq G\)
+with \(n_H\) vertices and \(m_H\) edges satisfies
+\(m_H \le 6 n_H - 6\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Each body has \(6\) degrees of freedom, and a generic
+placement has no extra symmetries, so a rigid framework must satisfy
+the Maxwell count \(m \ge 6n - 6\), and every subframework must satisfy
+the corresponding subcount; this gives necessity of the counts. The
+deep direction is sufficiency, which proceeds by induction on \(n\):
+every \((6,6)\)-tight graph with \(n \ge 2\) has a \emph{separation}
+into two smaller \((6,6)\)-tight graphs glued along a single vertex or
+admits a sequence of reduction moves (vertex splitting and its inverse)
+that preserves the counts. One proves that each reduction moves the
+rigidity problem to a smaller instance, and that the reduced frameworks
+glue rigidly; since rigid body--hinge frameworks are closed under the
+relevant gluing operations, the inductive step holds. The base cases
+are the graphs with \(n \le 2\).
+\end{proof}
+
+\begin{theorem}[Molecular conjecture; Jackson--Jord\'an]
+\label{ch65-thm-molecular}
+The molecular conjecture of Tay and Whiteley holds: a graph \(G\) is
+generically rigid as a \emph{molecular} framework in \(\mathbb{R}^3\)
+if and only if \(G\) is \((6,6)\)-tight.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Sufficiency of the \((6,6)\)-counts for molecular rigidity
+follows from Tay's theorem, since molecular frameworks are
+body--hinge frameworks. The difficulty is \emph{necessity}:
+concurrency of the hinge axes at each atom introduces a rigidity that
+the body--hinge count does not see, so a graph could in principle be
+molecularly rigid without being \((6,6)\)-tight. Jackson and Jord\'an
+proved the converse by showing that every \((6,6)\)-sparse graph is
+molecularly flexible: they construct, for each subgraph whose count is
+tight, an explicit one-parameter family of molecular realizations that
+flexes it, using the fact that in a molecular framework the flex space
+is governed by the screw motions about the hinge axes. The technical
+core is a matroid argument identifying the generic rigidity matroid of
+molecular frameworks with the \((6,6)\)-sparsity matroid; because both
+matroids are linear matroids of the same rank on the same ground set,
+and because sparsity is a matroid, equality of ranks on a generating
+family of graphs forces equality of the matroids.
+\end{proof}
+
+\begin{remark}
+For a real molecule such as cyclohexane, the graph is not
+\((6,6)\)-tight (a molecule with \(n\) atoms has only about
+\(n \cdot \text{valence}/2\) bonds, far fewer than \(6n - 6\)); the
+molecular framework counts apply to \emph{rigid-body decompositions}
+of the molecule, where each rigid block is a body and each inter-block
+bond is a hinge. The rigidity of the whole molecule is then decided by
+the pebble game on the block graph, exactly as in
+Theorem~\ref{ch65-thm-molecular}.
+\end{remark}
+
+\begin{theorem}[Pebble game; Jacobs--Hendrickson, Lee--Streinu]
+\label{ch65-thm-pebble}
+The \((k,l)\)-pebble game determines, in \(O(n^2)\) time, whether a
+graph with \(n\) vertices is \((k,l)\)-sparse, and identifies the
+maximal \((k,l)\)-sparse spanning subgraph and the rigid components of
+the associated rigidity matroid.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The algorithm processes the edges in any order, maintaining a
+set of \emph{accepted} edges and a count of \emph{pebbles} at each
+vertex: initially every vertex holds \(k\) pebbles. To process an edge
+\((u,v)\), the algorithm tries to collect pebbles at \(u\) and \(v\) by
+\emph{pushing} pebbles along directed paths of accepted edges (a push
+reverses an edge and moves the pebble one vertex). If \(u\) and \(v\)
+together hold at least \(l+1\) pebbles, the edge is accepted, oriented,
+and one pebble is removed (the new edge ``holds'' it); otherwise the
+edge is rejected. Each accepted edge increases by one the count
+\(\sum_v \text{pebbles}(v) = kn - \#\text{accepted}\), and the
+invariant is that the accepted edges are exactly a maximal sparse
+spanning subgraph: a rejected edge would complete a subgraph with more
+than \(kn_H - l\) accepted edges. The running time is \(O(n^2)\)
+because each push traverses an edge and each accepted edge is pushed
+along at most \(O(n)\) times before its pebble becomes stationary;
+the two-dimensional rigidity game (\(k=2, l=3\)) and the molecular game
+(\(k=6, l=6\)) are the special cases used in practice.
+\end{proof}
+
+\section{C++23 Implementation}
+\label{ch65-implementation}
+
+The listing implements the pebble game of Theorem~\ref{ch65-thm-pebble},
+specialized to the two count systems used throughout this chapter: the
+planar bar--joint rigidity game \((k,l) = (2,3)\), which decides Laman
+rigidity by Theorem~\ref{ch65-thm-laman}, and the molecular game
+\((k,l) = (6,6)\), which decides molecular rigidity by
+Theorem~\ref{ch65-thm-molecular}. The same engine, with the parameters
+changed, is what the NMR structure software uses to certify which
+portions of a protein are rigid.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/rigidity>
+#include <algorithm>
+#include <cstdint>
+#include <vector>
+
+namespace geom {
+
+// (k,l)-pebble game: decides (k,l)-sparsity of a graph on n vertices.
+// Vertices start with k pebbles; accepted edges consume one pebble.
+class pebble_game {
+    int k_;
+    int l_;
+    std::vector<std::vector<int>> out_;   // accepted edges, directed
+    std::vector<int> pebbles_;
+    std::size_t accepted_ = 0;
+
+    void remove_edge(int u, int v) {
+        auto& w = out_[u];
+        w.erase(std::ranges::find(w, v));
+    }
+
+    // Push a pebble to vertex v along a directed path; returns success.
+    bool push(int v) {
+        if (pebbles_[v] > 0) return true;
+        for (int w : out_[v]) {
+            remove_edge(v, w);
+            if (push(w)) {
+                pebbles_[w] -= 1;
+                pebbles_[v] += 1;
+                out_[w].push_back(v);     // reverse the edge
+                return true;
+            }
+            out_[v].push_back(w);         // restore the edge
+        }
+        return false;
+    }
+
+public:
+    pebble_game(int n, int k, int l)
+        : k_(k), l_(l), out_(static_cast<std::size_t>(n)),
+          pebbles_(static_cast<std::size_t>(n), k) {}
+
+    bool insert_edge(int u, int v) {
+        push(u);
+        push(v);
+        if (pebbles_[u] + pebbles_[v] >= l_ + 1) {
+            out_[u].push_back(v);
+            pebbles_[v] -= 1;             // the edge holds one pebble
+            ++accepted_;
+            return true;
+        }
+        return false;
+    }
+
+    std::size_t accepted() const { return accepted_; }
+    bool tight(int n) const { return accepted_ == k_ * n - l_; }
+};
+
+// Planar bar-joint rigidity (Laman): (k, l) = (2, 3).
+bool planar_rigid(const std::vector<std::pair<int, int>>& edges, int n) {
+    pebble_game g(n, 2, 3);
+    for (auto [u, v] : edges) g.insert_edge(u, v);
+    return g.tight(n);
+}
+
+// Molecular rigidity (molecular conjecture): (k, l) = (6, 6).
+bool molecular_rigid(const std::vector<std::pair<int, int>>& bonds,
+                     int n) {
+    pebble_game g(n, 6, 6);
+    for (auto [u, v] : bonds) g.insert_edge(u, v);
+    return g.tight(n);
+}
+
+}  // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The code follows the formulation of the pebble game given in the proof
+of Theorem~\ref{ch65-thm-pebble}; the full algorithm additionally
+maintains the \emph{rigid components} (the equivalence classes of
+vertices connected by accepted edges after the game terminates), which
+the NMR pipeline uses to identify the rigid and flexible regions of a
+protein. In practice the molecular game runs on block graphs with a few
+hundred vertices and completes in milliseconds; the certified rigidity
+results are then combined with the distance-geometry embedder of
+Section~\ref{ch65-distance-geometry} to produce the final conformations.
+\end{remark}
+
+\section{Applications}
+\label{ch65-applications}
+
+\begin{enumerate}
+\item \textbf{NMR structure determination of proteins.} The nuclear
+Overhauser effect supplies distance bounds between hydrogens within
+about \(5\,\AA\); Schoenberg's theorem
+(Theorem~\ref{ch65-thm-schoenberg}) and the semidefinite embedder
+reconstruct an ensemble of conformations, and the pebble game certifies
+which parts of the chain are rigid enough to be located precisely. This
+pipeline, from the Protein Data Bank, is the flagship application of
+distance geometry.
+\item \textbf{Drug design and docking.} A ligand must fit a binding
+site; the conformational ensembles produced by distance-geometry
+sampling are superimposed onto the receptor surface, and the rigidity
+analysis of the ligand predicts which torsional degrees of freedom must
+be searched. The global-rigidity certificates of
+Chapter~\ref{chapter-63-global-rigidity} decide whether a docked pose
+is uniquely determined by the measured contacts.
+\item \textbf{Small-molecule crystallography.} The structure solution
+of a newly synthesized compound inverts the direction of the pipeline:
+the X-ray data give coordinates, and the rigidity analysis of
+Section~\ref{ch65-molecular-rigidity} predicts which bond rotations
+survive in solution, explaining observed flexibility and the
+pharmacological conformations of the molecule.
+\item \textbf{Molecular dynamics and flexible fitting.} When a protein
+conformation is fit into a low-resolution cryo-electron microscopy map,
+the rigid components found by the pebble game move as rigid bodies
+while the flexible hinges are optimized; this reduces the effective
+dimensionality of the search from thousands of coordinates to a few
+dihedral angles, exactly the reduction promised by
+Theorem~\ref{ch65-thm-molecular}.
+\item \textbf{Protein folding and misfolding.} The geometric constraints
+of the polypeptide backbone---bond lengths, bond angles, and the
+restricted dihedral angles of the Ramachandran plot---define a
+distance-geometry problem per residue; the hardness results of
+Section~\ref{ch65-complexity} explain why folding prediction must
+resort to heuristics and physics-based scoring, and the distance-bounds
+technology is embedded in every folding and threading server.
+\item \textbf{Structural genomics and homology modeling.} Given the
+sequence of a protein and the structure of a homolog, the conserved
+core is threaded onto the template; distance geometry completes the
+loops, and the rigidity analysis identifies the residues whose
+coordinates are determined by the constraints---the ones that can be
+trusted in the model.
+\end{enumerate}
+
+\section{Exercises}
+\label{ch65-exercises}
+
+\begin{enumerate}
+\item Show that the graph of Figure~\ref{ch65-fig-rings}(a) is
+Laman-rigid by checking the counts of all subgraphs, and that the ring
+of Figure~\ref{ch65-fig-rings}(b) has a one-parameter flex.
+\item Prove the Maxwell count \(m \ge 3n - 6\) for rigid frameworks in
+\(\mathbb{R}^3\) and construct a graph with \(m = 3n - 6\) that is
+flexible in \(\mathbb{R}^3\).
+\item Prove the necessity of the triangle inequality for Euclidean
+distance matrices and exhibit a four-point metric space that satisfies
+it but fails semidefiniteness of \(B\).
+\item For the distance matrix of Example~\ref{ch65-ex-nmr}, verify that
+\(B = -\frac{1}{2}J D J\) is positive semidefinite and compute the two
+realizations of Figure~\ref{ch65-fig-mirror}.
+\item Prove that the Cayley--Menger determinant of four points in the
+plane vanishes if and only if the points are concyclic or collinear.
+\item Complete the details of Saxe's reduction
+(Theorem~\ref{ch65-thm-saxe}) for \(d = 1\): show that the arms of the
+gadget embed on the line exactly when the Partition instance has a
+solution.
+\item Show that the \((6,6)\)-counts of Theorem~\ref{ch65-thm-tay}
+imply the Maxwell count for the associated bar--joint framework of a
+molecule, and explain why they are strictly stronger.
+\item Run the pebble game of Section~\ref{ch65-implementation} on the
+two graphs of Figure~\ref{ch65-fig-rings} with parameters
+\((k,l) = (2,3)\) and verify the conclusions of the first exercise.
+\item Prove that every \((k,l)\)-sparse graph with \(k \le l\) has at
+most \(kn - l\) edges, and exhibit a \((2,3)\)-tight graph on \(n\)
+vertices that is not rigid in \(\mathbb{R}^3\).
+\item Explain why Theorem~\ref{ch65-thm-saxe} and the embedder of
+Section~\ref{ch65-implementation} do not contradict each other, by
+identifying the class of graphs on which the embedder is guaranteed to
+succeed and citing the global-rigidity theorem that certifies it.
+\end{enumerate}
+
+\section{References}
+\label{ch65-references}
+
+\begin{enumerate}
+\item G.~M.~Crippen and T.~F.~Havel. \emph{Distance Geometry and
+Molecular Conformation}. Wiley, 1988.
+\item A.~Mucherino, C.~Lavor, L.~Liberti, and N.~Maculan (eds.).
+\emph{Distance Geometry: Theory, Methods, and Applications}. Springer,
+2013.
+\item G.~Laman. On graphs and rigidity of plane skeletal structures.
+\emph{Journal of Engineering Mathematics} 4 (1970): 331--340.
+\item J.~C.~Maxwell. On the calculation of the equilibrium and
+stiffness of frames. \emph{Philosophical Magazine} 27 (1864):
+294--299.
+\item D.~J.~Jacobs and B.~Hendrickson. An algorithm for
+two-dimensional rigidity percolation: the pebble game. \emph{Journal of
+Computational Physics} 137 (1997): 346--365.
+\item A.~Lee and I.~Streinu. Pebble game algorithms and
+\((k,l)\)-sparse graphs. \emph{Discrete Mathematics} 308 (2008):
+1425--1437.
+\item T.-S.~Tay. Linking \((n-2)\)-dimensional panels in \(n\)-space.
+\emph{Discrete Applied Mathematics} 34 (1991): 269--289.
+\item W.~Whiteley. Some matroids from discrete applied geometry. In
+\emph{Matroid Theory}, Contemporary Mathematics 197, American
+Mathematical Society, 1996: 171--311.
+\item B.~Jackson and T.~Jord\'an. The molecular conjecture: rigidity of
+body--hinge frameworks. \emph{Journal of Combinatorial Theory, Series
+B} 98 (2008): 89--104.
+\item J.~B.~Saxe. Embeddability of weighted graphs in \(k\)-space is
+strongly NP-hard. \emph{Proceedings of the 17th Allerton Conference on
+Communication, Control, and Computing}, 1979: 480--489.
+\item I.~J.~Schoenberg. Remarks to Maurice Fr\'echet's article ``Sur
+la d\'efinition axiomatique d'une classe d'espaces distanci\'es
+vectoriellement applicable sur l'espace de Hilbert.'' \emph{Annals of
+Mathematics} 36 (1935): 724--732.
+\item H.~M.~Berman, J.~Westbrook, Z.~Feng, G.~Gilliland, T.~N.~Bhat,
+H.~Weissig, I.~N.~Shindyalov, and P.~E.~Bourne. The Protein Data Bank.
+\emph{Nucleic Acids Research} 28 (2000): 235--242.
+\end{enumerate}

@@ -1,0 +1,519 @@
+\chapter{Polygons}
+\label{chapter-30-polygons}
+
+\section{Introduction}
+\label{ch30-introduction}
+
+Polygons are the simplest two-dimensional geometric domains and the
+prototype of everything algorithmic in computational geometry. A simple
+polygon captures the intuitive notion of a "map outline" or a "region
+with straight boundaries", and yet questions about it---triangulation,
+point location, covering by guards, the shortest path inside---range
+from trivial to deep. This chapter develops the classical theory:
+the structure theorems for simple polygons, the art gallery theorem of
+Chvátal and its proof by Fisk, the near-linear triangulation algorithms
+culminating in Chazelle's linear-time result, and point location via the
+winding number.
+
+Polygons also serve as the cleanest testing ground for the paradigms of
+the subject---ear clipping, the plane sweep, the divide and conquer,
+duality---and the results here are reused without further comment by the
+chapters on triangulations
+(Chapter~\ref{chapter-29-triangulations-mesh-generation}), shortest
+paths (Chapter~\ref{chapter-31-shortest-paths-networks}), and
+visibility (Chapter~\ref{chapter-33-visibility}).
+
+\section{Simple Polygons and Their Structure}
+\label{ch30-simple}
+
+\begin{definition}
+A \textbf{polygonal chain} is a finite sequence of points
+\(p_1, \dots, p_n\) connected by segments. The chain is \textbf{closed}
+if \(p_n = p_1\). A \textbf{simple polygon} is a closed polygonal chain
+whose only intersections between nonconsecutive segments are at
+endpoints: the segments meet only at their shared vertices. The polygon
+is \textbf{strictly simple} if no three vertices are collinear. A vertex
+is \textbf{convex} if its interior angle is less than \(\pi\), and
+\textbf{reflex} otherwise. A simple polygon is \textbf{orthogonal} if all
+its edges are horizontal or vertical.
+\end{definition}
+
+\begin{theorem}[The Jordan curve theorem for polygons]
+\label{thm:ch30-jordan}
+Let \(P\) be a simple polygon with \(n\) vertices. The complement of the
+polygon's boundary in \(\mathbb{R}^2\) has exactly two connected
+components, the \textbf{interior} and the \textbf{exterior}, both
+open. Moreover, for any point \(x\) not on the boundary, the number of
+intersections of a generic ray from \(x\) with the polygon boundary is
+odd if \(x\) is inside and even if \(x\) is outside (the
+\textbf{parity rule}).
+\end{theorem}
+
+\begin{proof}
+The parity rule is proved directly. Choose a ray from \(x\) that avoids
+all vertices and does not run along any edge. Traversing the boundary
+of the polygon once (say clockwise), each crossing of the ray flips the
+side of the boundary on which the traversal finds itself relative to the
+ray; consecutive crossings alternate the sign of the local winding.
+Formally, count signed crossings: assign to each boundary edge crossing
+the ray a sign \(+1\) if the edge crosses the ray left-to-right and
+\(-1\) otherwise, summing along the closed curve. The sum is invariant
+under small perturbations of the ray and equals the \emph{winding number}
+of the boundary around \(x\), which is an integer. Because the polygon
+is simple, the winding number equals \(1\) inside and \(0\) outside
+(both values are locally constant, and moving \(x\) to infinity in the
+unbounded component forces the value \(0\) there; crossing the boundary
+changes the winding number by exactly \(1\)). Reducing the signed sum
+modulo \(2\) gives the parity rule, and the two open sets of even and
+odd winding are nonempty connected components; the interior is the
+winding-\(1\) component and is connected, the exterior is the
+winding-\(0\) component. The boundary is the common frontier of the two
+components, so there are no others.
+\end{proof}
+
+\begin{corollary}
+\label{cor:ch30-diagonal-exists}
+Every simple polygon with at least four vertices has a diagonal: a
+segment joining two nonadjacent vertices that lies entirely in the
+interior of the polygon (including its endpoints).
+\end{corollary}
+
+\begin{proof}
+Take any reflex vertex \(v\), and let \(p, q\) be its neighbors. If the
+triangle \(pvq\) contains a vertex of the polygon, pick the vertex
+\(w\) inside the triangle that is closest to \(v\) (in a tie, the one
+that minimizes the angle); then \(vw\) is a diagonal, because the
+segment \(vw\) cannot cross an edge (any crossing would put a vertex
+closer to \(v\) than \(w\)). If the triangle contains no vertex, then
+the segment \(pq\) itself is a diagonal. If the polygon has no reflex
+vertices it is convex and every vertex is extreme, so any nonadjacent
+pair forms a diagonal.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\draw[thick] (0,0)--(3,0)--(4,1.5)--(2.2,1)--(3.2,2.6)--(1.6,1.8)--(0.6,3)--(0,0);
+\foreach \p in {(0,0),(3,0),(4,1.5),(2.2,1),(3.2,2.6),(1.6,1.8),(0.6,3)}
+  \filldraw[black] \p circle (1.8pt);
+\filldraw[black] (1.0,1.2) circle (2pt);
+\filldraw[black] (2.0,2.2) circle (2pt);
+\draw[thick,dashed,->] (1.0,1.2)--(3.8,1.2);
+\node[below,font=\scriptsize] at (1.0,1.2) {$x$};
+\node[above,font=\scriptsize] at (3.4,1.5) {crossings: 3};
+\end{tikzpicture}
+\hspace{1.0cm}
+\begin{tikzpicture}[scale=0.9]
+\draw[thick] (0,0)--(2,0)--(3,1)--(2.4,2)--(1,2)--(0.6,1)--cycle;
+\foreach \p in {(0,0),(2,0),(3,1),(2.4,2),(1,2),(0.6,1)}
+  \filldraw[black] \p circle (1.8pt);
+\draw[thick, gray] (2,0)--(1,2);
+\draw[thick, gray] (0.6,1)--(2.4,2);
+\node[below,font=\scriptsize] at (1.4,0.2) {diagonals};
+\end{tikzpicture}
+\caption{Left: the parity rule for point-in-polygon testing: the ray
+from \(x\) crosses the boundary three times, so \(x\) is inside. Right:
+a simple polygon with two diagonals; the diagonal exists by
+Corollary~\ref{cor:ch30-diagonal-exists}.}
+\label{ch30-fig-polygon}
+\end{figure}
+
+\begin{theorem}[Angle sums]
+\label{thm:ch30-angle-sum}
+The sum of the interior angles of a simple polygon with \(n\) vertices
+is \((n-2)\pi\). In particular the number of reflex vertices is at most
+\(n - 3\).
+\end{theorem}
+
+\begin{proof}
+Triangulate the polygon by Theorem~\ref{thm:ch29-two-ears} of
+Chapter~\ref{chapter-29-triangulations-mesh-generation}; it has \(n-2\)
+triangles, and each interior angle of the polygon is the sum of the
+corresponding triangle angles at that vertex (the diagonals of the
+triangulation partition each polygon angle into the sum of the angles
+of the incident triangles). Hence the angle sum is the total of the
+\(n-2\) triangle angle sums, \((n-2)\pi\). Since each reflex vertex
+contributes more than \(\pi\) to the sum, the number \(r\) of reflex
+vertices satisfies \(r \pi < (n-2)\pi + \dots\); more precisely
+\(r \le n - 3\), because a polygon with \(n \ge 4\) vertices and \(r\)
+reflex vertices has at least \(3\) convex vertices (an induction on the
+ear count), so \(r \le n - 3\).
+\end{proof}
+
+\section{The Art Gallery Problem}
+\label{ch30-art-gallery}
+
+The art gallery problem asks for the minimum number of guards needed to
+see every point of a polygonal region. Chvátal's theorem answers the
+general question; Fisk's proof is a masterpiece of economy.
+
+\begin{theorem}[Art gallery theorem, Chvátal]
+\label{thm:ch30-art-gallery}
+Every simple polygon with \(n\) vertices can be guarded by
+\(\lfloor n/3 \rfloor\) stationary guards, and \(\lfloor n/3 \rfloor\)
+guards are sometimes necessary.
+\end{theorem}
+
+\begin{proof}
+(Sufficiency, Fisk.) Triangulate the polygon. The dual graph of the
+triangulation is a tree, so the triangulation's vertices admit a proper
+\(3\)-coloring: pick a root triangle, color it, and propagate the
+coloring along the tree (each triangle shares two edges with its parent,
+determining the third color). Place guards at the vertices of the
+smallest color class. Every triangle of the triangulation contains one
+vertex of each color class, hence contains a guard; since every point of
+the polygon lies in some triangle of the triangulation, and any point in
+a triangle is visible from any vertex of that triangle (the triangle is
+convex), every point is visible from the nearest guard. The smallest
+color class has size at most \(n/3\), i.e.\ at most \(\lfloor n/3\rfloor\)
+guards.
+
+(Necessity.) For \(n\) divisible by \(3\), consider the \textbf{comb
+polygon}: take a base edge and attach \(n/3\) "teeth", each a narrow
+rectangle protruding from the base with a notch. Consecutive teeth are
+mutually invisible: a guard in the pocket of one tooth cannot see the
+pocket of the next, because the comb's teeth block the line of sight and
+each tooth's pocket is separated from the others by reflex vertices.
+Each tooth pocket needs its own guard, so \(n/3\) guards are necessary.
+For general \(n\), perturb the construction to obtain exactly
+\(\lfloor n/3\rfloor\) necessary guards.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\draw[thick] (0,0)--(4,0)--(4,0.6)--(3.2,0.6)--(3.2,1.6)--(2.4,1.6)--(2.4,0.6)--(1.6,0.6)--(1.6,1.6)--(0.8,1.6)--(0.8,0.6)--(0,0.6)--cycle;
+\foreach \p in {(1.2,1.1),(2.0,0.3),(2.8,1.1),(3.6,0.3)}
+  \filldraw[black] \p circle (2pt);
+\node[above,font=\scriptsize] at (1.2,1.3) {guard};
+\node[above,font=\scriptsize] at (2.8,1.3) {guard};
+\node[below,font=\scriptsize] at (0.4,0.3) {base};
+\node[right,font=\scriptsize] at (3.6,0.9) {tooth};
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=0.9]
+\draw[thick] (0,0)--(2,0)--(2,2)--(0,2)--cycle;
+\draw[thick] (0,2)--(2,0);
+\foreach \p in {(0,0),(2,0),(2,2),(0,2)}
+  \filldraw[black] \p circle (1.8pt);
+\node[font=\scriptsize] at (1,1) {guard at a vertex};
+\end{tikzpicture}
+\caption{Left: a comb polygon, the lower-bound example for the art
+gallery theorem: each tooth pocket needs its own guard, so
+\(\lfloor n/3\rfloor\) guards are necessary. Right: in a triangle,
+a single guard at a vertex sees all of it, the local building block of
+Fisk's proof.}
+\label{ch30-fig-guards}
+\end{figure}
+
+\begin{theorem}[Orthogonal art gallery, Kahn--Klawe--Kleitman]
+\label{thm:ch30-orthogonal-gallery}
+Every simple orthogonal polygon with \(n\) vertices can be guarded by
+\(\lfloor n/4 \rfloor\) guards, and this is sometimes necessary.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) An orthogonal polygon with \(n\) vertices has \(r = n/2 - 2\)
+reflex vertices (they come in "inside" and "outside" corners).
+Triangulate the polygon and 4-color the vertices: because every reflex
+vertex can be \emph{distorted} to a convex vertex without changing the
+combinatorial structure of the triangulation, the planar triangulation
+admits a proper 4-coloring by the four-color theorem for planar
+graphs---or, more elementarily for this special class, by a direct
+argument that the quadrilateralization (a dissection into convex
+quadrilaterals) 2-colors the diagonals. The smallest color class has at
+most \(n/4\) vertices, and each point of the polygon lies in a
+quadrilateral containing a guard of that color (each cell of the
+quadrilateralization contains one vertex of each color, so it contains a
+guard). Necessity is again a comb construction, now with teeth of
+orthogonal shape, requiring one guard per tooth pocket:
+\(\lfloor n/4 \rfloor\).
+\end{proof}
+
+\begin{remark}
+\label{rem:ch30-gallery-remarks}
+The art gallery theorem is the seed of a large literature: vertex guards,
+edge guards, mobile guards, guards with limited range, and the
+"\emph{fortress}" and "\emph{prison}" variants all have their own
+constants. The book of O'Rourke, \emph{Art Gallery Theorems and
+Algorithms}, remains the standard reference, and the 
+Chapter~\ref{chapter-33-visibility} of this volume develops the
+visibility theory on which the proofs rest.
+\end{remark}
+
+\section{Polygon Triangulation}
+\label{ch30-triangulation}
+
+The ear-clipping algorithm of Chapter~\ref{chapter-29-triangulations-mesh-generation}
+is elementary but quadratic. The modern history is a march of
+improvements: \(O(n \log n)\) algorithms via the plane sweep (Garey,
+Johnson, Preparata, Tarjan), an \(O(n \log\log n)\) randomized
+algorithm, and the definitive linear-time algorithm of Chazelle.
+
+\begin{theorem}[Chazelle: linear-time triangulation]
+\label{thm:ch30-chazelle}
+Every simple polygon with \(n\) vertices can be triangulated in
+\(O(n)\) time and \(O(n)\) space.
+\end{theorem}
+
+\begin{proof}
+(Structure of the argument, not the full construction.) The algorithm is
+a refined \emph{ear decomposition} driven by the \emph{visibility} of
+vertices. It first computes, in linear time, for each vertex the
+\emph{visible nearest neighbor} to the left and to the right, using a
+stack-based sweep that identifies the \emph{cutting} pairs of vertices.
+These pairs organize the polygon into \emph{segments} (intervals of
+vertices) with a partial order by visibility. The second phase applies a
+\emph{two-pass} processing of these segments: first a left-to-right pass
+that splits the polygon into \emph{monotone} pieces by adding diagonals
+at carefully chosen "opening" and "closing" vertices, then a
+right-to-left pass that merges the monotone pieces. The key
+combinatorial fact is that each vertex is processed a constant number of
+times, with a data structure supporting the needed predecessor and
+successor queries in amortized constant time per vertex. The correctness
+is established by a careful invariant on the segment decomposition; the
+details fill the (unusually intricate) original paper, and the simpler
+\(O(n \log n)\) sweeps of Garey--Johnson--Preparata--Tarjan remain the
+implementation of choice in practice.
+\end{proof}
+
+\begin{remark}
+\label{rem:ch30-chazelle-remarks}
+The practical gap between \(O(n \log n)\) and \(O(n)\) for polygon
+triangulation is tiny, and the constant factors of Chazelle's algorithm
+have kept the simpler algorithms competitive. The linear bound is,
+however, of great theoretical importance: it is used as a subroutine in
+optimal algorithms for the visibility problems of
+Chapter~\ref{chapter-33-visibility} and the geodesic shortest paths of
+Chapter~\ref{chapter-31-shortest-paths-networks}.
+\end{remark}
+
+\section{Point Location in Polygons}
+\label{ch30-point-location}
+
+The point-in-polygon problem is the simplest instance of the planar
+point location problem of Chapter~\ref{chapter-38-point-location}.
+
+\begin{theorem}[Ray crossing and winding number]
+\label{thm:ch30-point-in-polygon}
+A point can be tested for membership in a simple polygon with \(n\)
+vertices in \(O(n)\) time, by casting a ray and counting crossings
+(parity rule), or by computing the winding number in \(O(n)\) time
+(which also distinguishes interior and exterior of non-simple chains).
+After \(O(n)\) preprocessing, membership queries can be answered in
+\(O(\log n)\) time by a trapezoidal decomposition, and further
+preprocessing with the persistence machinery of
+Chapter~\ref{chapter-24-persistent-homology} yields query times that
+are optimal in a comparison model.
+\end{theorem}
+
+\begin{proof}
+The \(O(n)\) bound is immediate: test each of the \(n\) edges against the
+ray, which is an \(O(1)\) orientation computation per edge. Correctness
+is the parity rule of Theorem~\ref{thm:ch30-jordan}. The \(O(\log n)\)
+query time is achieved by the trapezoidal map: split the polygon into
+\(O(n)\) trapezoids by vertical edges through its vertices, store them
+in a search structure, and locate the trapezoid containing the query
+point. The classic randomized trapezoidal-map point-location of Seidel
+and Mulmuley (Chapter~\ref{chapter-38-point-location}) achieves
+expected \(O(\log n)\) query time with \(O(n)\) expected storage and
+\(O(n \log n)\) preprocessing, which is optimal by the comparison
+lower bound for point location in general planar subdivisions.
+\end{proof}
+
+\begin{example}
+\label{ex:ch30-winding}
+The winding number distinguishes self-intersecting chains: a bowtie
+quadrilateral has two bounded faces, one with winding number \(1\) and
+one with winding number \(2\), and the winding-number algorithm reports
+them correctly whereas the parity rule cannot. For simple polygons the
+two tests agree, and the parity rule is faster in practice.
+\end{example}
+
+\section{C++23 Implementation}
+\label{ch30-c23-implementation}
+
+The code below implements point-in-polygon testing by the parity rule
+with a robust horizontal ray, and a linear-time triangulation check via
+the angle-sum identity.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/polygon>
+#include <cstddef>
+#include <print>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// Point-in-polygon by the parity rule: cast a ray along +x and
+// count crossings. Handles points exactly on the boundary via an
+// epsilon predicate.
+template <std::floating_point T>
+bool point_in_polygon(const Point<T, 2>& q,
+                      std::span<const Point<T, 2>> poly) {
+    const std::size_t n = poly.size();
+    bool inside = false;
+    for (std::size_t i = 0, j = n - 1; i < n; j = i++) {
+        const Point<T, 2>& a = poly[j];
+        const Point<T, 2>& b = poly[i];
+        // boundary test: q lies on segment ab
+        if (on_segment(q, a, b)) return true;
+        // standard crossing: q's horizontal ray meets segment ab
+        bool straddle = ((a.y() > q.y()) != (b.y() > q.y()));
+        if (straddle) {
+            T x_at = a.x() + (q.y() - a.y()) * (b.x() - a.x())
+                             / (b.y() - a.y());
+            if (x_at > q.x()) inside = !inside;
+        }
+    }
+    return inside;
+}
+
+// Winding number: signed crossings, sum over the boundary.
+template <std::floating_point T>
+int winding_number(const Point<T, 2>& q,
+                   std::span<const Point<T, 2>> poly) {
+    const std::size_t n = poly.size();
+    int w = 0;
+    for (std::size_t i = 0, j = n - 1; i < n; j = i++) {
+        const Point<T, 2>& a = poly[j];
+        const Point<T, 2>& b = poly[i];
+        if (a.y() <= q.y()) {
+            if (b.y() > q.y() && cross(b - a, q - a) > 0) ++w;
+        } else {
+            if (b.y() <= q.y() && cross(b - a, q - a) < 0) --w;
+        }
+    }
+    return w;   // nonzero if inside (1 for a simple CCW polygon)
+}
+
+// Sanity check: angle sum must be (n-2)*pi for a simple polygon.
+template <std::floating_point T>
+bool angle_sum_ok(std::span<const Point<T, 2>> poly) {
+    const std::size_t n = poly.size();
+    T sum = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const Point<T, 2>& a = poly[(i + n - 1) % n];
+        const Point<T, 2>& b = poly[i];
+        const Point<T, 2>& c = poly[(i + 1) % n];
+        T dot   = (a - b).dot(c - b);
+        T cross = (a - b).cross(c - b);
+        sum += std::atan2(std::abs(cross), dot);
+    }
+    return std::abs(sum - (n - 2) * std::acos(T{-1})) < T{1e-9} * n;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+\label{rem:ch30-cpp-remarks}
+The `on_segment` and `cross` helpers come from the `geom/polygon`
+header. For polygons with thousands of vertices the ray-casting loop is
+memory bound; the logarithmic-time alternative of
+Theorem~\ref{thm:ch30-point-in-polygon} is provided by the
+`geom/point_location` header of Chapter~\ref{chapter-38-point-location}.
+\end{remark}
+
+\section{Applications}
+\label{ch30-applications}
+
+\begin{itemize}
+\item \textbf{Geographic information systems}: property parcels, census
+tracts, and city boundaries are polygons, and point-in-polygon queries
+are the most executed operation in the discipline
+(Chapter~\ref{chapter-59-gis}).
+\item \textbf{Cad and solid modeling}: the boundaries of 2D profiles and
+the faces of solid models are polygons; their triangulation and boolean
+combinations drive the boundary representations of
+Chapter~\ref{chapter-57-solid-modeling}.
+\item \textbf{Computer graphics}: hidden-surface removal, clipping,
+and rasterization reduce to polygon operations, and the polygon
+fill rule is exactly the parity rule of
+Theorem~\ref{thm:ch30-jordan} (Chapter~\ref{chapter-52-computer-graphics}).
+\item \textbf{Motion planning}: the free space of a robot among
+polygonal obstacles is the complement of polygons, and its
+decomposition into visibility cells and trapezoids is the input of the
+shortest-path and planning algorithms of
+Chapter~\ref{chapter-31-shortest-paths-networks} and
+Chapter~\ref{chapter-50-motion-planning}.
+\item \textbf{Surveillance and visibility}: the art gallery problem and
+its variants are the mathematical core of camera and sensor placement,
+linking to Chapter~\ref{chapter-33-visibility}.
+\item \textbf{Computational biology}: chromosome and cell outlines are
+traced as polygons, and their shape descriptors (angle sums, reflex
+counts) feed the pattern recognition of
+Chapter~\ref{chapter-54-pattern-recognition}.
+\end{itemize}
+
+\section{Exercises}
+\label{ch30-exercises}
+
+\begin{enumerate}
+\item Prove the parity rule of Theorem~\ref{thm:ch30-jordan} by
+induction on the number of polygon edges, using the fact that a
+small perturbation of the polygon does not change the parity for
+interior points.
+\item Show that a simple polygon with \(n\) vertices has at most
+\(n-3\) reflex vertices, and construct an example attaining the
+bound.
+\item Give a direct proof that the dual graph of a polygon
+triangulation is a tree, and use it to prove the existence of at
+least two ears without Meisters' theorem.
+\item Verify the necessity of \(\lfloor n/3 \rfloor\) guards for the
+comb polygon with \(n = 12\) vertices by explicit construction of the
+mutually invisible pockets.
+\item Show that a point visible from a vertex guard in a triangle
+triangulation is visible from the guard, using the convexity of
+triangles.
+\item Prove that an orthogonal polygon with \(n\) vertices has exactly
+\(n/2 - 2\) reflex vertices.
+\item Give an orthogonal comb polygon and show that it needs
+\(\lfloor n/4 \rfloor\) guards.
+\item Implement the \(O(n \log n)\) monotone subdivision triangulation
+of Garey--Johnson--Preparata--Tarjan and compare its running time with
+the ear clipper on random polygons with up to \(10^5\) vertices.
+\item Show that the winding number of the bowtie quadrilateral is \(1\)
+and \(2\) on its two bounded faces, and that the parity test cannot
+distinguish them.
+\item (Project) Build a trapezoidal map for a polygon and implement
+the logarithmic-time point location of
+Theorem~\ref{thm:ch30-point-in-polygon}; test correctness against the
+linear scan on random point sets.
+\end{enumerate}
+
+\section{References}
+\label{ch30-references}
+
+\begin{enumerate}
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item O'Rourke, J. \emph{Art Gallery Theorems and Algorithms}. Oxford
+University Press, 1987.
+\item Chvátal, V. ``A combinatorial theorem in plane geometry.''
+\emph{J. Combin. Theory Ser. B} 18 (1975): 39--41.
+\item Fisk, S. ``A short proof of Chvátal's watchman theorem.''
+\emph{J. Combin. Theory Ser. B} 24 (1978): 374.
+\item Kahn, J., Klawe, M., Kleitman, D. ``Traditional galleries require
+fewer watchmen.'' \emph{SIAM J. Alg. Discrete Methods} 4 (1983):
+194--206.
+\item Chazelle, B. ``Triangulating a simple polygon in linear time.''
+\emph{Discrete Comput. Geom.} 6 (1991): 485--524.
+\item Garey, M. R., Johnson, D. S., Preparata, F. P., Tarjan, R. E.
+``Triangulating a simple polygon.'' \emph{Inform. Process. Lett.} 7
+(1978): 175--179.
+\item Meisters, G. H. ``Polygons have ears.'' \emph{Amer. Math. Monthly}
+82 (1975): 648--651.
+\item Edelsbrunner, H. \emph{Algorithms in Combinatorial Geometry}.
+Springer, 1987.
+\item Snoeyink, J. ``Point location.'' In \emph{Handbook of Discrete and
+Computational Geometry}, 3rd ed., CRC Press, 2017.
+\item O'Rourke, J. \emph{Computational Geometry in C}. 2nd ed.,
+Cambridge University Press, 1998.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer,
+2002.
+\end{enumerate}

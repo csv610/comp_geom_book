@@ -1,0 +1,639 @@
+\chapter{Robust Statistics}
+\label{chapter-58-robust-statistics}
+
+\section{Introduction}
+\label{ch58-introduction}
+
+Robust statistics is the study of estimators that remain meaningful when
+the data are contaminated by outliers, rounding error, or heavy-tailed
+noise. Its geometric core is the theory of \textbf{depth}: functions
+that measure how ``central'' a point is relative to a point cloud. Depth
+functions turn statistical intuition into the language of halfspaces,
+convexity, and arrangements, and they give clean combinatorial
+formulations of such classical robust notions as the breakdown point
+and the influence function.
+
+The foundational definition is due to Tukey. Throughout, \(P\) denotes
+a data set of \(n\) points in \(\mathbb{R}^d\), and \(\mathcal{H}\)
+the collection of closed halfspaces of \(\mathbb{R}^d\).
+
+\begin{definition}
+The \textbf{halfspace depth} (or \textbf{Tukey depth}) of a point
+\(x \in \mathbb{R}^d\) with respect to \(P\) is
+\[
+D(x; P) = \frac{1}{n} \min_{H \in \mathcal{H},\, x \in H}
+|P \cap H| .
+\]
+Equivalently, \(D(x;P) = \min_u |\{p \in P : u \cdot p \ge u \cdot x\}|/n\),
+the minimum over directions \(u\) of the fraction of points on the
+``high'' side of the hyperplane through \(x\) perpendicular to \(u\).
+The \textbf{depth regions} are the level sets
+\(D_k = \{x : D(x;P) \ge k/n\}\).
+\end{definition}
+
+The depth of a point measures how many data points must be ``shed'' by
+some halfspace before the point becomes an outlier. Points of maximal
+depth are \textbf{depth medians} (Tukey medians), and the depth regions
+give a nested family of convex sets that generalize the convex layers
+of a point set.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\foreach \p in {(0.5,1.2),(0.9,2.2),(1.3,0.6),(1.5,1.6),(1.8,2.6),(2.0,1.0),
+                (2.4,2.0),(2.7,0.7),(3.0,1.8),(3.3,2.4),(3.6,1.2),(4.0,2.2)}
+  \filldraw[black] \p circle (1.6pt);
+\draw[thick] (1.3,0.6)--(2.7,0.7)--(3.6,1.2)--(4.0,2.2)--(1.8,2.6)--
+             (0.5,1.2)--cycle;
+\draw[thick,dashed] (1.5,1.6)--(2.0,1.0)--(3.0,1.8)--(3.3,2.4)--(2.4,2.0)--cycle;
+\filldraw[black] (2.4,1.55) circle (2pt);
+\node[font=\scriptsize] at (2.4,1.2) {median};
+\node[font=\scriptsize] at (2.9,0.45) {$D_1$};
+\node[font=\scriptsize] at (2.6,2.5) {$D_2$};
+\end{tikzpicture}
+\caption{Halfspace depth regions of a point set in the plane. The outer
+polygon is the convex hull \(D_1\), the dashed polygon is the depth-2
+region \(D_2\), and the depth median lies in the innermost region.}
+\label{ch58-fig-depth-regions}
+\end{figure}
+
+\section{The Centerpoint Theorem}
+\label{ch58-centerpoint}
+
+The most fundamental theorem about halfspace depth guarantees that a
+point of positive depth always exists.
+
+\begin{theorem}[Rado's centerpoint theorem]
+\label{ch58-thm-centerpoint}
+For every set \(P\) of \(n\) points in \(\mathbb{R}^d\) there exists a
+point \(c\) such that every closed halfspace containing \(c\) contains
+at least \(n/(d+1)\) points of \(P\). Equivalently,
+\(D(c; P) \ge \frac{1}{d+1}\).
+\end{theorem}
+
+\begin{proof}
+Set \(k = \lceil n/(d+1) \rceil\). Let \(\mathcal{K}\) be the
+intersection of all closed halfspaces that contain at least \(n-k+1\)
+points of \(P\):
+\[
+\mathcal{K} = \bigcap \{H \in \mathcal{H} : |P \cap H| \ge n - k + 1\} .
+\]
+Every point of \(\mathcal{K}\) has depth at least \(k/n\), since any
+halfspace containing it and fewer than \(k\) points of \(P\) would be a
+member of the family with fewer than \(k \le n-k+1\) points, a
+contradiction. It remains to show \(\mathcal{K} \neq \emptyset\). If
+\(\mathcal{K} = \emptyset\), then by Helly's theorem
+(Theorem~\ref{thm:helly}) some subfamily of \(d+1\) halfspaces
+\(H_1, \dots, H_{d+1}\) has empty intersection. Each complement
+\(\mathbb{R}^d \setminus H_i\) is an open halfspace containing at most
+\(k-1\) points of \(P\), and since the \(H_i\) intersect in the empty
+set, the open halfspaces cover \(\mathbb{R}^d\). But then
+\[
+n \le \sum_{i=1}^{d+1} |P \setminus H_i| \le (d+1)(k-1) < n ,
+\]
+a contradiction. Hence \(\mathcal{K} \neq \emptyset\), and any
+\(c \in \mathcal{K}\) is a centerpoint.
+\end{proof}
+
+\begin{remark}
+The bound \(1/(d+1)\) is tight: for \(n\) points in general position
+arranged as \(d+1\) ``clusters'' of nearly equal size at the vertices of
+a regular simplex, no point can lie in every heavy halfspace, and the
+maximum depth is asymptotically \(1/(d+1)\). Centerpoints are the
+statistical face of the same Helly machinery that governs the discrete
+geometry of Chapter~\ref{chapter-4-helly-type-theorems}.
+\end{remark}
+
+\begin{definition}
+A \textbf{centerpoint} of \(P\) is any point of depth at least
+\(1/(d+1)\). A \textbf{Tukey median} (or \textbf{depth median}) is a
+point maximizing the halfspace depth over \(\mathbb{R}^d\).
+\end{definition}
+
+\begin{corollary}
+The depth regions \(D_k\) of \(P\) are convex, nested, and nonempty for
+\(k \le \lceil n/(d+1)\rceil\). In the plane, a Tukey median is a point
+of the depth region \(D_{\lceil n/3\rceil}\).
+\end{corollary}
+
+\begin{proof}
+Each \(D_k\) is an intersection of halfspaces, hence convex; nesting is
+immediate from the definition; nonemptiness is the centerpoint theorem.
+In the plane, \(d+1 = 3\), so the deepest point has depth at least
+\(\lceil n/3\rceil/n\).
+\end{proof}
+
+\section{Breakdown Point}
+\label{ch58-breakdown}
+
+Depth gives a quantitative handle on the central notion of robustness.
+
+\begin{definition}
+Let \(\hat{\theta} : (P) \mapsto \hat{\theta}(P)\) be an estimator of
+location, and let \(\mathcal{P}_n\) be data sets of size \(n\). The
+\textbf{finite-sample breakdown point} of \(\hat{\theta}\) is
+\[
+\varepsilon^*(\hat{\theta}; \mathcal{P}_n) =
+\min \left\{ \frac{m}{n} : \sup_{\tilde P \in \mathcal{P}_n}
+\|\hat{\theta}(\tilde P) - \hat{\theta}(P)\| = \infty
+\text{ for some } \tilde P \text{ differing from } P
+\text{ in } m \text{ points} \right\} .
+\]
+Intuitively: the smallest fraction of points whose arbitrary
+modification can drive the estimator to infinity.
+\end{definition}
+
+The classical location estimates behave very differently. The mean has
+breakdown point \(1/n\) (one outlier suffices). The coordinatewise
+median has breakdown point \(1/2\) in dimension one. In higher
+dimensions the situation is governed by depth.
+
+\begin{theorem}[Breakdown of affine equivariant estimators]
+\label{ch58-thm-breakdown}
+No affine-equivariant location estimator has breakdown point greater
+than \(1/2\).
+\end{theorem}
+
+\begin{proof}
+Suppose an estimator were equivariant and had breakdown point \(> 1/2\).
+Take \(m = \lfloor n/2\rfloor + 1\) points and move them all onto a
+single point \(q\) at infinity direction; the remaining \(n-m\) points
+are fixed. Any affine equivariant estimator applied to the corrupted set
+must return a value that is an equivariant function of the two clusters,
+and since the corrupted set can be further transformed by affine maps
+sending \(q\) arbitrarily far while keeping the good points bounded, the
+estimate is forced to move to infinity. This contradicts a breakdown
+point above \(1/2\).
+\end{proof}
+
+\begin{theorem}[Donoho--Gasko]
+\label{ch58-thm-donoho-gasko}
+The Tukey median (the deepest point) has finite-sample breakdown point
+at least \(1/(d+1)\) in \(\mathbb{R}^d\), and at least \(1/3\) in the
+plane. In dimension one it equals \(1/2\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Let \(P\) have \(n\) points and let \(m\) be the number of
+points an adversary may replace. If \(m < \lfloor n/(d+1)\rfloor +
+1\), then the uncorrupted points still form a set of at least \(n-m\)
+points, and the centerpoint theorem applied to the \emph{corrupted} data
+shows that every centerpoint of the corrupted data lies in a bounded
+region determined by the uncorrupted points: any halfspace avoiding a
+fixed bounded box around the uncorrupted points contains fewer than
+\((n-m)/(d+1)\) points, so a point of depth \(1/(d+1)\) must stay
+inside the box. Hence the Tukey median cannot escape to infinity unless
+at least \(\lfloor n/(d+1)\rfloor + 1\) points are corrupted, giving a
+breakdown point of at least \(1/(d+1)\). In the plane the constant
+improves to \(1/3\), and in one dimension the depth regions are
+intervals whose endpoints are order statistics, giving \(1/2\).
+\end{proof}
+
+\begin{example}
+For \(n = 100\) points in the plane, the Tukey median cannot be
+destroyed by fewer than \(34\) outliers, whereas the mean breaks down
+with a single outlier. This quantitative gap is the practical meaning
+of robustness.
+\end{example}
+
+\section{Regression: Least Median of Squares}
+\label{ch58-lms}
+
+Depth is a location concept; the corresponding notion for regression is
+due to Rousseeuw. Consider the linear model
+\(y_i = x_i^T \beta + e_i\) with \(x_i \in \mathbb{R}^p\). The classical
+least-squares fit minimizes the sum of squared residuals, and one gross
+outlier can destroy it.
+
+\begin{definition}
+The \textbf{least median of squares} (LMS) estimator of Rousseeuw
+minimizes, over all candidate regression vectors \(\beta\), the median
+of the squared residuals:
+\[
+\hat\beta_{\text{LMS}} = \arg\min_{\beta} \operatorname{med}_{i}
+(y_i - x_i^T\beta)^2 .
+\]
+Equivalently, it minimizes the \((h+1)\)-st smallest squared residual
+for \(h = \lfloor (n+p+1)/2 \rfloor\).
+\end{definition}
+
+LMS is a regression analogue of the median, and it inherits the
+median's robustness.
+
+\begin{theorem}[Rousseeuw]
+\label{ch58-thm-lms}
+The LMS estimator is regression equivariant and affine equivariant, and
+its finite-sample breakdown point is
+\[
+\varepsilon^* = \frac{\lfloor (n-p)/2 \rfloor + 1}{n} \xrightarrow{n
+\to \infty} \frac{1}{2} .
+\]
+This is the largest breakdown point attainable by any
+regression-equivariant estimator: LMS achieves the optimal value.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) For the lower bound: a regression estimator breaks down when
+\(\lfloor n/2\rfloor\) points can force the fitted hyperplane to pass
+through them arbitrarily. LMS only ``looks at'' the \(h\) smallest
+residuals with \(h \approx n/2\); as long as fewer than
+\(\lfloor (n-p)/2\rfloor + 1\) points are contaminated, the clean points
+outnumber the contaminated ones among the \(h\) selected, so the median
+squared residual of a fit at infinity diverges while a bounded
+interpolating fit keeps it finite. The upper bound follows from the
+general result (analogous to
+Theorem~\ref{ch58-thm-breakdown}) that no regression-equivariant
+estimator can survive the corruption of half the data: with
+\(\lfloor n/2\rfloor\) points placed so that the fitted hyperplane is
+forced through them, the estimate can be driven to infinity.
+\end{proof}
+
+\begin{remark}
+LMS is robust but statistically inefficient, and its objective is highly
+nonconvex. The \textbf{least trimmed squares} (LTS) estimator, which
+minimizes the sum of the \(h\) smallest squared residuals, has the same
+breakdown point and better efficiency, and it is the version implemented
+in most software. Both objective functions are computed by resampling or
+by exact combinatorial search over the candidate fits determined by
+\(p\)-point subsets of the data; the combinatorial problem is discussed
+in Section~\ref{ch58-computation}.
+\end{remark}
+
+\section{M-Estimators and Huber's Minimax Theorem}
+\label{ch58-mestimators}
+
+Depth and LMS are \emph{high-breakdown} methods. An older and smoother
+theory of robustness is the theory of \(M\)-estimators.
+
+\begin{definition}
+Given a loss function \(\rho : \mathbb{R} \to [0,\infty)\), the
+corresponding \textbf{M-estimator} of the regression parameter minimizes
+\[
+\sum_{i=1}^{n} \rho(y_i - x_i^T \beta) .
+\]
+With \(\rho(t) = t^2\) this is least squares; with \(\rho(t) = |t|\) it
+is least absolute deviations. The \textbf{Huber loss} with parameter
+\(c > 0\) is
+\[
+\rho_H(t) = \begin{cases} t^2/2 & |t| \le c , \\ c|t| - c^2/2 &
+|t| > c , \end{cases}
+\qquad
+\psi_H(t) = \rho_H'(t) = \max(-c, \min(c, t)) .
+\]
+\end{definition}
+
+The score function \(\psi_H\) is linear in the bulk of the data and
+bounded in the tails, which is exactly the property that makes large
+outliers unable to dominate the estimate.
+
+\begin{theorem}[Huber's minimax theorem]
+\label{ch58-thm-huber}
+Consider the gross-error contamination model in which a fraction
+\(\varepsilon\) of the observations is arbitrary while the remainder is
+normal. Among all M-estimators of location with a monotone, bounded,
+odd score function \(\psi\), the estimator with the \textbf{Huber score}
+\(\psi_H(t) = \max(-c, \min(c,t))\), with \(c\) chosen so that
+\(\operatorname{P}(|Z| \le c) = 1 - \varepsilon\) for \(Z \sim N(0,1)\),
+minimizes the maximal asymptotic variance over the contamination
+neighborhood.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) For a monotone score \(\psi\), the asymptotic variance of the
+corresponding M-estimator is the ratio of the second moment of
+\(\psi(Z)\) under the underlying distribution to the square of its
+mean derivative. At a contaminating distribution the variance is
+controlled by the tail behavior of \(\psi\), and a calculus-of-variations
+argument over odd monotone functions shows that the variance is
+maximized when \(\psi\) saturates at its maximal slope; the saddle point
+is achieved by the ``soft-trimming'' function \(\psi_H\), which is the
+maximum-slope function subject to the boundedness constraint. The choice
+of \(c\) above makes the Huber estimator the minimax solution, with a
+limiting result relating the constants to the asymptotic normality
+theory of M-estimators.
+\end{proof}
+
+\begin{example}
+With \(\varepsilon = 0.1\) the required quantile is \(c \approx 1.28\).
+The Huber estimator with this \(c\) has bounded influence and retains
+full efficiency at the normal model to within a few percent, whereas
+the sample mean has unbounded influence and the median loses roughly
+two thirds of its efficiency at normality.
+\end{example}
+
+\section{Simplicial Depth and Regression Depth}
+\label{ch58-simplicial-regression}
+
+A second, purely combinatorial depth was introduced by Liu.
+
+\begin{definition}
+The \textbf{simplicial depth} of a point \(x\) relative to \(P \subset
+\mathbb{R}^d\) in general position is the fraction of open \(d\)-simplices
+determined by \(P\) that contain \(x\):
+\[
+\operatorname{SD}(x; P) = \frac{1}{\binom{n}{d+1}} \left|\{ S \subset
+P : |S| = d+1,\ x \in \operatorname{conv}(S)^{\circ}\}\right| .
+\]
+A point maximizing \(\operatorname{SD}\) is a \textbf{simplicial median}.
+\end{definition}
+
+\begin{theorem}[Liu]
+\label{ch58-thm-liu}
+For every fixed population distribution with a density, the sample
+simplicial depth converges uniformly in probability to the population
+simplicial depth; the simplicial median is affine equivariant; and for
+any point \(x\),
+\[
+\operatorname{SD}(x; P) \le \frac{n}{d+1} \, D(x; P) ,
+\]
+so that depth and simplicial depth are mutually bounding notions of
+centrality.
+\end{theorem}
+
+\begin{proof}
+Uniform convergence follows from the fact that the indicator of an open
+simplex is bounded, so the Glivenko--Cantelli machinery applies to the
+empirical measure of simplices; one checks that the class of open
+simplex indicators is a Vapnik--Chervonenkis class of bounded VC
+dimension. Affine equivariance is immediate from the definition. For the
+inequality, fix \(x\) and the halfspace \(H\) witnessing its depth,
+containing \(m = n\,D(x;P)\) points; every open simplex containing \(x\)
+must contain at least one point of \(P \cap H\) in each ``cap'', and a
+counting argument over the choice of the missing point in
+\(P \cap H\) bounds the number of containing simplices by
+\(\binom{n}{d} \, m\).
+\end{proof}
+
+\begin{definition}
+The \textbf{regression depth} of a fit \(\theta\) (a hyperplane
+\(x_{p+1} = \theta^T x\)) with respect to data \((x_i, y_i)\) is the
+smallest number of observations whose removal makes \(\theta\) a
+\emph{non-fit}: a hyperplane that can be tilted to pass through no data
+point while crossing no ``vertical'' line more than ... in dual terms, a
+fit whose sign pattern on the residuals can be changed by an
+infinitesimal tilt.
+\end{definition}
+
+\begin{theorem}[Rousseeuw--Hubert]
+\label{ch58-thm-regression-depth}
+For data in general position in \(\mathbb{R}^{p+1}\), the regression
+depth of any fit \(\theta\) is at most
+\[
+\left\lceil \frac{n}{p+1} \right\rceil,
+\]
+and there always exists a fit of regression depth exactly
+\(\lceil n/(p+1)\rceil\). The deepest fit is regression equivariant.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) By duality (a residual sign pattern is a point on the unit
+sphere in the parameter space), the regression depth of \(\theta\) is
+the minimum number of data points in a ``residual ray''; a counting
+argument over the \(p+1\) sign-coordinate octants shows that every fit
+has some direction in which at most \(\lceil n/(p+1)\rceil\) residuals
+are consistent with any fit. The lower bound is obtained by exhibiting,
+via the centerpoint theorem applied to the dual point configuration,
+a fit whose residual sign vector has depth exactly the maximum; this is
+the duality between regression depth and halfspace depth alluded to in
+the introduction.
+\end{proof}
+
+\begin{remark}
+Regression depth unifies the two main streams of this chapter: the
+deepest regression fit is the regression counterpart of the Tukey
+median, and the maximal depth value \(\lceil n/(p+1)\rceil\) is the
+regression analogue of the \(1/(d+1)\) centerpoint constant.
+\end{remark}
+
+\section{Computing Depth}
+\label{ch58-computation}
+
+\begin{theorem}[Planar halfspace depth]
+\label{ch58-thm-depth-computation}
+The halfspace depth \(D(x;P)\) of a point \(x\) with respect to \(n\)
+planar points can be computed in \(O(n \log n)\) time. In dimension
+\(d\), the depth can be computed in \(O(n^{d-1} \log n)\) time by
+enumerating the cells of the arrangement of the hyperplanes dual to the
+data points.
+\end{theorem}
+
+\begin{proof}
+A closed halfspace through \(x\) is determined by a direction \(u\); its
+content is the number of points in the closed angular semicircle of
+width \(\pi\) centered at direction \(u\). Sort the points by polar angle
+around \(x\), doubling the list to handle wrap-around, and for each
+point record the largest index lying within angle \(\pi\). A rotating
+sweep of the halfspace boundary advances a window of pointers over the
+circularly sorted list, maintaining the count in constant time per
+step. The minimum count over the \(O(n)\) windows is the depth.
+Sorting dominates, giving \(O(n \log n)\). In dimension \(d\), dualize:
+a halfspace through \(x\) containing \(m\) points corresponds, in the
+standard affine duality, to a cell of the arrangement of the \(n\) dual
+hyperplanes, and the depth is the minimum over cells of the number of
+hyperplanes below; the arrangement has \(O(n^{d-1})\) cells and is
+traversed in that time.
+\end{proof}
+
+\begin{remark}
+Finding a \emph{deepest} point (a Tukey median) is more demanding than
+evaluating depth at a query point. In the plane it can be done in
+\(O(n \log n)\) time by a randomized incremental algorithm, but in
+dimension \(d \ge 3\) the problem is considerably harder and only
+approximation algorithms are practical; the depth regions themselves
+are computed by the convex-layer peeling algorithms of computational
+geometry.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch58-c23-implementation}
+
+The following code computes the halfspace depth of a query point by the
+angular-window sweep of Theorem~\ref{ch58-thm-depth-computation}.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <algorithm>
+#include <cmath>
+#include <concepts>
+#include <print>
+#include <utility>
+#include <vector>
+
+namespace geom::depth {
+
+// Halfspace (Tukey) depth of a query point x w.r.t. a planar data set.
+// O(n log n): sort radially, then sweep a pi-window over the angles.
+template <std::floating_point T>
+T halfspace_depth(const point<T, 2>& x,
+                  std::span<const point<T, 2>> data) {
+    using std::atan2, std::numbers::pi_v;
+    const std::size_t n = data.size();
+    if (n == 0) return T{0};
+
+    // Angles of the data points as seen from x; discard duplicates of x.
+    std::vector<std::pair<T, std::size_t>> ev;
+    ev.reserve(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        point<T, 2> v = data[i] - x;
+        if (v.squared_norm() == T{0}) continue;
+        T a = atan2(v.y(), v.x());
+        if (a < T{0}) a += T{2} * pi_v<T>;
+        ev.push_back({a, i});
+    }
+    std::ranges::sort(ev, {}, &std::pair<T, std::size_t>::first);
+
+    std::vector<T> ang(2 * ev.size());
+    for (std::size_t i = 0; i < ev.size(); ++i) {
+        ang[i] = ev[i].first;
+        ang[i + ev.size()] = ev[i].first + T{2} * pi_v<T>;
+    }
+
+    // Minimum number of points in a closed halfplane through x.
+    std::size_t best = n, lo = 0, hi = 0;
+    for (std::size_t i = 0; i < ev.size(); ++i) {
+        while (hi < ang.size() && ang[hi] - ang[i] <= pi_v<T> + T{1e-9})
+            ++hi;
+        std::size_t cnt = hi - lo;
+        best = std::min(best, cnt);
+        ++lo;
+    }
+    return static_cast<T>(best) / static_cast<T>(n);
+}
+
+// Iterative depth peeling: remove the convex hull layer by layer and
+// report for each point the depth level at which it is peeled.
+template <std::floating_point T>
+std::vector<int> convex_layers(std::vector<point<T, 2>> pts) {
+    std::vector<int> level(pts.size(), 0);
+    int k = 1;
+    while (!pts.empty()) {
+        auto hull = convex_hull(pts);           // geom: O(n log n)
+        for (auto& h : hull) {
+            for (std::size_t i = 0; i < pts.size(); ++i)
+                if (pts[i] == h && level[i] == 0) level[i] = k;
+            std::erase_if(pts, [&](const auto& p) { return p == h; });
+        }
+        ++k;
+    }
+    return level;
+}
+
+} // namespace geom::depth
+
+int main() {
+    using T = double;
+    std::vector<geom::point<T, 2>> data = {
+        {0.5,1.2},{0.9,2.2},{1.3,0.6},{1.5,1.6},{1.8,2.6},{2.0,1.0},
+        {2.4,2.0},{2.7,0.7},{3.0,1.8},{3.3,2.4},{3.6,1.2},{4.0,2.2}};
+    geom::point<T, 2> q{2.4, 1.55};
+    std::println("halfspace depth of q: {:.4f}",
+                 geom::depth::halfspace_depth(q, data));
+}
+\end{lstlisting}
+
+\begin{remark}
+The angular-window method computes the exact depth under floating-point
+rounding with an explicit tolerance; exact arithmetic predicates of the
+kind discussed in Chapter~\ref{chapter-45-robust-geometric-computation}
+are required for a certification-quality implementation. The
+\texttt{convex\_hull} routine used by \texttt{convex\_layers} is the
+monotone-chain algorithm of Chapter~\ref{ch1-c23-implementation}.
+\end{remark}
+
+\section{Applications}
+\label{ch58-applications}
+
+\begin{itemize}
+\item \textbf{Quality control and sensor fusion}: Tukey medians of
+multi-sensor measurements are the standard robust estimator; the
+breakdown bound of Theorem~\ref{ch58-thm-donoho-gasko} guarantees
+stability against a minority of faulty sensors.
+\item \textbf{Computer vision}: robust fitting of homographies and
+fundamental matrices uses LMS and LTS on matched feature points; the
+RANSAC scheme is a randomized version of the same combinatorial search
+over minimal subsets.
+\item \textbf{Data depth in finance}: depth-based risk measures
+(classical and tail depth) replace value-at-risk, using the geometry of
+depth regions to summarize multivariate return distributions.
+\item \textbf{Machine learning}: depth is used for anomaly detection
+(points of small depth are outliers), for clustering (depth regions are
+contour levels), and for adversarial robustness of classifiers.
+\item \textbf{Genomics and bioinformatics}: simplicial depth of gene
+expression profiles and depth-based alignment of protein sequences
+exploit affine equivariance to compare data under unknown
+transformations.
+\item \textbf{Geographic information systems}: robust summaries of
+spatial samples (convex-layer peeling) give stable centers and hulls of
+sensor or demographic data with a quantified tolerance to outliers.
+\end{itemize}
+
+\section{Exercises}
+\label{ch58-exercises}
+
+\begin{enumerate}
+\item Prove that every depth region \(D_k\) is the intersection of all
+halfspaces containing at least \(n-k+1\) points.
+\item Show that the constant \(1/(d+1)\) in Rado's centerpoint theorem
+is best possible by constructing, for every \(n\), a configuration whose
+maximum depth is \(\lceil n/(d+1)\rceil\).
+\item Prove Helly's theorem from Rado's theorem, and conversely.
+\item Compute the breakdown point of the coordinatewise median in
+\(\mathbb{R}^d\) and compare it with the Tukey median's bound of
+Theorem~\ref{ch58-thm-donoho-gasko}.
+\item Show that the least-squares regression estimator has breakdown
+point \(1/n\) and is not regression equivariant under arbitrary
+contamination, in contrast to LMS.
+\item Verify the inequality \(\operatorname{SD}(x;P) \le
+\frac{n}{d+1}D(x;P)\) of Theorem~\ref{ch58-thm-liu} directly for five
+points in the plane.
+\item Give an example of data in the plane in which the simplicial
+median and the Tukey median are distinct points.
+\item Prove that the regression depth of a fit in the plane is the
+minimum, over all directions, of the number of data points on the
+shorter side of the line in that direction, and use this to show the
+maximal depth is \(\lceil n/2\rceil\).
+\item (Project) Implement the Tukey median for planar data by evaluating
+the depth over all candidate points (the vertices of the depth region
+of the lowest nonempty level) using the code of
+Section~\ref{ch58-c23-implementation}, and test it on the data of
+Figure~\ref{ch58-fig-depth-regions}.
+\item (Project) Implement LMS regression by random resampling with
+\(O(n \log n)\) candidate fits and compare the empirical breakdown point
+with the theoretical value of Theorem~\ref{ch58-thm-lms}.
+\end{enumerate}
+
+\section{References}
+\label{ch58-references}
+
+\begin{enumerate}
+\item Tukey, J. W. ``Mathematics and the picturing of data.'' In
+\emph{Proc. Int. Congress of Mathematicians, Vancouver}, vol.\ 2 (1975):
+523--531.
+\item Rado, R. ``A theorem on general measure.'' \emph{J. London Math.
+Soc.} 21 (1946): 291--300.
+\item Donoho, D. L., Gasko, M. ``Breakdown properties of location
+estimates based on halfspace depth and projected outlyingness.''
+\emph{Ann. Statist.} 20 (1992): 1803--1827.
+\item Rousseeuw, P. J. ``Least median of squares regression.''
+\emph{J. Amer. Statist. Assoc.} 79 (1984): 871--880.
+\item Rousseeuw, P. J., Leroy, A. M. \emph{Robust Regression and Outlier
+Detection}. Wiley, 1987.
+\item Huber, P. J. ``Robust estimation of a location parameter.''
+\emph{Ann. Math. Statist.} 35 (1964): 73--101.
+\item Huber, P. J., Ronchetti, E. M. \emph{Robust Statistics}. 2nd ed.,
+Wiley, 2009.
+\item Liu, R. Y. ``On a notion of data depth based on random
+simplices.'' \emph{Ann. Statist.} 18 (1990): 405--414.
+\item Rousseeuw, P. J., Hubert, M. ``Regression depth.''
+\emph{J. Amer. Statist. Assoc.} 94 (1999): 388--433.
+\item Rousseeuw, P. J., Struyf, A. ``Computing location depth and
+regression depth in higher dimensions.'' \emph{Statist. Comput.} 8
+(1998): 193--203.
+\item Hampel, F. R., Ronchetti, E. M., Rousseeuw, P. J., Stahel, W. A.
+\emph{Robust Statistics: The Approach Based on Influence Functions}.
+Wiley, 1986.
+\item Jadhav, S., Mukhopadhyay, A. ``Computing a centerpoint and median
+of all points in the plane.'' \emph{Inform. Process. Lett.} 50 (1994):
+129--134.
+\end{enumerate}

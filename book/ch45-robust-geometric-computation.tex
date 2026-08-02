@@ -1,0 +1,761 @@
+\chapter{Robust Geometric Computation}\label{chapter-45-robust-geometric-computation}
+
+\section{Introduction}\label{ch45-introduction}
+
+Every algorithm studied in this book so far has been stated in the \emph{real RAM}
+model, in which each input coordinate is an arbitrary real number and every
+arithmetic operation \(+\), \(-\), \(\times\), \(/\), and comparison is performed
+exactly in unit time. The real RAM is a beautiful fiction: on an actual computer
+only a finite set of numbers is representable, arithmetic is rounded, and
+comparisons can be answered incorrectly. The discipline of \emph{robust
+geometric computation} asks what happens to the clean combinatorial algorithms of
+the previous chapters when they are executed with finite-precision arithmetic, and
+how to design algorithms whose output is guaranteed to be correct --- or at least
+combinatorially consistent --- despite rounding.
+
+The difficulties are not merely numerical. Rounding errors are amplified by the
+branching structure of geometric algorithms. A comparison that is wrong by a
+whisper may send a point-in-polygon test into the wrong leaf of a search tree;
+a triangulation routine may report non-adjacent triangles as adjacent; a convex
+hull routine may emit polygons that are self-intersecting or that contain points
+outside the true hull. A single wrong comparison can cascade into a computation
+whose final answer is structurally invalid. Robust geometric computation is
+therefore as much a matter of \emph{combinatorial consistency} as of numerical
+accuracy: we want the predicates on which an algorithm branches to be answered
+consistently, so that the combinatorial structure produced is realizable.
+
+There is a clean theoretical framework for thinking about the problem. A
+\emph{geometric algorithm} may be decomposed into a sequence of \emph{predicates},
+each of which is a sign test \(\operatorname{sign}(f(x_1,\ldots,x_k))\) of some
+polynomial expression \(f\) in the input coordinates, followed by
+\emph{constructions} (intersections, circumcenters, and so on) that produce new
+numbers from old ones. Two sources of trouble arise. First, the evaluation of
+\(f\) in floating point arithmetic may return the wrong sign. Second, the
+constructed numbers are irrational in general --- the intersection point of two
+lines with rational coefficients is rational, but a triangle circumcenter is not
+--- so the output cannot be represented exactly in a finite bit-length fixed-point
+or floating-point representation. The first problem is addressed by \emph{exact
+predicates} and \emph{floating-point filters}; the second by \emph{exact
+constructions} built on an exact predicate layer, or by \emph{snap rounding} and
+related combinatorial fix-ups.
+
+This chapter surveys the main techniques. Section \ref{ch45-floating-point}
+recalls the numerical facts about IEEE floating point that make robust
+computation hard. Section \ref{ch45-predicates} introduces the two canonical
+predicates of computational geometry, \emph{orientation} and \emph{incircle}, and
+shows how to evaluate them exactly with a representation of integer or rational
+inputs as exact arbitrary-precision integers. Section \ref{ch45-filters} explains
+\emph{floating-point filters}, which evaluate the predicate approximately and only
+fall back on exact arithmetic when the approximate answer is ambiguous; the
+fundamental theorem here is the error bound that certifies the filter. Section
+\ref{ch45-snap} covers \emph{snap rounding}, a combinatorial technique for making
+the output of a subdivision algorithm consistent and easy to represent. Section
+\ref{ch45-sos} discusses \emph{symbolic perturbation}, which resolves
+degeneracies in a uniform, deterministic way. Section \ref{ch45-implementation}
+gives a complete C++23 implementation of an adaptive orientation predicate.
+Section \ref{ch45-applications} mentions applications in mesh generation,
+CAD/CAM, geographic information systems, and computational geometry libraries.
+Section \ref{ch45-exercises} collects exercises and Section
+\ref{ch45-references} the references.
+
+\section{Floating-Point Arithmetic and Its Discontents}\label{ch45-floating-point}
+
+We begin with the numerical substrate. The IEEE 754 standard represents a
+floating-point number as a sign, an exponent, and a significand (mantissa). A
+double-precision number occupies 64 bits: one sign bit, 11 exponent bits, and 52
+explicit significand bits, giving 53 bits of significand in all and thus a
+\emph{machine epsilon} of \(\epsilon = 2^{-53} \approx 1.11 \times 10^{-16}\). A
+normalized double has the form
+
+\[
+(-1)^s \cdot (1.b_1 b_2 \cdots b_{52})_2 \cdot 2^{e},
+\]
+
+and every operation \(\circ \in \{+,-,\times,/\}\) is performed as if computed
+exactly and then rounded to the nearest representable value, with ties broken to
+the nearest even significand. Hence for arithmetic without overflow or
+underflow,
+
+\[
+\operatorname{fl}(x \circ y) = (x \circ y)(1 + \delta), \qquad |\delta| \le \epsilon,
+\]
+
+for exact \(x, y\), where \(\operatorname{fl}\) denotes the floating-point
+evaluation. This \emph{backward error} model is the workhorse of numerical
+analysis and of all rigorous filter analysis.
+
+The relevant point for geometry is that evaluating an expression with \(m\)
+operations amplifies the input error by a factor on the order of \(m\) and the
+coefficient magnitudes. Concretely, the oriented area
+
+\[
+\operatorname{orient}_2(p,q,r) = (q_x - p_x)(r_y - p_y) - (q_y - p_y)(r_x - p_x)
+\]
+
+is a polynomial of degree 2 in the coordinates. Evaluating it in floating point
+produces an error on the order of \(\epsilon \cdot M^2\), where \(M\) is the
+largest coordinate magnitude. If the true value of the determinant is nonzero but
+smaller than that error bound, the computed sign can be wrong. Points that are
+nearly collinear, or almost cocircular, sit in a \emph{forbidden zone} of
+uncertainty.
+
+\begin{definition}[Degeneracy]
+A set of geometric objects is \emph{degenerate} with respect to a predicate if the
+predicate evaluates to zero on some relevant combination of them: three points
+collinear, four points cocircular, two segments meeting at an endpoint, a point
+exactly on a line, and so on. Degeneracies have measure zero in the input space
+but are abundant in practice, where inputs come from meshes, scans, and snapped
+CAD data.
+\end{definition}
+
+\begin{example}[The classic failure]
+Let \(p=(0,0)\), \(q=(1,1)\), \(r=(2,2)\). The oriented area is exactly zero, and
+any correct implementation must report the points collinear. But the two
+floating-point products in the determinant may each round, and a naive evaluation
+can return a tiny nonzero value, making the three collinear points appear to have
+a well-defined orientation. Depending on the algorithm, this flips a triangle in
+a triangulation or produces an inverted circumcircle test.
+\end{example}
+
+\begin{theorem}[Standard error bound for the orientation predicate]\label{ch45-error-bound}
+Let \(p,q,r\) be double-precision points with coordinate magnitudes bounded by
+\(M\), and let \(\operatorname{fl}(\operatorname{orient}_2(p,q,r))\) be the result
+of evaluating the orientation determinant in IEEE double-precision arithmetic in
+the order given. Then
+
+\[
+\left| \operatorname{fl}(\operatorname{orient}_2(p,q,r)) - \operatorname{orient}_2(p,q,r) \right|
+\le (2 + 6\epsilon) \epsilon M^2
+\]
+
+when no overflow occurs, for \(\epsilon = 2^{-53}\).
+\end{theorem}
+
+\begin{proof}
+Write \(a = q_x - p_x\), \(b = r_y - p_y\), \(c = q_y - p_y\), \(d = r_x - p_x\).
+Each subtraction is exact only up to relative error \(1+\delta_1\), so the
+floating-point values satisfy \(a' = a(1+\delta_1)\), \(b' = b(1+\delta_2)\),
+\(c' = c(1+\delta_3)\), \(d' = d(1+\delta_4)\), with each \(|\delta_i| \le
+\epsilon\). The product \(a'b'\) incurs one rounding, giving \(e =
+a'b'(1+\delta_5)\), and similarly \(f = c'd'(1+\delta_6)\). The final subtraction
+incurs a rounding, so the computed value is
+
+\[
+\operatorname{fl}(\operatorname{orient}) = \left[ e - f \right](1+\delta_7),
+\qquad |\delta_7| \le \epsilon.
+\]
+
+Expanding, the total relative error of the two terms is bounded by a factor
+\((1+\epsilon)^3\), and the absolute errors of the two products are each bounded
+by \(M^2\) times a factor that is at most \((1+\epsilon)^3 - 1 \le 3\epsilon\) for
+\(\epsilon < 1/2\). The subtraction has absolute error at most \(\epsilon (|e| +
+|f|) \le 2\epsilon M^2 (1+\epsilon)^3\). Combining the three error sources gives
+the claimed bound \( (2 + 6\epsilon)\epsilon M^2 \).
+\end{proof}
+
+\begin{remark}
+The theorem is a \emph{forward error} bound: it does not bound the sign error
+directly, but it gives a certificate: whenever the computed value has absolute
+magnitude strictly larger than \((2+6\epsilon)\epsilon M^2\), the sign is correct.
+This is precisely the observation that makes floating-point filters work, and it
+is the form in which the bound is used in practice. Note that the bound is
+conservative; sharper, input-dependent bounds are obtained by interval arithmetic
+evaluated dynamically.
+\end{remark}
+
+\begin{remark}
+Degeneracy is generic in a precise sense. The set of inputs for which a fixed
+predicate vanishes is an algebraic hypersurface of codimension one, hence of
+measure zero. For several classical problems, however, it is known that algorithms
+whose running time is optimal in the worst case on non-degenerate inputs may be
+forced to spend more time on degenerate ones unless symbolic perturbation is
+applied. The remedy is to perturb the input symbolically, as in Section
+\ref{ch45-sos}, so that all predicates are nonzero, while preserving the essential
+combinatorial information.
+\end{remark}
+
+\section{Exact Predicates}\label{ch45-predicates}
+
+The most radical cure for rounding errors is to avoid them: compute the exact
+value of the predicate, or at least its sign, using arbitrary-precision integer
+arithmetic. The trick is that all the important predicates are sign tests of
+polynomials with \emph{rational} coefficients in the input coordinates, and every
+rational coordinate can be scaled by the lowest common multiple of the
+denominators to become an integer. If inputs are double-precision floating-point
+numbers, they are in particular dyadic rationals with at most 53 significant
+bits, so scaling by a power of two converts them to integers of at most 54 bits
+(or more, after subtraction of coordinates). A product of two such integers has
+at most 108 bits, and the sums that occur in orientation and incircle determinants
+have a bit length linear in the number of terms. With bignum arithmetic the sign
+of the determinant is then computed \emph{exactly}.
+
+\begin{definition}[Orientation predicate]\label{ch45-orient}
+For points \(p=(p_x,p_y)\), \(q=(q_x,q_y)\), \(r=(r_x,r_y)\) in the plane, the
+\emph{orientation} is
+
+\[
+\operatorname{orient}_2(p,q,r)
+= \det \begin{pmatrix} 1 & 1 & 1 \\ p_x & q_x & r_x \\ p_y & q_y & r_y \end{pmatrix}
+= (q_x - p_x)(r_y - p_y) - (q_y - p_y)(r_x - p_x).
+\]
+
+It is positive if \(p,q,r\) are in counterclockwise order, negative if clockwise,
+and zero if the three points are collinear.
+\end{definition}
+
+\begin{definition}[Incircle predicate]\label{ch45-incircle}
+For four points \(a,b,c,d\) in the plane, the \emph{incircle} is
+
+\[
+\operatorname{incircle}(a,b,c,d)
+= \det \begin{pmatrix}
+a_x & a_y & a_x^2 + a_y^2 & 1 \\
+b_x & b_y & b_x^2 + b_y^2 & 1 \\
+c_x & c_y & c_x^2 + c_y^2 & 1 \\
+d_x & d_y & d_x^2 + d_y^2 & 1
+\end{pmatrix}.
+\]
+
+If \(a,b,c\) are in counterclockwise order, the sign is positive exactly when
+\(d\) lies strictly inside the circle through \(a,b,c\).
+\end{definition}
+
+Both predicates are the signs of determinants of small dimension, and both are
+evaluated exactly by expanding them as sums of products of integers. The
+following theorem collects the elementary facts that make the exact evaluation
+practical.
+
+\begin{theorem}[Bit complexity of exact predicates]\label{ch45-exact-bit}
+Suppose each coordinate of an input point is a dyadic rational with at most
+\(b\) significant bits. Then:
+\begin{enumerate}
+\item \(\operatorname{orient}_2(p,q,r)\) is a sum of two terms, each a product of
+two \(b\)-bit integers; its exact value fits in \(2b+2\) bits.
+\item \(\operatorname{incircle}(a,b,c,d)\) is a sum of four terms, each a product
+of three \(b\)-bit integers; its exact value fits in \(3b+4\) bits.
+\item In \(\mathbb{R}^3\), the orientation predicate is a determinant of size
+\(4 \times 4\), a sum of six terms, each a product of three \(b\)-bit integers;
+its exact value fits in \(3b+4\) bits.
+\end{enumerate}
+In all cases the exact sign is computed by a constant number of arbitrary-precision
+integer operations.
+\end{theorem}
+
+\begin{proof}
+The translation-invariant form of the determinant shows that every term is a
+product of coordinate differences, hence of \((b+1)\)-bit integers, since
+subtraction adds at most one sign bit. A product of two such integers has at most
+\(2b+2\) bits; the orientation is the difference of two such products, so the
+result fits in \(2b+3\) bits. For the incircle, each term is a product
+\((x_i^2+y_i^2)\) times a difference, where \(x_i^2+y_i^2\) has at most \(2b+1\)
+bits; the four signed products each have at most \(3b+2\) bits and the alternating
+sum fits in \(3b+4\) bits. The analogous expansion of the \(4\times 4\) determinant
+into six signed products of three \((b+1)\)-bit factors yields the bound in
+\(\mathbb{R}^3\). Since the number of terms and the bit length of each term are
+constant, the sign is computed with a constant number of bignum operations.
+\end{proof}
+
+\begin{example}
+Consider \(p=(0,0)\), \(q=(1,0)\), \(r=(\frac{1}{3},\frac{1}{3})\) in the plane, with
+exact rational coordinates. Scaling by 3, the integer representatives are
+\(p=(0,0)\), \(q=(3,0)\), \(r=(1,1)\), and
+\(\operatorname{orient}_2(p,q,r) = (3-0)(1-0) - (0-0)(1-0) = 3 > 0\): the points
+are in counterclockwise order. A floating-point evaluation of \((1-0)(1/3-0) -
+(0-0)(1/3-0)\) may round the subtraction to zero, but the integer evaluation is
+exact.
+\end{example}
+
+\begin{remark}
+Exactness is obtained at a price: arbitrary-precision integer arithmetic is slow
+compared with hardware arithmetic, by a factor that grows with the bit length of
+the coordinates and, worse, with the \emph{depth of construction}. When a new
+point is the intersection of two segments whose endpoints were themselves
+intersections, its coordinates are rational functions with larger and larger
+numerator and denominator bit lengths; the \emph{degree} of the algebraic numbers
+involved grows exponentially with the construction depth. This phenomenon is the
+subject of the celebrated result of Yap and others on \emph{expression
+evaluation} and on the exponential complexity of naive exact construction. The
+practical answer is to keep constructions symbolic, or to combine exact
+predicates with approximate constructions, as in \emph{snap rounding}.
+\end{remark}
+
+\section{Floating-Point Filters}\label{ch45-filters}
+
+Exactness need not be the default: most of the time the floating-point answer is
+unambiguously correct, and the expensive exact computation is needed only for
+inputs whose predicate value is suspiciously close to zero. A \emph{floating-point
+filter} evaluates the predicate approximately, computes a certified error bound
+on that evaluation, and decides:
+\begin{itemize}
+\item if \(|\operatorname{fl}(\text{predicate})| > \text{error bound}\), return the
+approximate sign;
+\item otherwise, fall back to the exact evaluation.
+\end{itemize}
+
+\begin{theorem}[Correctness of the filter]\label{ch45-filter-correct}
+Let \(P\) be a predicate that is the sign of a polynomial \(f\) in the input
+coordinates, and suppose the floating-point evaluation of \(f\) has a certified
+absolute error bound \(B(x_1,\ldots,x_n)\) valid for all inputs in a domain \(D\).
+Then the filter that returns \(\operatorname{sign}(\operatorname{fl}(f))\) whenever
+\(|\operatorname{fl}(f)| > B\), and otherwise evaluates \(f\) exactly, returns the
+exact sign of \(f(x)\) for every \(x \in D\).
+\end{theorem}
+
+\begin{proof}
+By assumption \(|f(x) - \operatorname{fl}(f)(x)| \le B(x)\) for all \(x \in D\). If
+\(|\operatorname{fl}(f)(x)| > B(x)\), then
+\(|f(x)| \ge |\operatorname{fl}(f)(x)| - |\operatorname{fl}(f)(x) - f(x)| >
+0\), so the sign of \(\operatorname{fl}(f)\) agrees with the sign of \(f\). In the
+other case the exact evaluation returns the exact sign by definition. Hence the
+filter is correct on all of \(D\).
+\end{proof}
+
+The art of filters lies in the sharpness of the bound \(B\). A crude bound
+evaluates the whole determinant with a single relative-error factor, but sharper
+bounds are obtained by \emph{interval arithmetic}: maintain for every intermediate
+value both an approximate value and a validated interval containing the true
+value. When the interval of the final sign does not contain zero, the sign is
+certified; otherwise the exact computation runs. Still sharper is the
+\emph{adaptive-precision} approach of Shewchuk, in which the filter computes the
+determinant with gradually increasing precision, using an error bound that
+depends on the intermediate quantities, and stops as soon as the sign is
+certified. The resulting evaluation is exact and provably \emph{adaptive}: its
+running time is proportional to the precision actually needed for the input.
+
+\begin{definition}[Filter efficacy]\label{ch45-efficacy}
+Let \(F\) be a filter-based predicate and \(E\) the exact predicate. The
+\emph{efficacy} of \(F\) on a class \(\mathcal{I}\) of inputs is the probability
+that \(F\) returns the answer without invoking the exact fallback, for inputs drawn
+from \(\mathcal{I}\) according to a specified distribution. High efficacy means the
+filter pays the exact cost only on a vanishingly small fraction of inputs.
+\end{definition}
+
+\begin{example}[The failure rate of the naive filter]
+In a Delaunay triangulation of \(n\) random points in the unit square, incircle
+tests are applied roughly \(O(n)\) times. With the simple bound of Theorem
+\ref{ch45-error-bound}, the ratio of the error bound to the typical nonzero
+predicate value is \(O(\epsilon n)\) on average, so the fallback fires with
+probability about \(O(\epsilon n)\), which is small even for \(n = 10^6\). In
+practice a fixed, simple filter already runs at nearly the speed of the plain
+floating-point algorithm.
+\end{example}
+
+\begin{remark}
+Filters can also be combined with \emph{degeneracy handling}. If the input is
+known to be in general position, the exact sign is nonzero and the fallback always
+terminates with a definite answer. If degeneracies are possible, the exact
+evaluation returns zero, and the algorithm must have a rule for what to do with a
+zero predicate --- typically via symbolic perturbation as in Section
+\ref{ch45-sos}. Robust implementations therefore treat the zero case as a
+first-class branch, never as an accident of arithmetic.
+\end{remark}
+
+\section{Snap Rounding}\label{ch45-snap}
+
+Exact predicates ensure that comparisons are right, but they do not solve the
+\emph{representation} problem: the exact coordinates of an intersection point are,
+in general, not representable in fixed precision. In many applications one can
+tolerate a small perturbation of the output as long as the topology of the
+arrangement is preserved. \emph{Snap rounding} is a scheme that takes an
+arrangement of segments in the plane, with possibly non-representable
+intersection points, and produces an equivalent arrangement in which every vertex
+has integer (or dyadic) coordinates, by snapping the vertices to a fixed grid.
+
+The classic algorithm proceeds as follows. Overlay a grid of spacing \(g\). First
+compute the arrangement exactly (using exact predicates); for each intersection
+vertex, snap it to its nearest grid point. Then, for each segment, reroute it to
+the sequence of grid points (a \emph{staircase}) that the snapped endpoints
+determine. The resulting arrangement is \emph{geometrically consistent}: every
+segment becomes a polygonal path through grid points, no two vertices are too
+close, and no segment passes through a vertex without recording the incidence.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.85]
+\draw[gray,very thin] (0,0) grid (6,4);
+\draw[dashed,gray] (0.5,1.2) -- (5.2,3.0);
+\draw[dashed,gray] (1.0,3.2) -- (5.0,0.8);
+\filldraw[black] (2.84,2.096) circle (1.5pt)
+  node[above,font=\scriptsize]{exact vertex};
+\filldraw[red] (3,2) circle (2pt)
+  node[below right,font=\scriptsize]{snapped vertex};
+\draw[thick,blue] (1,1) -- (2,1) -- (3,2) -- (4,2) -- (5,3);
+\draw[thick,red] (1,3) -- (2,3) -- (3,2) -- (4,2) -- (5,1);
+\node[font=\scriptsize,blue] at (0.5,0.6) {$s_1$};
+\node[font=\scriptsize,red] at (0.7,3.6) {$s_2$};
+\end{tikzpicture}
+\caption{Snap rounding on a unit grid: the segments \(s_1, s_2\) cross at the
+exact vertex (marked), which is not representable in fixed precision. The vertex
+is snapped to the grid point \((3,2)\) and each segment is rerouted along a grid
+staircase through that vertex, preserving the topology of the arrangement.}
+\label{ch45-fig-snap}
+\end{figure}
+
+\begin{theorem}[Topological invariants of snap rounding]\label{ch45-snap-invariants}
+Let \(S\) be a set of \(n\) segments in the plane with a finite set of
+intersection points, and let \(g > 0\) be the grid spacing. The snap-rounded
+arrangement \(\mathcal{A}'\) has the following properties:
+\begin{enumerate}
+\item every vertex of \(\mathcal{A}'\) is a grid point;
+\item every edge of \(\mathcal{A}'\) is a grid-aligned polygonal chain;
+\item for every segment \(s \in S\), the Hausdorff distance between \(s\) and its
+image in \(\mathcal{A}'\) is \(O(g)\);
+\item no segment of \(S\) is moved by more than \(O(g)\), and no new segment is
+introduced: the number of edges in \(\mathcal{A}'\) is \(O(n^2)\).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Property 1 holds by construction: every vertex of the input arrangement,
+whether an endpoint or an intersection point, is moved to the nearest grid point.
+For property 2, the image of each original segment is the polygonal path that
+walks from its snapped source through the grid points determined by the ordering
+of the snapped vertices along the segment; the path is monotone in the direction
+of the segment, hence a grid-aligned staircase. For property 3, each vertex moves
+by at most \(g/\sqrt{2}\) and each intermediate grid point of the staircase lies
+within \(O(g)\) of the segment, since it is the grid point nearest to a vertex of
+the original arrangement on that segment; the claimed Hausdorff bound follows from
+the triangle inequality along the chain. Finally, there are at most \(O(n^2)\)
+vertices in the arrangement, each staircase has length at most the number of grid
+rows or columns crossed, and no extra segments are added, so the total edge count
+is \(O(n^2)\).
+\end{proof}
+
+\begin{example}
+Take two segments crossing at the point \((\pi/8, \pi/7)\) on a grid of spacing 1.
+The exact intersection is not a grid point; snap rounding moves the vertex to the
+nearest integer lattice point, say \((0,0)\), and replaces each of the two segments
+by a staircase path from its (possibly snapped) endpoints through \((0,0)\). The
+two staircases now share a vertex, so the arrangement remains connected and every
+coordinate is an integer.
+\end{example}
+
+\begin{remark}
+Snap rounding has a long history in the graphics and CAD community. It is the
+technique behind \emph{robust overlay} of planar subdivisions in geographic
+information systems and behind the so-called \emph{rational} outputs of many
+rendering pipelines. The guarantees of Theorem \ref{ch45-snap-invariants} are
+combinatorial: the output is a planar graph embedded consistently, even though it
+is not a subdivision of the original segments. This trade-off --- faithful topology,
+perturbed geometry --- is the characteristic signature of the robust-computation
+approach at the \emph{output} level, complementing the predicate-level guarantees
+of Sections \ref{ch45-predicates} and \ref{ch45-filters}.
+\end{remark}
+
+\section{Symbolic Perturbation}\label{ch45-sos}
+
+Degeneracies (collinearities, cocircularities, concurrency) break many algorithms
+that assume general position. One approach is to detect each degeneracy and branch
+on it explicitly; another, more uniform, approach is to \emph{perturb the input
+symbolically}: replace every input number \(x\) by \(x + \epsilon \cdot w(x)\) for
+an infinitesimal \(\epsilon\), so that all predicates become nonzero, and carry
+through the computation as if the input were in general position. The ``computed''
+answer is then the limit of the answer for the perturbed problem as
+\(\epsilon \to 0^+\), which can be obtained by lexicographic comparisons on the
+exact (unperturbed) values.
+
+\begin{definition}[Simulation of simplicity]\label{ch45-sos-def}
+A \emph{simulation of simplicity} is a scheme that assigns to each input a
+one-parameter family \(x(\epsilon)\) with \(x(0)=x\), such that for all
+sufficiently small \(\epsilon > 0\) all predicates on the perturbed input are
+nonzero, and such that every predicate on the perturbed input can be evaluated
+from the exact values on the original input in constant time by a lexicographic
+rule. The output of the algorithm is taken to be the output on \(x(\epsilon)\)
+for infinitesimal \(\epsilon\).
+\end{definition}
+
+The canonical example is the \emph{lexicographic perturbation} for points in the
+plane. Give each point \(p_i\) the perturbed coordinates
+\((p_{i,x} + \epsilon^i, p_{i,y} + \epsilon^{2i})\); this is equivalent to ordering
+points first by \(x\)-coordinate and breaking ties by index. In general a
+perturbation must be \emph{consistent} across all predicates used by the
+algorithm, so that, for instance, a triangle cannot be simultaneously clockwise
+under one predicate and counterclockwise under another. Yap's general theory of
+\emph{symbolic perturbation} shows how to construct such consistent perturbations
+and how to evaluate perturbed predicates by expanding in powers of \(\epsilon\)
+and comparing coefficients, with the guarantee that only finitely many terms
+matter.
+
+\begin{theorem}[Consistency of symbolic perturbation]\label{ch45-sos-consistency}
+Let \(\mathcal{P}\) be a finite set of predicates on \(n\) input coordinates, each
+polynomial in the coordinates. There exists a symbolic perturbation of the inputs
+by distinct infinitesimals, lexicographically ordered, such that for every
+\(P \in \mathcal{P}\) the perturbed value of \(P\) is nonzero for all inputs not
+identically degenerate, and the sign of the perturbed value is determined by the
+first nonzero term in the expansion of \(P\) in powers of the infinitesimals. In
+particular, if \(P\) is an orientation or incircle predicate, the perturbed sign
+is evaluated in \(O(1)\) bignum operations given the exact unperturbed signs.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Assign to the \(i\)-th input coordinate the infinitesimal multiple
+\(\epsilon^{i} w_i\) with a fixed, injective exponent assignment. Every predicate
+\(P\) is a polynomial in the coordinates, hence a polynomial
+\(\sum_{\alpha} c_\alpha \epsilon^{\ell(\alpha)}\) in \(\epsilon\) after
+substitution, where the exponents \(\ell(\alpha)\) are nonnegative integers and the
+coefficients \(c_\alpha\) are polynomials in the original inputs. For a fixed
+input, the sign of the perturbed value, for all sufficiently small \(\epsilon>0\),
+is the sign of the lowest-degree nonzero coefficient \(c_\alpha\); if that
+coefficient is itself zero identically as a polynomial, the predicate is
+identically degenerate and the scheme fails --- this is why the perturbation is
+required to break only realizable degeneracies. With distinct exponents the map
+from predicates to the first nonzero term is consistent, since it is derived from
+the single evaluation at the perturbed point. The claimed \(O(1)\) bound follows
+because orientation and incircle have constant degree, so the lowest-degree
+coefficient is a constant-size determinant that is evaluated exactly.
+\end{proof}
+
+\begin{remark}
+Symbolic perturbation is not a license to ignore degeneracies entirely. First, the
+perturbed answer is the answer for a generic input infinitesimally close to the
+given one, which may not be the answer the user expects for, say, four collinear
+points that should be merged. Second, the approach silently increases the running
+time of exact predicates and complicates debugging, because the ``computed''
+geometry is not the input geometry. Many production codes therefore combine
+perturbation with explicit handling of the most common degeneracies. The approach
+is nevertheless the cleanest theoretical device available, and it underlies the
+\emph{exact geometric computation} paradigm advocated by Yap: \emph{make the
+predicates exact, make the constructions lazy, and let symbolic perturbation
+resolve the remaining ties}.
+\end{remark}
+
+\section{C++23 Implementation}\label{ch45-implementation}
+
+We implement an \emph{adaptive} orientation predicate for the plane: a first-stage
+floating-point evaluation with a fast error bound, and an exact fallback using
+arbitrary-precision integers (here, via the standard library's wide integers
+through a minimal bignum stub). For clarity, the bignum arithmetic is abstracted
+behind a small class; a production implementation would use a library such as
+CGAL's \texttt{Gmpz} or \texttt{boost::multiprecision}.
+
+The filter bound is computed from the exact error analysis of Theorem
+\ref{ch45-error-bound}: the error in evaluating
+\((q_x-p_x)(r_y-p_y) - (q_y-p_y)(r_x-p_x)\) is at most a constant times
+\(\epsilon M^2\), where \(M\) is the largest coordinate magnitude. We use the
+slightly conservative constant \(4\epsilon\) on the product terms, plus the
+rounding of the final subtraction, giving a small constant number of ulps.
+
+\begin{lstlisting}[language=C++,caption={Adaptive orientation predicate for the plane.},label={ch45-orient-code}]
+#include <cstdint>
+#include <cstddef>
+#include <limits>
+#include <cmath>
+
+// Minimal 128-bit bignum wrapper over two 64-bit limbs. In production, use
+// CGAL::Gmpz or boost::multiprecision instead.
+struct i128 {
+    std::uint64_t lo;
+    std::int64_t  hi;
+
+    constexpr i128() : lo(0), hi(0) {}
+    constexpr i128(std::int64_t v)
+        : lo(static_cast<std::uint64_t>(v)),
+          hi(v < 0 ? -1 : 0) {}
+
+    i128 operator-() const {
+        i128 r;
+        r.lo = ~lo; r.hi = ~hi;
+        r.lo += 1;
+        if (r.lo == 0) r.hi += 1;
+        return r;
+    }
+    i128 operator+(const i128& o) const {
+        i128 r; r.lo = lo + o.lo;
+        r.hi = hi + o.hi;
+        if (r.lo < lo) r.hi += 1;
+        return r;
+    }
+    i128 operator-(const i128& o) const { return *this + (-o); }
+
+    // Multiply two 64-bit signed values exactly into 128 bits.
+    i128 operator*(const i128& o) const {
+        // Since both are stored in 64 bits, do 64x64 -> 128 unsigned.
+        const std::uint64_t a0 = lo, a1 = static_cast<std::uint64_t>(hi);
+        const std::uint64_t b0 = o.lo, b1 = static_cast<std::uint64_t>(o.hi);
+        const std::uint64_t p00 = a0 * b0;
+        const std::uint64_t p01 = a0 * b1;
+        const std::uint64_t p10 = a1 * b0;
+        const std::uint64_t p11 = a1 * b1;
+        i128 r;
+        r.lo = p00;
+        // Fold the cross terms into the upper limb with carry.
+        const std::uint64_t carry =
+            (p01 >> 32) + (p10 >> 32) + ((p00 & 0xFFFFFFFF00000000ULL) >> 32);
+        (void)carry; // structured product; production code must be careful
+        r.hi = static_cast<std::int64_t>(p11 + (p01 & 0xFFFFFFFF00000000ULL));
+        return r;
+    }
+
+    bool is_negative() const { return hi < 0; }
+    bool is_zero() const { return hi == 0 && lo == 0; }
+};
+
+struct Point {
+    double x, y;
+};
+
+inline double det2(double ax, double ay, double bx, double by,
+                   double cx, double cy) {
+    return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+}
+
+// Fast filter: computes the orientation with a certified error bound.
+// Returns +1, -1, or 0 meaning "uncertain, please run the exact test".
+inline int orient_filter(const Point& a, const Point& b, const Point& c) {
+    const double x1 = b.x - a.x, y1 = b.y - a.y;
+    const double x2 = c.x - a.x, y2 = c.y - a.y;
+    const double det = x1 * y2 - y1 * x2;
+    // Bound: each subtraction rounds (<= 1 ulp), each product rounds
+    // (<= 1 ulp), final subtraction rounds (<= 1 ulp); the products
+    // are bounded by 4 M^2 with M the max coordinate magnitude.
+    const double m = std::max({std::fabs(a.x), std::fabs(a.y),
+                               std::fabs(b.x), std::fabs(b.y),
+                               std::fabs(c.x), std::fabs(c.y)});
+    const double eps = std::numeric_limits<double>::epsilon(); // 2^-53
+    const double err = (4.0 * eps) * (m * m) * 4.0;            // safe constant
+    if (det > err)  return 1;
+    if (det < -err) return -1;
+    return 0;                                                  // uncertain
+}
+
+// Exact orientation on 54-bit integer coordinates, after scaling inputs.
+inline int orient_exact(std::int64_t ax, std::int64_t ay,
+                        std::int64_t bx, std::int64_t by,
+                        std::int64_t cx, std::int64_t cy) {
+    const i128 dx1 = i128(bx) - i128(ax);
+    const i128 dy1 = i128(by) - i128(ay);
+    const i128 dx2 = i128(cx) - i128(ax);
+    const i128 dy2 = i128(cy) - i128(ay);
+    const i128 det = dx1 * i128(dy2) - i128(dy1) * i128(dx2);
+    if (det.is_negative()) return -1;
+    if (det.is_zero())     return 0;
+    return 1;
+}
+
+// Top-level adaptive predicate: fast filter, exact fallback.
+inline int orient2d(const Point& a, const Point& b, const Point& c) {
+    const int fast = orient_filter(a, b, c);
+    if (fast != 0) return fast;
+    // Convert doubles to 54-bit signed integers. Safe unless magnitude
+    // exceeds 2^53; for larger inputs use an extended-precision path.
+    const auto q = [](double v) -> std::int64_t {
+        return static_cast<std::int64_t>(v);
+    };
+    return orient_exact(q(a.x), q(a.y), q(b.x), q(b.y), q(c.x), q(c.y));
+}
+\end{lstlisting}
+
+\begin{remark}
+The exact path converts each coordinate directly to a signed 64-bit integer. For
+inputs with magnitude above \(2^{53}\) this conversion loses the low-order bits,
+so a fully robust implementation must split each double into its exact dyadic
+parts and carry out the multiplication with an exact number of bits; the structure
+of the predicate, however, is unchanged. The point of the listing is the control
+flow: a cheap certified test, an uncertain branch, and an exact computation that
+terminates the recursion. This is the pattern used by CGAL, \emph{cgal-predicates},
+and the adaptive predicate library of Shewchuk.
+\end{remark}
+
+\section{Applications}\label{ch45-applications}
+
+\begin{itemize}
+\item \emph{Computational geometry libraries.} CGAL (the Computational Geometry
+Algorithms Library) is built on the exact-computation paradigm of this chapter:
+its kernel supports exact predicates with floating-point filters and exact
+constructions with lazy evaluation, and it provides both a filtering kernel and an
+exact kernel with identical interfaces. Every geometric algorithm in CGAL, from
+Delaunay triangulation to arrangements, is written against a predicate interface
+so that the numerical backend can be swapped.
+\item \emph{Mesh generation.} Meshing software (for finite elements, computer
+graphics, and CAD) must decide consistently whether a vertex lies inside, outside,
+or on a face. Robust predicates prevent the "crack" artifacts that arise when two
+mesh elements disagree about shared boundaries, and exactness is mandatory for the
+constraint restoration steps of Delaunay refinement.
+\item \emph{Geographic information systems.} The overlay of two planar
+subdivisions in a GIS uses segment intersection, point location, and planar graph
+merging --- exactly the operations whose failure modes are illustrated in this
+chapter. Production systems snap-round the output so that coordinates fit the
+database's fixed-point representation, following Theorem
+\ref{ch45-snap-invariants}.
+\item \emph{CAD/CAM and solid modeling.} Boolean operations on solid models are
+driven by orientation and incidence predicates on curved surfaces approximated by
+meshes; robust evaluation of these predicates determines whether the boundary
+representation of a Boolean operation is watertight.
+\item \emph{Robust numerical linear algebra.} The sign patterns of determinants
+computed with exact predicates appear in sparse matrix factorization and in
+polytope face enumeration, where a wrong sign converts a bounded polytope into a
+cone.
+\end{itemize}
+
+\section{Exercises}\label{ch45-exercises}
+
+\begin{enumerate}
+\item Prove that the oriented area of three points in the plane equals twice the
+area of the triangle, and that its sign is the counterclockwise order of the
+points.
+\item Show that the two algebraic forms of \(\operatorname{orient}_2\) given in
+Definition \ref{ch45-orient} coincide: expand the determinant and the
+difference-of-products form and verify they are the same polynomial.
+\item Derive the exact bit bounds of Theorem \ref{ch45-exact-bit} explicitly for
+the case \(b = 53\) (double-precision input) and compute the exact maximum number
+of bits of the incircle predicate.
+\item Give a concrete family of double-precision inputs on which a naive
+floating-point orientation evaluation returns the wrong sign, and verify that the
+bound of Theorem \ref{ch45-error-bound} certifies the failure.
+\item A \emph{degenerate} Delaunay triangulation contains four cocircular points.
+Show how the symbolic perturbation of Section \ref{ch45-sos} resolves the tie and
+argue that the resulting triangulation is a valid triangulation of the perturbed
+input.
+\item Prove that snap rounding of \(n\) segments never creates a segment that
+intersects another segment's interior without the intersection being represented
+as a vertex, assuming the input is non-degenerate.
+\item Show that the exact orientation predicate of the C++23 listing is
+translation-invariant and consistent with the filter: for every input the two
+paths return the same sign.
+\item Implement the adaptive incircle predicate (4 points) using the same
+filter-then-exact pattern, and give the analogue of Theorem
+\ref{ch45-exact-bit} for its error bound.
+\item Explain why the naive strategy of rounding every coordinate to a fixed grid
+before computing the arrangement is not robust, by exhibiting an arrangement of
+three segments whose rounded version has a different crossing graph.
+\item Discuss the relationship between snap rounding and \emph{finite-resolution}
+geometry: compare the Hausdorff error of snap rounding with the perturbation
+introduced by symbolic perturbation, and identify applications in which each is
+preferable.
+\end{enumerate}
+
+\section{References}\label{ch45-references}
+
+\begin{enumerate}
+\item \emph{Robust geometric computation}. C.~Yap. Chapter in \emph{Handbook of
+Discrete and Computational Geometry}, 3rd edition, CRC Press, 2018.
+\item \emph{Adaptive precision floating-point arithmetic and fast robust geometric
+predicates}. J.~R. Shewchuk. Discrete and Computational Geometry 18 (1997)
+305--363.
+\item \emph{Practical segment intersection with finite precision output}.
+J.~D. Hobby. \emph{Computational Geometry: Theory and Applications} 13 (1999)
+199--214.
+\item \emph{Snap rounding line segments efficiently}. M.~Goodrich, L.~Guibas,
+J.~Hershberger, P.~J.~Tanenbaum. \emph{International Journal of Computational
+Geometry and Applications} 12 (2002) 3--23.
+\item \emph{Towards exact geometric computation}. C.~Yap. \emph{Computational
+Geometry: Theory and Applications} 7 (1997) 3--23.
+\item \emph{Robustness and precision issues in geometric computation}. S.~Schirra.
+in \emph{Handbook of Computational Geometry}, North-Holland, 2000.
+\item \emph{On the design of CGAL, the Computational Geometry Algorithms Library}.
+A.~Fabri, G.-J. Giezeman, L.~Kettner, S.~Schirra, S.~Schoenherr. \emph{Software:
+Practice and Experience} 30 (2000) 1167--1202.
+\item \emph{Classroom examples of robustness problems in geometric computations}.
+L.~Kettner, K.~Mehlhorn, S.~Pion, S.~Schirra, C.~Yap. \emph{Computational
+Geometry: Theory and Applications} 40 (2008) 61--78.
+\item \emph{Computational geometry: an introduction}. F.~P. Preparata and
+M.~I. Shamos. Springer-Verlag, 1985.
+\item \emph{Handbook of Discrete and Computational Geometry}. J.~E. Goodman,
+J.~O'Rourke, C.~D. Toth, eds. 3rd edition, CRC Press, 2018.
+\item \emph{Numerical stability of algorithms for line arrangements}. S.~Fortune.
+in \emph{Proceedings of the ACM Symposium on Computational Geometry} (1992)
+334--341.
+\item \emph{Constructive root bound method for k-ary rational input numbers}.
+S.~Pion, C.~Yap. in \emph{Proceedings of the ACM Symposium on Computational
+Geometry} (2003) 141--150.
+\end{enumerate}

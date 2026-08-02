@@ -1,0 +1,20 @@
+# Build artifacts
+build/
+a.out
+*.o
+*.obj
+
+# Book build output (LaTeX intermediate and final)
+book/*.aux
+book/*.out
+book/*.toc
+book/*.log
+book/*.pdf
+book/*.fls
+book/*.fdb_latexmk
+
+# IDE / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/

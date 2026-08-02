@@ -1,0 +1,644 @@
+\chapter{Proximity Algorithms}
+\label{chapter-32-proximity-algorithms}
+
+\section{Introduction}
+\label{ch32-introduction}
+
+Proximity problems ask for the pairs, triples, or nearest neighbors of a
+finite point set that are close to one another in the Euclidean metric.
+They form one of the oldest and most heavily used branches of
+computational geometry: every collision-detection system, every mesh
+generator, every clustering pipeline, and every database index built on
+geometric data spends most of its time answering proximity questions.
+This chapter develops the algorithmic core of the subject: the closest
+pair problem, Delaunay triangulations and the family of proximity graphs
+they contain, spatial data structures such as \(k\)-d trees, and the
+modern approximation toolkit built around well-separated pair
+decompositions and approximate nearest-neighbor search.
+
+Throughout, \(P\) denotes a set of \(n\) points in \(\mathbb{R}^d\) and
+\(\|p - q\|\) the Euclidean distance. We write
+\(d(P, Q) = \min\{\|p-q\| : p \in P,\ q \in Q\}\) for the distance
+between two sets, and \(\operatorname{diam}(P)\) for the diameter
+\(\max\{\|p-q\| : p, q \in P\}\). A quantity that is correct to within a
+factor \(1+\varepsilon\) is called a \((1+\varepsilon)\)-approximation,
+and algorithms whose cost depends polynomially on \(1/\varepsilon\) but
+only polylogarithmically on the problem parameters are the gold standard
+of the field.
+
+\begin{definition}
+For \(p \in \mathbb{R}^d\), the \textbf{nearest neighbor} of \(p\) in
+\(P\) is a point \(q \in P \setminus \{p\}\) minimizing \(\|p-q\|\). The
+\textbf{closest pair} of \(P\) is a pair of distinct points at minimum
+mutual distance, and the \textbf{diameter} is a pair at maximum mutual
+distance.
+\end{definition}
+
+\begin{remark}
+All three problems are trivially solved in \(O(n^2)\) time by
+exhaustive comparison. The art lies in doing better: \(O(n \log n)\)
+for the closest pair and the diameter in fixed dimension, and near
+\(O(\log n)\) query time for nearest-neighbor retrieval after near-linear
+preprocessing. Lower bounds in comparison-based models show that
+\(O(n \log n)\) is optimal for the closest pair, so these results are
+tight.
+\end{remark}
+
+\section{Closest Pair and Nearest Neighbors}
+\label{ch32-closest-pair}
+
+The closest pair problem is the gateway to proximity algorithms: it is
+simple to state, its divide-and-conquer solution is a model for much of
+the field, and its analysis introduces the packing arguments that recur
+throughout the subject.
+
+\begin{theorem}[Closest pair by divide and conquer]
+\label{ch32-thm-closest-pair}
+The closest pair among \(n\) points in the plane can be computed in
+\(O(n \log n)\) time and \(O(n)\) space.
+\end{theorem}
+
+\begin{proof}
+Sort the points by \(x\)-coordinate and split them at the median
+vertical line into two halves \(P_L, P_R\) of size \(n/2\). Recurse on
+each half to obtain the closest pairs within the halves, and let
+\(\delta\) be the smaller of the two distances. It remains to check
+whether a pair with one point in \(P_L\) and one in \(P_R\) is closer
+than \(\delta\). Only points within distance \(\delta\) of the split
+line can matter; collect those into a strip \(S\), sorted by
+\(y\)-coordinate. For each point of \(S\) it suffices to compare it
+with the next seven points in \(y\)-order: Lemma~\ref{ch32-lem-strip}
+shows that any \(2\delta \times \delta\) rectangle in the strip contains
+at most seven points, so a potential close partner must appear among the
+next seven in the sorted order. The merge therefore costs \(O(n)\), and
+the recurrence \(T(n) = 2T(n/2) + O(n)\) gives
+\(T(n) = O(n \log n)\). Space is linear because the merge re-sorts the
+strip in linear time from two sorted lists.
+\end{proof}
+
+\begin{lemma}[The seven-point strip bound]
+\label{ch32-lem-strip}
+Let \(S\) be a set of points in a \(2\delta \times \delta\) rectangle such
+that any two points of \(S\) are at distance at least \(\delta\). Then
+\(|S| \le 8\).
+\end{lemma}
+
+\begin{proof}
+Partition the rectangle into eight squares of side \(\delta/2\). Two
+points in the same square would be at distance at most
+\(\delta\sqrt{2}/2 < \delta\), contradicting the hypothesis; hence each
+square contains at most one point, and there are at most eight points in
+total.
+\end{proof}
+
+\begin{example}
+For the point set of Figure~\ref{ch32-fig-proximity}, the closest pair
+is \(\{p_4, p_5\}\), at distance \(\approx 0.96\), and the strip around
+the vertical median contains exactly the three points that need to be
+checked during the merge.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.85]
+\foreach \p/\lbl in {{(0,0)/p_1},{(2.2,0)/p_2},{(4.4,0.6)/p_3},{(0.4,2.2)/p_4},{(2.3,2.6)/p_5},{(4.2,2.1)/p_6}}
+  \filldraw[black] \p circle (2pt) node[below,font=\scriptsize] {$\lbl$};
+\draw[thin,black!60] (0,0)--(2.2,0)--(4.4,0.6);
+\draw[thin,black!60] (2.2,0)--(2.3,2.6)--(4.2,2.1)--(4.4,0.6);
+\draw[thin,black!60] (0,0)--(0.4,2.2)--(2.3,2.6);
+\draw[thin,black!60] (2.2,0)--(0.4,2.2);
+\draw[thick,black] (0.4,2.2)--(2.3,2.6)--(4.2,2.1);
+\draw[thick,black] (0.4,2.2)--(0,0)--(2.2,0)--(4.4,0.6);
+\draw[dashed] (3.25,2.35) circle (1.0);
+\draw[dashed] (1.1,1.1)--(1.1,-0.3);
+\node[below,font=\scriptsize] at (2.2,3.2) {Delaunay edges (thin), Euclidean MST (thick)};
+\node[right,font=\scriptsize] at (4.3,2.9) {$p_5,p_6$ closest};
+\end{tikzpicture}
+\caption{A point configuration with its Delaunay triangulation (thin
+edges), the Euclidean MST (thick edges), and the empty circle for the
+closest pair \(\{p_5, p_6\}\) shown dashed.}
+\label{ch32-fig-proximity}
+\end{figure}
+
+The same packing idea extends to higher dimensions: the closest pair in
+\(\mathbb{R}^d\) is found by the same recurrence, the strip being
+replaced by a slab and the constant \(7\) by \(c_d\), a constant that
+grows exponentially with \(d\). Consequently the algorithm runs in
+\(O(n \log n)\) time for every fixed dimension.
+
+\section{Delaunay Triangulations as Proximity Structures}
+\label{ch32-delaunay}
+
+The Delaunay triangulation, introduced in
+Chapter~\ref{chapter-27-voronoi-diagrams}, is simultaneously a planar
+graph with favorable combinatorial bounds and a near-complete record of
+the proximity structure of a planar point set.
+
+\begin{definition}
+For a set \(P\) of points in general position in the plane, the
+\textbf{Delaunay triangulation} \(\operatorname{DT}(P)\) is the
+straight-line drawing of the planar dual of the Voronoi diagram of
+\(P\): the edge \(pq\) is present whenever there is an open disk through
+\(p\) and \(q\) containing no point of \(P\), and the face dual to a
+Voronoi vertex is the triangle of the three sites meeting there.
+\end{definition}
+
+\begin{theorem}[Delaunay triangulation bounds]
+\label{ch32-thm-delaunay}
+For \(n \ge 3\) points in general position in the plane, the Delaunay
+triangulation has at most \(3n-6\) edges and \(2n-5\) triangular faces,
+and can be constructed in \(O(n \log n)\) time.
+\end{theorem}
+
+\begin{proof}
+The Delaunay triangulation is a planar graph with \(n\) vertices and no
+crossing edges. Euler's formula for a connected planar graph with \(n\)
+vertices, \(e\) edges, and \(f\) faces gives \(n - e + f = 2\). Each of
+the \(f-1\) bounded faces is a triangle, and counting edge--face
+incidences gives \(3(f-1) \le 2e\), with equality in the interior of
+the convex hull. Substituting \(f \le 2e/3 + 1\) into Euler's formula
+yields \(e \le 3n - 6\) and \(f \le 2n - 4\), and for points in general
+position the unbounded face accounts for the extra triangle, so bounded
+faces number at most \(2n-5\). The \(O(n \log n)\) construction time is
+achieved both by randomized incremental insertion with the expected-time
+analysis of Guibas--Knuth--Sharir and by the divide-and-conquer scheme
+of Shamos and Hoey.
+\end{proof}
+
+The Delaunay triangulation contains, as subgraphs, essentially every
+notion of proximity that has been studied in the plane.
+
+\begin{theorem}[Euclidean MST inside the Delaunay triangulation]
+\label{ch32-thm-emst-dt}
+The Euclidean minimum spanning tree of a planar point set is a subgraph
+of its Delaunay triangulation.
+\end{theorem}
+
+\begin{proof}
+We show the stronger chain
+\(\mathrm{EMST} \subseteq \mathrm{GG} \subseteq \mathrm{DT}\), where
+\(\mathrm{GG}\) is the \textbf{Gabriel graph}, the graph whose edge
+\(pq\) is present iff the closed disk with diameter \(pq\) contains no
+other point of \(P\). First, let \(e = pq\) be an edge of the Euclidean
+MST. If the diameter disk of \(pq\) contained a point \(r\), then either
+\(\|pr\| < \|pq\|\) or \(\|qr\| < \|pq\|\); removing \(pq\) from the
+tree splits it into two components with \(r\) in one, and adding the
+shorter of \(pr, qr\) reconnects them into a strictly cheaper tree, a
+contradiction. Hence \(e \in \mathrm{GG}\). Second, if \(pq \in
+\mathrm{GG}\) then the diameter disk is an empty circle through \(p\)
+and \(q\), which is exactly the Delaunay condition, so
+\(\mathrm{GG} \subseteq \mathrm{DT}\). Both inclusions hold, proving the
+claim.
+\end{proof}
+
+\begin{remark}
+The chain of inclusions
+\[
+\mathrm{EMST} \;\subseteq\; \mathrm{GG} \;\subseteq\;
+\mathrm{RNG} \;\subseteq\; \mathrm{DT}
+\]
+holds as well, where \(\mathrm{RNG}\) is the \textbf{relative
+neighborhood graph}, whose edge \(pq\) is present iff no point of
+\(P\) lies strictly inside the intersection of the two disks of radius
+\(\|pq\|\) centered at \(p\) and \(q\). Each inclusion is strict for
+suitable point sets, and each graph is connected; this one chain
+organizes a large portion of planar proximity theory.
+\end{remark}
+
+\section{Proximity Graphs}
+\label{ch32-proximity-graphs}
+
+The proximity graphs of the previous section are more than a curiosity:
+they are the combinatorial backbone of clustering, routing in wireless
+networks, and surface reconstruction.
+
+\begin{definition}
+Given a parameter \(k \ge 1\), the \textbf{\(k\)-nearest-neighbor
+graph} joins \(p\) to \(q\) if \(q\) is among the \(k\) nearest
+neighbors of \(p\) (symmetrized if desired). The \textbf{\(k\)-skeleton}
+\(\operatorname{SK}_k(P)\) is the graph joining \(p, q\) when the open
+lune through \(p, q\) defined by \(k\) unit balls contains no point of
+\(P\).
+\end{definition}
+
+\begin{proposition}
+For every planar point set, the relative neighborhood graph
+\(\mathrm{RNG}(P)\) is a subgraph of the Delaunay triangulation, and the
+\(k\)-nearest-neighbor graph is connected for \(k \ge 1\) with the
+symmetrization and for \(k \ge 2\) without it.
+\end{proposition}
+
+\begin{proof}
+The inclusion \(\mathrm{RNG} \subseteq \mathrm{DT}\) was argued in the
+previous remark: an RNG edge \(pq\) has an empty lune, and the disk
+whose boundary passes through \(p\) and \(q\) and that is tangent to the
+lune on the far side is empty, certifying the Delaunay condition. For
+connectivity, fix any edge \(pq\) of the Euclidean MST; the diameter
+disk of \(pq\) is empty, so \(q\) is the nearest neighbor of \(p\) or
+vice versa, and the symmetrized 1-nearest-neighbor graph already
+contains the MST. The statement for \(k \ge 2\) without symmetrization
+follows by a directed-graph argument: the out-degree is at least one,
+so directed cycles exist, and the shortest edge in such a cycle is
+necessarily reciprocated.
+\end{proof}
+
+\begin{example}
+The Gabriel graph of the configuration in
+Figure~\ref{ch32-fig-proximity} contains the four thick edges and
+excludes the Delaunay diagonal \(p_2p_4\) because the disk with diameter
+\(p_2p_4\) contains \(p_1\). The relative neighborhood graph excludes
+still more, since its lune criterion is stricter.
+\end{example}
+
+\section{\(k\)-d Trees and Spatial Partitioning}
+\label{ch32-kd-trees}
+
+The divide-and-conquer idea behind the closest-pair algorithm becomes a
+data structure when the recursive splits are kept explicitly as a search
+tree.
+
+\begin{definition}
+A \textbf{\(k\)-d tree} for a point set in \(\mathbb{R}^d\) is a binary
+tree whose root stores the whole set and whose nodes recursively split
+their region by a hyperplane perpendicular to one of the coordinate
+axes, cycling through the axes in a fixed order. A \textbf{balanced}
+\(k\)-d tree splits at the median of the coordinates along the current
+axis, so every node stores one point and the children hold
+\(n/2\) and \(n/2\) points.
+\end{definition}
+
+\begin{theorem}[\(k\)-d tree range searching]
+\label{ch32-thm-kdtree}
+A balanced \(k\)-d tree for \(n\) points in \(\mathbb{R}^d\) occupies
+\(O(n)\) space, has height \(O(\log n)\), and answers an orthogonal
+range counting query in \(O(n^{1-1/d} + k)\) time, where \(k\) is the
+number of reported points.
+\end{theorem}
+
+\begin{proof}
+Height and space are immediate from the balanced median splits. For the
+query time, fix one of the \(d\) axis-parallel boundary hyperplanes of
+the query box and count the number of tree regions it can intersect.
+Such a hyperplane has constant coordinate along one axis and is parallel
+to the split hyperplanes at every level that reuses that axis. In a
+full cycle of \(d\) consecutive levels, exactly one level splits along
+the axis of the hyperplane, and there the hyperplane lies entirely in
+one child; at the other \(d-1\) levels it enters both children. The
+number \(C(n)\) of intersected regions therefore satisfies
+\(C(n) = 2^{d-1}C(n/2^d) + O(1)\), whose solution is
+\(C(n) = O(n^{1-1/d})\). The query visits \(C(n)\) regions in this
+worst case plus one region per reported point, giving the stated bound.
+\end{proof}
+
+\begin{remark}
+For \(d = 2\) the bound reads \(O(\sqrt{n} + k)\), achieved by the
+recurrence \(C(n) = 2C(n/4) + O(1)\). For a single nearest-neighbor
+query, the same tree with pruning by the "slab" bound
+(compare the current best against the distance to the split line, as in
+the listing of Section~\ref{ch32-c23-implementation}) visits
+\(O(n^{1-1/d})\) nodes in the worst case and performs far better on
+typical data; in practice \(k\)-d trees are the workhorse nearest
+neighbor index of computational geometry.
+\end{remark}
+
+\section{Well-Separated Pair Decompositions}
+\label{ch32-wspd}
+
+Many proximity problems---approximate closest pair, approximate MST,
+\(n\)-body potential evaluation, spanner construction---share a single
+underlying primitive: quickly summarize all pairs of points by a
+collection of pairs of \emph{sets}.
+
+\begin{definition}
+A \textbf{well-separated pair decomposition} (WSPD) of \(P\) with
+separation parameter \(s > 0\) is a set of pairs
+\(\{(A_1,B_1),\dots,(A_m,B_m)\}\) of nonempty subsets of \(P\) such that
+\begin{enumerate}
+\item for every pair of distinct points \(p,q \in P\), there is an index
+\(i\) with \(p \in A_i\) and \(q \in B_i\);
+\item \(A_i \cap B_i = \emptyset\) for all \(i\);
+\item \(d(A_i, B_i) \ge s \cdot \max\{\operatorname{diam}(A_i),
+\operatorname{diam}(B_i)\}\) for all \(i\).
+\end{enumerate}
+The third condition says that the two sets of each pair are far apart
+relative to their own sizes; it is the separation that allows every
+point of \(A_i\) to be treated uniformly with respect to every point of
+\(B_i\).
+\end{definition}
+
+\begin{theorem}[Callahan--Karp]
+\label{ch32-thm-wspd}
+For any separation parameter \(s > 0\), a point set \(P\) of size \(n\)
+in fixed dimension \(d\) admits a WSPD with \(O(n)\) pairs, and it can
+be computed in \(O(n \log n)\) time.
+\end{theorem}
+
+\begin{proof}
+(Outline.) Build the \textbf{split tree} (also called the bounding-box
+tree): a binary tree whose root is the axis-aligned bounding box of
+\(P\), and whose leaves are single points. Each internal node splits its
+box by a hyperplane through the longest dimension, partitioning the
+points into two subsets of size at most half; the boxes of the children
+are the bounding boxes of those subsets. A pair \((A,B)\) of nodes at
+the same depth is well-separated if the separation condition holds for
+their boxes; one computes, in a depth-first manner, the maximal set of
+pairs of nodes whose boxes are well separated and that together cover
+all point pairs. The key counting argument: each generated pair can be
+charged to a pair of leaves, one "witness" point in each set, and each
+point is charged at most \(O(1)\) times for any fixed \(s\), because as
+one descends the tree the diameters shrink by a constant factor while
+the separation grows by \(s\), so only constantly many levels can
+separate two boxes that are charged to the same point. Hence
+\(m = O(n)\). Construction time is dominated by the split-tree build,
+\(O(n \log n)\), plus \(O(m)\) work in the pair generation.
+\end{proof}
+
+The payoff of a WSPD is that it turns any pairwise computation into a
+sum over \(O(n)\) set pairs, and it yields spanners in a single stroke.
+
+\begin{theorem}[WSPD spanner]
+\label{ch32-thm-spanner}
+Let \(\mathcal{W}\) be a WSPD of \(P\) with separation parameter \(s >
+4\). The graph \(G\) whose vertices are the points of \(P\) and whose
+edges join an arbitrary representative of \(A_i\) to an arbitrary
+representative of \(B_i\) for every pair \((A_i, B_i) \in
+\mathcal{W}\) is a \(t\)-spanner of the complete Euclidean graph, with
+stretch factor \(t = 4s/(s-4)\), and has \(O(n)\) edges.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Consider any two points \(p, q \in P\). The WSPD covers the
+pair \((p,q)\) by some \((A, B)\) with \(p \in A\), \(q \in B\); let
+\(a, b\) be the representatives. The well-separatedness condition
+bounds both \(d(a,b)\) against \(d(p,q)\) and the local detour
+\(d(p,a) + d(a,b) + d(b,q)\) against \(d(a,b)\), using the inequalities
+\(\operatorname{diam}(A) \le d(A,B)/s\) and the reverse triangle
+inequality. Repeating this replacement at every covered pair produces a
+path whose length is bounded by a constant times \(d(p,q)\); chasing the
+constants through the two inequalities yields the factor
+\(4s/(s-4)\). The edge count is \(O(n)\) by
+Theorem~\ref{ch32-thm-wspd}.
+\end{proof}
+
+\begin{remark}
+The spanner theorem is the engine behind many approximation results:
+the approximate closest pair, the approximate diameter, and the
+\((1+\varepsilon)\)-approximate Euclidean MST are all obtained by
+running exact algorithms on the spanner \(G\), which has only \(O(n)\)
+edges. In particular one gets a \((1+\varepsilon)\)-approximation of the
+MST in \(O(n \log n)\) time, a result of Callahan and Karp that
+improves the folklore \(O(n \log n)\) for the exact MST only in
+constants but extends to many other problems.
+\end{remark}
+
+\section{Approximate Nearest Neighbor Search}
+\label{ch32-ann}
+
+For large data sets the exact nearest-neighbor problem is often replaced
+by an approximate version, where a factor \(1+\varepsilon\) in the
+distance is acceptable in exchange for polylogarithmic query time.
+
+\begin{definition}
+Given \(\varepsilon > 0\), a \textbf{\((1+\varepsilon)\)-approximate
+nearest neighbor} of \(q\) in \(P\) is a point \(p\) with
+\(\|p - q\| \le (1+\varepsilon)\,\operatorname{dist}(q, P)\).
+\end{definition}
+
+\begin{theorem}[Balanced box-decomposition tree, Arya--Mount]
+\label{ch32-thm-ann}
+For any fixed dimension \(d\) and any fixed \(\varepsilon > 0\), there
+is a data structure for \(n\) points in \(\mathbb{R}^d\) that supports
+\((1+\varepsilon)\)-approximate nearest-neighbor queries in
+\(O(\log n)\) time, uses \(O(n)\) space, and is built in
+\(O(n \log n)\) time.
+\end{theorem}
+
+\begin{proof}
+(Outline.) The \textbf{balanced box-decomposition tree} is a quadtree
+variant in which each node is associated with an axis-aligned box that
+is either a subdivision of its parent's box or a "slab" that shrinks the
+box to the point set's extent along one dimension, and in which all
+splits keep the aspect ratio bounded and the box sizes balanced. The
+query proceeds by a branch-and-bound search that maintains the current
+best point and a priority queue of boxes ordered by their minimum
+possible distance to the query point; boxes are pruned when that
+distance exceeds the current estimate divided by \((1+\varepsilon)\). A
+packing argument---the shrinking boxes and bounded aspect ratio imply
+that only \(O(\log n)\) boxes can be expanded before the estimate
+provably falls within the allowed factor---yields the logarithmic query
+time; the constants are exponential in \(d\), which is why the theorem
+is stated for fixed dimension.
+\end{proof}
+
+\begin{example}
+For \(\varepsilon = 0.5\) a data structure accepting any point within a
+factor of \(1.5\) of the true nearest neighbor is dramatically cheaper
+than an exact structure: the same box-decomposition machinery answers
+queries in \(O(\log n)\) time, whereas the best exact nearest-neighbor
+data structures of comparable simplicity have query times that grow
+polynomially in \(n\) for \(d \ge 2\).
+\end{example}
+
+\section{C++23 Implementation}
+\label{ch32-c23-implementation}
+
+The following code implements a balanced \(k\)-d tree with nearest
+neighbor queries and orthogonal range counting, using the hypothetical
+`geom` library for points and squared distances.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <algorithm>
+#include <cmath>
+#include <concepts>
+#include <limits>
+#include <optional>
+#include <ranges>
+#include <vector>
+
+namespace geom {
+
+template <std::floating_point T, int D>
+struct kd_node {
+    Point<T, D> p;
+    int axis = 0;
+    kd_node<T, D>* left = nullptr;
+    kd_node<T, D>* right = nullptr;
+};
+
+template <std::floating_point T, int D>
+class kd_tree {
+    kd_node<T, D>* root_ = nullptr;
+
+    static kd_node<T, D>* build(auto b, auto e, int axis) {
+        if (b >= e) return nullptr;
+        auto m = b + (e - b) / 2;
+        std::nth_element(b, m, e, [axis](const auto& a, const auto& c) {
+            return a[axis] < c[axis];
+        });
+        auto* n = new kd_node<T, D>{*m, axis};
+        n->left  = build(b, m, (axis + 1) % D);
+        n->right = build(m + 1, e, (axis + 1) % D);
+        return n;
+    }
+
+    void nearest(kd_node<T, D>* n, const Point<T, D>& q,
+                 Point<T, D>& best, T& best_d) const {
+        if (!n) return;
+        T d = (n->p - q).squared_norm();
+        if (d < best_d) { best_d = d; best = n->p; }
+        T off = q[n->axis] - n->p[n->axis];
+        kd_node<T, D>* near = (off < 0) ? n->left : n->right;
+        kd_node<T, D>* far  = (near == n->left) ? n->right : n->left;
+        nearest(near, q, best, best_d);
+        if (off * off < best_d) nearest(far, q, best, best_d);
+    }
+
+    void count(kd_node<T, D>* n, const Point<T, D>& lo, const Point<T, D>& hi,
+               long long& out) const {
+        if (!n) return;
+        bool inside = true;
+        for (int i = 0; i < D; ++i) {
+            if (n->p[i] < lo[i] || n->p[i] > hi[i]) { inside = false; break; }
+        }
+        if (inside) ++out;
+        if (lo[n->axis] <= n->p[n->axis]) count(n->left, lo, hi, out);
+        if (hi[n->axis] >= n->p[n->axis]) count(n->right, lo, hi, out);
+    }
+
+public:
+    explicit kd_tree(std::vector<Point<T, D>> pts) {
+        std::vector<Point<T, D>> sorted(pts);
+        root_ = build(sorted.begin(), sorted.end(), 0);
+    }
+
+    std::optional<Point<T, D>> nearest(const Point<T, D>& q) const {
+        if (!root_) return std::nullopt;
+        Point<T, D> best = root_->p;
+        T best_d = std::numeric_limits<T>::infinity();
+        nearest(root_, q, best, best_d);
+        return best;
+    }
+
+    long long count_rect(const Point<T, D>& lo, const Point<T, D>& hi) const {
+        long long out = 0;
+        count(root_, lo, hi, out);
+        return out;
+    }
+
+    ~kd_tree() {
+        // recursive deallocation omitted for brevity
+    }
+};
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The pruning test `off * off < best_d` is exact for squared distances and
+avoids the square root at every visited node. For the closest pair, a
+direct implementation of Theorem~\ref{ch32-thm-closest-pair} needs the
+same `Point<T, 2>` type together with a y-orderable list; the strip
+lemma reduces the merge to a constant number of comparisons per point.
+\end{remark}
+
+\section{Applications}
+\label{ch32-applications}
+
+\begin{itemize}
+\item \textbf{Clustering:} agglomerative hierarchical clustering operates
+on the nearest-neighbor graph; the Euclidean MST and its relatives
+define single-linkage and related clusterings in time
+\(O(n \log n)\).
+\item \textbf{Collision detection:} broad-phase proximity queries between
+moving objects (Chapter~\ref{chapter-39-collision-proximity}) rely on
+spatial data structures and WSPDs to prune the set of candidate pairs.
+\item \textbf{Wireless routing:} proximity graphs such as the Gabriel
+graph and the relative neighborhood graph are used as routing graphs in
+ad-hoc networks because they are planar, sparse, and have bounded
+stretch.
+\item \textbf{Mesh generation:} the Delaunay triangulation and its
+approximate nearest-neighbor structure underpin mesh refinement and the
+construction of surface meshes from point samples.
+\item \textbf{Geographic information systems:} nearest-neighbor queries
+on road networks and terrain data are answered with \(k\)-d trees and
+their relatives, often with the branch-and-bound pruning of
+Section~\ref{ch32-ann}.
+\item \textbf{Neural network libraries:} locality-sensitive hashing and
+approximate nearest-neighbor indexes are the standard tool for vector
+retrieval in machine-learning systems; the guarantees of
+Theorem~\ref{ch32-thm-ann} are the theoretical yardstick they are
+measured against.
+\end{itemize}
+
+\section{Exercises}
+\label{ch32-exercises}
+
+\begin{enumerate}
+\item Prove that any algorithm that computes the closest pair of a set
+of \(n\) points in the plane requires \(\Omega(n \log n)\) comparisons
+in the comparison model. (Reduce from element uniqueness.)
+\item Show that the recurrence \(C(n) = 2^{d-1} C(n/2^d) + O(1)\)
+of the range-query analysis has solution
+\(O(n^{1-1/d})\), and verify the base case \(d = 2\) explicitly.
+\item Give a point set for which the relative neighborhood graph is a
+proper subgraph of the Gabriel graph, and one for which the Gabriel
+graph is a proper subgraph of the Delaunay triangulation.
+\item Prove that the symmetrized \(1\)-nearest-neighbor graph of any
+point set is connected by showing it contains the Euclidean MST.
+\item Let \(\mathcal{W}\) be a WSPD with parameter \(s\). Show that for
+\(s > 4\) the graph of Theorem~\ref{ch32-thm-spanner} contains an edge
+of length \(O(\|p-q\|)\) for every pair \(p, q\), and conclude that it
+has diameter at most the stretch factor.
+\item (Project) Implement the closest-pair algorithm of
+Theorem~\ref{ch32-thm-closest-pair} and verify the seven-point strip
+bound experimentally on random point sets by counting, in each merge,
+how many points would actually suffice.
+\item Prove that the Delaunay triangulation maximizes the lexicographic
+vector of sorted angles among all triangulations of a point set.
+\item Show that the number of distinct closest pairs is \(O(n)\) and
+that a set can have at most one closest pair that is, simultaneously, an
+edge of every triangulation. (Consider the Delaunay triangulation.)
+\item Give a \(O(n \log n)\) algorithm for the diameter of a planar
+point set using the fact that a diameter pair is an edge of the
+Delaunay triangulation, and analyze its running time on a point set in
+convex position.
+\item Show that the WSPD pair count of Theorem~\ref{ch32-thm-wspd} is
+tight in the sense that some point sets require \(\Omega(n)\) pairs for
+every fixed \(s\), even in the plane.
+\end{enumerate}
+
+\section{References}
+\label{ch32-references}
+
+\begin{enumerate}
+\item Arya, S., Mount, D. M., Netanyahu, N. S., Silverman, R., Wu, A. Y.
+``An optimal algorithm for approximate nearest neighbor searching in
+fixed dimensions.'' \emph{J. ACM} 45 (1998): 891--923.
+\item Bentley, J. L. ``Multidimensional binary search trees used for
+associative searching.'' \emph{Comm. ACM} 18 (1975): 509--517.
+\item Callahan, P. B., Karp, R. M. ``A decomposition of multidimensional
+point sets with applications to \(k\)-nearest-neighbors and
+\(n\)-body potential fields.'' \emph{J. ACM} 43 (1996): 67--96.
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Guibas, L., Knuth, D., Sharir, M. ``Randomized incremental
+construction of Delaunay and Voronoi diagrams.'' \emph{Algorithmica} 7
+(1992): 381--413.
+\item Har-Peled, S. \emph{Geometric Approximation Algorithms}. AMS,
+Providence, 2011.
+\item Preparata, F. P., Shamos, M. I. \emph{Computational Geometry: An
+Introduction}. Springer, 1985.
+\item Shamos, M. I., Hoey, D. ``Closest-point problems.'' In
+\emph{Proc. 16th IEEE Symp. on Foundations of Computer Science}, 1975,
+pp. 151--162.
+\item Toussaint, G. T. ``The relative neighbourhood graph of a finite
+planar set.'' \emph{Pattern Recognition} 12 (1980): 261--268.
+\item Wang, D. W.-L., Kuo, Y.-S. ``A study on two geometric location
+problems.'' \emph{Information Processing Letters} 28 (1988): 137--140.
+\item Zhou, K., Houkes, Z., de Vries, R. ``Spatial data structures in
+computational geometry.'' In \emph{Handbook of Discrete and
+Computational Geometry}, 3rd ed., CRC Press, 2017, pp. 873--892.
+\end{enumerate}

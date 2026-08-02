@@ -1,0 +1,620 @@
+\chapter{Topological Data Analysis}
+\label{chapter-25-topological-data-analysis}
+
+\section{Introduction}
+\label{ch25-introduction}
+
+Topological data analysis (TDA) is the discipline that extracts
+qualitative geometric information from finite point clouds. The point
+cloud itself has no topology worth measuring---it is a finite set of
+discrete points---so TDA builds continuous or combinatorial
+intermediaries from the data: nested families of simplicial complexes
+parameterized by a scale \(\varepsilon\), whose persistent homology (of
+Chapter~\ref{chapter-24-persistent-homology}) encodes the structure of
+the underlying space from which the sample was drawn.
+
+The two central constructions are the \textbf{\v{C}ech complex} and the
+\textbf{Vietoris--Rips complex}. The former is geometrically faithful
+but expensive to build; the latter is cheaper but only approximates the
+geometry. The tension between the two is resolved by a beautiful
+approximation theorem and, at the level of persistence modules, by the
+theory of \emph{interleavings}, which makes the approximation quantitative.
+This chapter develops the nerve theorem, the \v{C}ech--Rips comparison,
+the interleaving distance, and the \textbf{Mapper} construction, which
+condenses a point cloud into a graph that captures the coarse structure
+of the data.
+
+\section{Nerve, \v{C}ech, and Rips Complexes}
+\label{ch25-nerves}
+
+\begin{definition}
+Let \(\mathcal{U} = \{U_1, \dots, U_n\}\) be a finite family of sets. The
+\textbf{nerve} of \(\mathcal{U}\) is the simplicial complex
+\[
+\operatorname{Nrv}(\mathcal{U}) = \Big\{ \sigma \subseteq [n] :
+\bigcap_{i \in \sigma} U_i \neq \emptyset \Big\} .
+\]
+\end{definition}
+
+For a point set \(X \subset \mathbb{R}^d\) and \(\varepsilon > 0\), the
+\textbf{\v{C}ech complex} is the nerve of the family of closed balls
+\(B(x, \varepsilon/2)\), and the \textbf{Vietoris--Rips complex}
+\(\mathcal{R}_\varepsilon(X)\) is the clique complex of the
+\(\varepsilon\)-threshold graph: a simplex \(\{x_0,\dots,x_k\}\) belongs
+to \(\mathcal{R}_\varepsilon(X)\) if and only if
+\(\|x_i - x_j\| \le \varepsilon\) for all pairs.
+
+The nerve theorem is the classical fact that makes nerves faithful
+models of the union of the family.
+
+\begin{theorem}[Nerve theorem]
+\label{thm:ch25-nerve}
+Let \(\{U_1,\dots,U_n\}\) be a finite family of convex open subsets of
+\(\mathbb{R}^d\), or more generally of open sets all of whose nonempty
+finite intersections are contractible. Then
+\[
+\operatorname{Nrv}(\mathcal{U}) \simeq \bigcup_{i=1}^n U_i ,
+\]
+a homotopy equivalence.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) It suffices to exhibit maps in both directions. Assign to each
+\(U_i\) the barycenter \(b_i\) of its realization in the nerve, and define
+the \emph{projection} \(p : \bigcup_i U_i \to
+|\operatorname{Nrv}(\mathcal{U})|\) by mapping \(x\) to the convex
+combination \(\sum_i \lambda_i(x) b_i\), where \(\lambda\) is a partition
+of unity subordinate to the cover with the property that
+\(\lambda_i(x) > 0\) implies \(x \in U_i\). The support of \(x\) under
+\(\lambda\) indexes a simplex of the nerve because the sets in the
+support all contain \(x\). The \emph{inclusion} \(i : \operatorname{Nrv}
+(\mathcal{U}) \to \bigcup_i U_i\) sends each vertex \(i\) to a point of
+\(U_i\) and extends affinely over each simplex, using convexity. One
+checks that both \(p \circ i\) and \(i \circ p\) are homotopic to the
+identity: for \(i \circ p\), homotope within the union along the convex
+combinations of the carrier sets; for \(p \circ i\), homotope through
+the realization of the nerve. The contractibility hypothesis on
+intersections guarantees that all construction data are well defined and
+that the homotopies are legitimate.
+\end{proof}
+
+\begin{corollary}
+\label{cor:ch25-cech-homotopy}
+For \(X \subset \mathbb{R}^d\) and \(\varepsilon > 0\),
+\[
+\mathcal{C}_\varepsilon(X) \simeq \bigcup_{x \in X} B(x, \varepsilon/2) .
+\]
+\end{corollary}
+
+\begin{proof}
+Apply the nerve theorem to the convex balls \(B(x,\varepsilon/2)\), whose
+intersections are convex and hence contractible.
+\end{proof}
+
+The corollary is what justifies the topological study of unions of
+balls---the "thickening" of the point cloud---via the \v{C}ech complex,
+which has the same homotopy type. The Vietoris--Rips complex is
+different: it is a flag complex and generically has far fewer simplices
+than the \v{C}ech complex, so the comparison between the two is a
+central estimate of the theory.
+
+\begin{theorem}[\v{C}ech--Rips interleaving in Euclidean space]
+\label{thm:ch25-rips-cech}
+Let \(X \subset \mathbb{R}^d\) be a finite point set and
+\(\varepsilon > 0\). Then
+\[
+\mathcal{C}_\varepsilon(X) \subseteq \mathcal{R}_\varepsilon(X)
+\subseteq \mathcal{C}_{\sqrt{2}\,\varepsilon}(X) .
+\]
+\end{theorem}
+
+\begin{proof}
+The left inclusion is immediate: if the balls of radius
+\(\varepsilon/2\) around the points of \(\sigma\) have a common point,
+then every pair of them is at distance at most \(\varepsilon\), so
+\(\sigma\) is a clique and hence a simplex of the Rips complex.
+
+For the right inclusion, let \(\sigma\) be a simplex of
+\(\mathcal{R}_\varepsilon(X)\), so that \(\operatorname{diam}(\sigma)
+\le \varepsilon\). By Jung's theorem, the set \(\sigma\) is contained in
+a ball of radius at most \(\operatorname{diam}(\sigma)/\sqrt{2} \le
+\varepsilon/\sqrt{2}\). Let \(c\) be the center of such a ball. Then
+\(\|x - c\| \le \varepsilon/\sqrt{2}\) for every \(x \in \sigma\), so
+\(c \in \bigcap_{x \in \sigma} B(x, \varepsilon/\sqrt{2})\), which says
+exactly that \(\sigma\) is a simplex of \(\mathcal{C}_{\sqrt{2}
+\varepsilon}(X)\).
+\end{proof}
+
+\begin{example}
+\label{ex:ch25-rips-circle}
+Take \(X\) to be a sample of \(n\) points on a circle of radius \(r\).
+For \(\varepsilon\) slightly larger than the neighbor spacing, the
+Vietoris--Rips complex contains a loop wrapping once around the circle,
+and the \(1\)-dimensional persistent homology records a long-lived class
+\((2s, \sqrt{3}\,s')\), where \(s\) and \(s'\) are scales determined by
+the circumradius: the class is born when the sample closes up and dies
+when the diameter of the point set is reached. The lifetime of the class
+is proportional to \(r\), while noise produces classes whose lifetime is
+comparable to the sampling density; this scale separation is the basis
+of the barcode interpretation of Figure~\ref{ch25-fig-rips}.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.95]
+\foreach \p in {(0,0),(1.6,0),(3.2,0),(4.8,0),(0,1.4),(1.6,1.4),(3.2,1.4),(4.8,1.4)}
+  \filldraw[black] \p circle (1.5pt);
+\draw[thick] (0,0)--(1.6,0);
+\draw[thick] (1.6,0)--(3.2,0);
+\draw[thick] (0,1.4)--(1.6,1.4);
+\draw[thick] (0,0)--(0,1.4);
+\draw[thick] (1.6,0)--(1.6,1.4);
+\draw[thick] (3.2,0)--(3.2,1.4);
+\draw[thick] (4.8,0)--(4.8,1.4);
+\node[below,font=\scriptsize] at (1.6,0) {$\varepsilon_1$};
+\end{tikzpicture}
+\hspace{1.0cm}
+\begin{tikzpicture}[scale=0.95]
+\foreach \p in {(0,0),(1.6,0),(3.2,0),(4.8,0),(0,1.4),(1.6,1.4),(3.2,1.4),(4.8,1.4)}
+  \filldraw[black] \p circle (1.5pt);
+\draw[thick] (0,0)--(1.6,0)--(3.2,0)--(4.8,0);
+\draw[thick] (0,1.4)--(1.6,1.4)--(3.2,1.4)--(4.8,1.4);
+\draw[thick] (0,0)--(0,1.4)--(4.8,1.4)--(4.8,0)--cycle;
+\draw[thick] (0,0)--(1.6,1.4);
+\draw[thick] (1.6,0)--(3.2,1.4);
+\draw[thick] (3.2,0)--(4.8,1.4);
+\node[below,font=\scriptsize] at (1.6,0) {$\varepsilon_2$};
+\end{tikzpicture}
+\caption{The Vietoris--Rips complex of a small point cloud at two
+scales. At \(\varepsilon_1\) only close pairs are joined; at
+\(\varepsilon_2 > \varepsilon_1\) the complex has developed a single
+cycle that persists until the scale at which the cloud's diameter is
+reached.}
+\label{ch25-fig-rips}
+\end{figure}
+
+\begin{remark}
+\label{rem:ch25-rips-cech-remark}
+In general metric spaces the inclusion
+\(\mathcal{R}_\varepsilon \subseteq \mathcal{C}_{\sqrt{2}\varepsilon}\)
+fails; the Euclidean structure (specifically Jung's theorem) is
+essential. For geodesic metric spaces a factor of \(2\) always works, and
+in hyperbolic or discrete metric spaces the relationship can be
+arbitrarily bad. The factor \(\sqrt{2}\) above is also the reason the
+Rips complex is used with a one-parameter family of scales rather than
+as a single complex.
+\end{remark}
+
+\section{Interleavings and Stability}
+\label{ch25-interleavings}
+
+The comparison of two filtrations of possibly different spaces is made
+quantitative by the interleaving distance. It is the natural metric on
+the category of persistence modules.
+
+\begin{definition}
+Two persistence modules \(\mathbb{V} = (V_t, v_s^t)\) and
+\(\mathbb{W} = (W_t, w_s^t)\) are \textbf{\(\varepsilon\)-interleaved} if
+there exist families of maps \(\alpha_t : V_t \to W_{t+\varepsilon}\)
+and \(\beta_t : W_t \to V_{t+\varepsilon}\) such that for all
+\(s \le t\) the square
+\[
+\begin{array}{ccc}
+V_s & \xrightarrow{v_s^t} & V_t \\
+\big\downarrow \alpha_s && \big\downarrow \alpha_t \\
+W_{s+\varepsilon} & \xrightarrow{w_{s+\varepsilon}^{t+\varepsilon}} &
+W_{t+\varepsilon}
+\end{array}
+\]
+commutes, the symmetric square with \(\beta\) and the shifted structure
+maps commutes, and the compositions
+\(\beta_{t+\varepsilon} \circ \alpha_t = v_t^{t+2\varepsilon}\),
+\(\alpha_{t+\varepsilon} \circ \beta_t = w_t^{t+2\varepsilon}\) hold.
+The \textbf{interleaving distance} is
+\(d_I(\mathbb{V}, \mathbb{W}) = \inf\{ \varepsilon :
+\mathbb{V} \text{ and } \mathbb{W} \text{ are }
+\varepsilon\text{-interleaved} \}\).
+\end{definition}
+
+The main theorem of the theory states that persistence is injective as a
+map from modules to diagrams: two modules are close in the interleaving
+distance if and only if their diagrams are close in the bottleneck
+distance. The forward direction is due to Chazal, de Silva, Glisse, and
+Oudot.
+
+\begin{theorem}[Stability, Chazal--de Silva--Glisse--Oudot]
+\label{thm:ch25-interleaving-stability}
+Let \(\mathbb{V}, \mathbb{W}\) be persistence modules with persistence
+diagrams \(\operatorname{Dgm}(\mathbb{V}), \operatorname{Dgm}(\mathbb{W})\)
+(both may be infinite, in which case the claim holds for the
+restrictions to any bounded scale interval). Then
+\[
+d_B\big(\operatorname{Dgm}(\mathbb{V}), \operatorname{Dgm}(\mathbb{W})\big)
+\le d_I(\mathbb{V}, \mathbb{W}) .
+\]
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Suppose the two modules are \(\varepsilon\)-interleaved. The
+classical step is the \emph{rectangle criterion}: a module is
+determined by the collection of its interval summands
+(Theorem~\ref{thm:ch24-structure}), and the interleaving maps transport
+a single interval \([b,d]\) of \(\mathbb{V}\) into an interval of
+\(\mathbb{W}\) whose endpoints lie within \(\varepsilon\) of
+\(b, d\). One argues directly on the rank functions
+\(r(b,d) = \operatorname{rank}(v_b^d)\): the interleaving inequality
+\[
+r_\mathbb{V}(b + \varepsilon, d - \varepsilon) \le
+r_\mathbb{W}(b, d) \le r_\mathbb{V}(b - \varepsilon, d + \varepsilon)
+\]
+bounds the ranks of rectangles by those shifted by \(\varepsilon\).
+Since the persistence diagram can be recovered from the rank function
+(its points are the minimal discontinuities of \(r\) along
+anti-diagonals), the rank inequalities force the existence of a matching
+between the diagrams of size at most \(\varepsilon\) in the Chebyshev
+norm, i.e.\ \(d_B \le \varepsilon\). Taking the infimum over all
+\(\varepsilon\) completes the proof.
+\end{proof}
+
+\begin{theorem}[Stability of Vietoris--Rips persistence]
+\label{thm:ch25-rips-stability}
+Let \(X, Y\) be finite metric spaces with Hausdorff distance
+\(d_H(X,Y)\), and let \(I(X), I(Y)\) be the persistence modules of the
+Vietoris--Rips filtrations in any fixed dimension. Then
+\[
+d_I\big(I(X), I(Y)\big) \le 2\, d_H(X, Y) .
+\]
+In particular, for point clouds in Euclidean space the bottleneck
+distance between their \(k\)-dimensional persistence diagrams is at most
+\(2\, d_H(X,Y)\).
+\end{theorem}
+
+\begin{proof}
+The defining property of \(d_H(X,Y) = \delta\) is that every point of \(X\)
+lies within distance \(\delta\) of a point of \(Y\) and conversely. Pick,
+for each \(x \in X\), a witness \(y(x) \in Y\) with
+\(\|x - y(x)\| \le \delta\). A simplex \(\sigma \in \mathcal{R}_\varepsilon(X)\)
+maps under \(x \mapsto y(x)\) to a simplex of \(\mathcal{R}_{\varepsilon +
+2\delta}(Y)\), since the images of two points of \(\sigma\) are at distance
+at most \(\varepsilon + 2\delta\). This induces a chain map, hence a
+module map \(I(X) \to I(Y)\) shifted by \(2\delta\), and symmetrically
+\(I(Y) \to I(X)\). Composing the two shifts yields the needed
+\(4\delta\)-squares, verifying a \(2\delta\)-interleaving. The final
+statement follows from Theorem~\ref{thm:ch25-interleaving-stability}.
+\end{proof}
+
+\begin{example}
+\label{ex:ch25-rips-approximation}
+The combination of Theorem~\ref{thm:ch25-rips-cech} and
+Theorem~\ref{thm:ch25-rips-stability} is what allows a TDA pipeline to
+compute persistent homology of a \emph{sample} and still draw conclusions
+about the \emph{continuous} object: if \(X\) is an
+\(\varepsilon\)-sample of a compact set \(S\) (every point of \(S\) is
+within \(\varepsilon\) of \(X\)), then the Rips diagram of \(X\)
+approximates the \v{C}ech diagram of \(S\) within the factor
+\(\sqrt{2}\varepsilon + 2\varepsilon\). Features with persistence larger
+than this scale are provably real features of \(S\).
+\end{example}
+
+\begin{remark}
+\label{rem:ch25-interleaving-remarks}
+The interleaving distance is not complete on all persistence modules; the
+appropriate completeness and universal properties were established in the
+isometry theorem of Bauer and Lesnick, which shows that persistence
+diagrams (with the bottleneck distance) are a complete invariant of the
+interleaving distance on the subcategory of \emph{q-tame} modules. We
+will not need these refinements here.
+\end{remark}
+
+\section{The Mapper Construction}
+\label{ch25-mapper}
+
+Persistent homology records cycles and components; the \textbf{Mapper}
+algorithm records a different kind of information, the clustering
+structure of the data along a user-supplied real-valued function.
+
+\begin{definition}
+Let \(X\) be a finite point cloud, \(f : X \to \mathbb{R}\) a real-valued
+function (a \textbf{lens}), and \(\mathcal{I}\) a finite cover of
+\(f(X)\) by overlapping intervals. For each interval \(I\), apply a
+clustering algorithm to the subset \(f^{-1}(I)\) (for instance single
+linkage, which is the discrete version of the union-of-balls
+construction). The \textbf{Mapper} output is the nerve of the resulting
+family of clusters, a simplicial complex usually restricted to its
+1-skeleton, the \textbf{Mapper graph}.
+\end{definition}
+
+\begin{theorem}[Mapper approximates the Reeb graph]
+\label{thm:ch25-mapper-reeb}
+Let \(f : M \to \mathbb{R}\) be a continuous function on a compact
+manifold, and let \(\operatorname{Mapper}(f, \mathcal{I}, C)\) be the
+Mapper graph built from a cover \(\mathcal{I}\) of mesh \(\delta\) and a
+consistent clustering oracle \(C\). As \(\delta \to 0\) and the
+resolution of the clustering increases, the Mapper graph converges to
+the \textbf{Reeb graph} of \(f\), the quotient of \(M\) in which points
+are identified if they lie in the same connected component of a level
+set of \(f\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The Reeb graph collapses each connected component of each
+level set \(f^{-1}(t)\) to a point and inherits a projection to
+\(\mathbb{R}\). The Mapper construction is a discrete version of the same
+quotient: the interval cover partitions the range, and clustering within
+each \(f^{-1}(I)\) groups the connected components of the level sets that
+meet \(I\). Passing from the cover of mesh \(\delta\) to a finer cover
+refines the partition of each level set into its components, while the
+refinement of the clustering oracle makes the clusters converge to the
+connected components. A standard diagram chase shows that the 
+combinatorial maps between successive Mapper graphs form a
+\(\delta\)-interleaving with the Reeb graph's persistence modules in
+dimension \(0\), so by Theorem~\ref{thm:ch25-interleaving-stability} the
+barcodes converge. The quantitative formulation (Carri\`ere and Oudot)
+bounds the interleaving distance in terms of \(\delta\), the
+Lebesgue number of the cover, and the clustering stability.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] plot[smooth] coordinates {(0,0) (1,0.8) (2,0.2) (3,1.0) (4,0.4)};
+\draw[thick,dashed] (-0.2,0.5) -- (4.6,0.5);
+\draw[thick,dashed] (-0.2,0.9) -- (4.6,0.9);
+\node[left,font=\scriptsize] at (-0.2,0.7) {$I$};
+\foreach \p in {(0.5,0.35),(1.0,0.8),(1.5,0.35),(2.5,0.6),(3.0,1.0),(3.5,0.5)}
+  \filldraw[black] \p circle (1.5pt);
+\draw[thick] (1.0,0.8) -- (1.0,1.6);
+\draw[thick] (3.0,1.0) -- (3.0,1.6);
+\filldraw[black] (1.0,1.6) circle (2pt);
+\filldraw[black] (3.0,1.6) circle (2pt);
+\draw[thick] (1.0,1.6) -- (3.0,1.6);
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=1.0]
+\filldraw[black] (0,0) circle (2pt);
+\filldraw[black] (1,0) circle (2pt);
+\filldraw[black] (2,0) circle (2pt);
+\draw[thick] (0,0)--(1,0);
+\draw[thick] (1,0)--(2,0);
+\node[below,font=\scriptsize] at (0,0) {$I_1$};
+\node[below,font=\scriptsize] at (1,0) {$I_2$};
+\node[below,font=\scriptsize] at (2,0) {$I_3$};
+\end{tikzpicture}
+\caption{Left: a function on a point cloud with a level set meeting two
+distinct connected clusters. Right: the Mapper graph, in which each
+cluster is a node and overlapping clusters are joined by edges. The
+graph inherits the looping structure of the underlying data when the
+lens is chosen well.}
+\label{ch25-fig-mapper}
+\end{figure}
+
+\begin{remark}
+\label{rem:ch25-mapper-remarks}
+Mapper is a dimension-reduction and visualization tool: the output is a
+simplicial complex that is typically much smaller than the point cloud,
+while retaining its essential "shape". It is notoriously sensitive to the
+choice of cover mesh and clustering oracle; the stability theory of
+Theorem~\ref{thm:ch25-mapper-reeb} quantifies this dependence, and
+persistent-homology summaries of the Mapper output are used to select
+parameters robustly.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch25-c23-implementation}
+
+The following code builds the Vietoris--Rips filtration of a point set
+and computes the \(0\)-dimensional persistence pairs (the merging
+hierarchy of connected components) with a union--find structure, which
+is the exact algorithm for \(\beta_0\) persistence.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/complex>
+#include <algorithm>
+#include <cstddef>
+#include <print>
+#include <ranges>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace geom {
+
+// Union-find over components with the two-tree heuristic.
+class dsu {
+    std::vector<int> parent_, rank_;
+public:
+    explicit dsu(std::size_t n) : parent_(n), rank_(n, 0) {
+        for (std::size_t i = 0; i < n; ++i) parent_[i] = static_cast<int>(i);
+    }
+    int find(int x) {
+        while (parent_[x] != x) {
+            parent_[x] = parent_[parent_[x]];
+            x = parent_[x];
+        }
+        return x;
+    }
+    // Returns true if the merge actually joined two components.
+    bool unite(int a, int b) {
+        a = find(a); b = find(b);
+        if (a == b) return false;
+        if (rank_[a] < rank_[b]) std::swap(a, b);
+        parent_[b] = a;
+        if (rank_[a] == rank_[b]) ++rank_[a];
+        return true;
+    }
+};
+
+// 0-dimensional persistence of the Vietoris-Rips filtration.
+// Each point i is born at scale 0; an edge (i,j) at distance d
+// merges the components of i and j, killing the younger class.
+struct persistence_pair { int birth_index; int death_index; double scale; };
+
+std::vector<persistence_pair>
+rips_beta0(std::span<const point<double, 2>> pts) {
+    const std::size_t n = pts.size();
+    std::vector<std::tuple<double, int, int>> edges;
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = i + 1; j < n; ++j)
+            edges.emplace_back(dist(pts[i], pts[j]),
+                               static_cast<int>(i), static_cast<int>(j));
+    std::ranges::sort(edges, {}, [](auto& e) { return std::get<0>(e); });
+
+    dsu uf(n);
+    std::vector<double> birth_time(n, 0.0);
+    std::vector<persistence_pair> out;
+    std::size_t alive = n;
+    for (auto& [d, i, j] : edges) {
+        int ri = uf.find(i);
+        int rj = uf.find(j);
+        if (ri == rj) continue;
+        // The younger component dies at this scale.
+        int young = (birth_time[ri] >= birth_time[rj]) ? ri : rj;
+        out.push_back({young, static_cast<int>(out.size()), d});
+        --alive;
+        // The older representative survives with its original birth.
+        uf.unite(ri, rj);
+        int root = uf.find(ri);
+        birth_time[root] = std::max(birth_time[ri], birth_time[rj]);
+        if (birth_time[root] != birth_time[static_cast<std::size_t>(root)])
+            birth_time[root] = std::max(birth_time[ri], birth_time[rj]);
+    }
+    // Remaining components are essential: death at infinity.
+    for (std::size_t i = 0; i < n; ++i)
+        if (uf.find(static_cast<int>(i)) == static_cast<int>(i))
+            out.push_back({static_cast<int>(i), -1, 1.0e30});
+    return out;
+}
+
+// Convenience: number of connected components at a given scale.
+int components_at_scale(std::span<const point<double, 2>> pts, double eps) {
+    const std::size_t n = pts.size();
+    dsu uf(n);
+    int comps = static_cast<int>(n);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = i + 1; j < n; ++j)
+            if (dist(pts[i], pts[j]) <= eps && uf.unite(
+                    static_cast<int>(i), static_cast<int>(j)))
+                --comps;
+    return comps;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+\label{rem:ch25-cpp-remarks}
+The \(\beta_0\) algorithm above is exact and runs in
+\(O(n^2 \log n)\) dominated by the edge sort; higher-dimensional Rips
+persistence requires enumerating the flag complex, which the
+`geom/complex` header does by clique expansion, followed by the boundary
+matrix reduction of Chapter~\ref{chapter-24-persistent-homology}. The
+factor \(2\) in the stability theorem
+(Theorem~\ref{thm:ch25-rips-stability}) is reflected in the natural
+`eps` doubling convention for multi-scale analyses.
+\end{remark}
+
+\section{Applications}
+\label{ch25-applications}
+
+\begin{itemize}
+\item \textbf{Shape and biology}: persistent homology of distance
+filtrations on protein and RNA structures identifies cavities and
+loops, and the barcode of a molecule is used as a feature vector in
+machine-learning models of function (see also
+Chapter~\ref{chapter-65-structural-molecular-biology}).
+\item \textbf{Materials science}: the pore topology of glasses, gels,
+and granular packings is measured by persistent homology of the union of
+Voronoi cells and compared across simulations to detect structural
+phase transitions.
+\item \textbf{Network science}: Mapper graphs of social and biological
+networks with a centrality lens expose the "shape" of a network---its
+flares, loops, and hierarchical clusters---in a human-readable form.
+\item \textbf{Signal and image processing}: the persistent homology of
+the cubical filtration of a gray-scale image yields a stable, multi-scale
+segmentation summary used in medical imaging, following the stability
+guarantee of Theorem~\ref{thm:ch25-interleaving-stability}.
+\item \textbf{Time-series analysis}: sliding-window embeddings of a time
+series produce point clouds whose persistent homology detects periodicity
+and recurrence; the \(1\)-dimensional barcode of a quasi-periodic signal
+shows a single long-lived loop.
+\item \textbf{Computer graphics}: TDA is used in the classification and
+matching of 3D models (Chapter~\ref{chapter-52-computer-graphics}) and
+in the topological simplification of meshes described in
+Chapter~\ref{chapter-35-curve-surface-reconstruction}.
+\end{itemize}
+
+\section{Exercises}
+\label{ch25-exercises}
+
+\begin{enumerate}
+\item Compute the nerve of a cover of the circle \(S^1\) by three open
+arcs, and verify the nerve theorem for this example explicitly.
+\item Show that the \v{C}ech complex of a set of four points in convex
+position in \(\mathbb{R}^2\) at scale \(\varepsilon\) equals the full
+\(4\)-simplex boundary complex if and only if the four points are
+co-circular with diameter at most \(\varepsilon\).
+\item Prove that the Vietoris--Rips complex of a set of \(n\) points in
+\(\mathbb{R}^1\) is a cone (and hence contractible) once
+\(\varepsilon \ge\) the diameter; where does the persistent
+homology appear?
+\item Give an example of a metric space (not Euclidean) where the
+right inclusion of Theorem~\ref{thm:ch25-rips-cech} fails, and identify
+which step of the proof breaks.
+\item Show directly that the 0-dimensional persistence diagram of the
+Rips filtration of a point set is determined by the minimum spanning
+tree of the set, and compute it from Example~\ref{ex:ch25-rips-circle}.
+\item Verify the rank inequalities in the proof of
+Theorem~\ref{thm:ch25-interleaving-stability} for two one-dimensional
+persistence modules, each supported on a single interval.
+\item Show that the interleaving distance is an extended metric on
+persistence modules, and that \(\varepsilon\)-interleaving for all
+\(\varepsilon > 0\) does not imply an isomorphism of the diagrams.
+\item For the function \(f(x) = x^2\) on \([0,1]\), compute the Reeb
+graph and show that it is a single point; build a Mapper approximation
+and find the coarsest interval cover for which the Mapper output is a
+single node.
+\item Prove the Hausdorff-stability bound of
+Theorem~\ref{thm:ch25-rips-stability} in the special case where one of
+the point sets is a subset of the other.
+\item (Project) Implement the \(\beta_0\) Rips persistence of the code
+above, then add the full boundary-matrix reduction to compute \(\beta_1\)
+for point clouds sampled on circles and on figure-eight curves, and
+compare the resulting barcodes.
+\end{enumerate}
+
+\section{References}
+\label{ch25-references}
+
+\begin{enumerate}
+\item Chazal, F., de Silva, V., Glisse, M., Oudot, S. \emph{The Structure
+and Stability of Persistence Modules}. Springer, 2016.
+\item Edelsbrunner, H., Harer, J. \emph{Computational Topology: An
+Introduction}. AMS, 2010.
+\item Carlsson, G. ``Topology and data.'' \emph{Bull. Amer. Math. Soc.}
+46 (2009): 255--308.
+\item Ghrist, R. ``Barcodes: the persistent topology of data.''
+\emph{Bull. Amer. Math. Soc.} 45 (2008): 61--75.
+\item Vietoris, L. ``\emph{Über den höheren Zusammenhang kompakter
+Räume und eine Klasse von zusammenhangstreuen Abbildungen}.'' \emph{Math.
+Ann.} 97 (1927): 454--472.
+\item de Silva, V., Ghrist, R. ``Coverage in sensor networks via
+persistent homology.'' \emph{Algebr. Geom. Topol.} 7 (2007): 339--358.
+\item Singh, G., Mémoli, F., Carlsson, G. ``Topological methods for the
+analysis of high dimensional data sets and 3D object recognition.'' In
+\emph{SPBG'07}, Eurographics Association, 2007: 91--100.
+\item Chazal, F., Oudot, S. ``Towards persistence-based reconstruction
+in Euclidean spaces.'' \emph{Proc. ACM Symp. Comput. Geom.}, 2008:
+232--241.
+\item Bauer, U., Lesnick, M. ``Induced matchings and the algebraic
+stability of persistence barcodes.'' \emph{J. Comput. Geom.} 6 (2015):
+162--191.
+\item Carrière, M., Oudot, S. ``Structure and stability of the
+one-dimensional Mapper.'' \emph{Found. Comput. Math.} 18 (2018):
+1333--1359.
+\item Dey, T. K., Wang, Y. \emph{Computational Topology for Data
+Analysis}. Cambridge University Press, 2022.
+\item Borsuk, K. ``On the imbedding of systems of compacta in
+simplicial complexes.'' \emph{Fund. Math.} 35 (1948): 217--234.
+\end{enumerate}

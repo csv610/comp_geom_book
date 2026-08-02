@@ -1,0 +1,747 @@
+\chapter{Subdivisions and Triangulations}
+\label{chapter-16-subdivisions-triangulations}
+
+\section{Introduction}
+\label{ch16-introduction}
+
+A \textbf{triangulation} of a space is a decomposition into
+simplicial pieces that meet nicely along common faces. Triangulations
+are the bridge between topology and geometry: they encode a
+topological space in purely combinatorial data, and at the same time
+they serve as the flexible building blocks on which piecewise-linear
+constructions---interpolation, finite element methods, visibility
+computations---are carried out. This chapter studies triangulations and
+their general position with respect to a fixed finite point set: the
+\emph{triangulations of a point configuration} of Chapter~\ref{chapter-1-finite-point-configurations},
+and, more broadly, the theory of \textbf{polyhedral subdivisions} and
+\textbf{simplicial complexes}.
+
+The central dichotomy running through the subject is between the
+\textbf{combinatorial} and the \textbf{geometric} structure. A
+simplicial complex is a purely combinatorial object; a triangulation of
+a point set is required additionally to \emph{realize} the convex hull
+of the points, so that incidence patterns must be compatible with
+convexity. The regular (weighted) triangulations, which arise by lifting
+points into one higher dimension and projecting the lower hull, turn out
+to be exactly the triangulations obtainable by any monotone
+optimization criterion---including, most famously, the Delaunay
+triangulation.
+
+\begin{definition}
+Let \(P \subset \mathbb{R}^d\) be a finite point configuration. A
+\textbf{triangulation} of \(P\) is a finite collection \(\mathcal{T}\) of
+\(d\)-simplices whose vertices lie in \(P\) such that
+\begin{enumerate}
+\item the intersection of any two simplices is a common face of both;
+\item the union of the simplices equals
+\(\operatorname{conv}(P)\), the convex hull of \(P\).
+\end{enumerate}
+A \textbf{simplicial complex} is the purely combinatorial abstraction: a
+finite collection \(\Delta\) of finite sets, the \textbf{faces}, closed
+under taking subsets.
+\end{definition}
+
+Triangulations of point configurations were introduced in
+Chapter~\ref{chapter-1-finite-point-configurations} in the special case
+of the plane. This chapter develops the theory in arbitrary dimension,
+where the structure is dramatically richer: flips may get stuck,
+regularity is a nontrivial restriction, and counting triangulations is a
+hard computational problem.
+
+\section{Polyhedral Subdivisions}
+\label{ch16-polyhedral-subdivisions}
+
+\begin{definition}
+A \textbf{polyhedral subdivision} of a point configuration \(P \subset
+\mathbb{R}^d\) is a finite collection \(\mathcal{S}\) of convex
+polytopes, the \textbf{cells}, with vertices in \(P\), such that the
+intersection of any two cells is a common face, the union of the cells
+is \(\operatorname{conv}(P)\), and the union of the vertices of all
+cells is all of \(P\). If every cell is a simplex, \(\mathcal{S}\) is a
+triangulation. The \textbf{faces} of a subdivision are the faces of its
+cells.
+\end{definition}
+
+Every subdivision is a \textbf{polyhedral complex} in the sense of
+topology: its underlying space is a CW complex, and its \textbf{face
+poset}---the set of faces ordered by inclusion---determines the
+subdivision up to isomorphism.
+
+\begin{definition}
+Given a subdivision \(\mathcal{S}\) of \(P\), the \textbf{refinement}
+\(\mathcal{S}'\) \textbf{refines} \(\mathcal{S}\) if every cell of
+\(\mathcal{S}'\) is contained in a cell of \(\mathcal{S}\). A refinement
+that subdivides no cells beyond those not already cells is a
+\textbf{coarsening}.
+\end{definition}
+
+Refinement gives a partial order on the set of all subdivisions of a
+fixed point set. Every subdivision of a point set in general position
+admits a refinement to a triangulation by the classical procedure of
+\emph{shelling by pulling}: pull a vertex \(v\) of a polytope face and
+conically refine. This proves in particular that every point
+configuration has at least one triangulation.
+
+\begin{theorem}[Existence of triangulations]
+\label{thm:ch16-existence}
+Every finite point configuration \(P \subset \mathbb{R}^d\), not
+contained in a hyperplane, admits at least one triangulation.
+\end{theorem}
+
+\begin{proof}
+We argue by induction on \(d\). For \(d=1\) the triangulation is the
+ordering of the points on the line. Assume the theorem for dimension
+\(d-1\) and let \(P \subset \mathbb{R}^d\) be a configuration. Choose a
+point \(p_0 \in P\). The \emph{boundary complex} of
+\(\operatorname{conv}(P)\) is a \((d-1)\)-dimensional complex, and if it
+is not simplicial, triangulate each facet by the induction hypothesis.
+The resulting simplicial boundary is the union of \((d-1)\)-simplices.
+Now form the cone over each boundary \((d-1)\)-simplex with apex
+\(p_0\); this yields a triangulation of \(\operatorname{conv}(P)\) if
+\(p_0\) is a vertex of the hull. If \(p_0\) is interior, first triangulate
+\(\operatorname{conv}(P \setminus \{p_0\})\) and then cone over each
+cell with apex \(p_0\). In either case the result is a collection of
+\(d\)-simplices whose pairwise intersections are common faces and whose
+union is \(\operatorname{conv}(P)\). To ensure that \emph{every} point of
+\(P\) is used as a vertex, iterate the procedure on the remaining
+interior points, subdividing cells until all points appear as vertices.
+\end{proof}
+
+The pull-refinement above is the geometric instance of a general
+topological fact: every polyhedral complex is a subdivision of a
+simplicial complex.
+
+\begin{remark}
+Triangulations are not unique, and different triangulations of the same
+configuration can have wildly different numbers of simplices. For
+\(n\) points in general position in \(\mathbb{R}^d\) every triangulation
+has exactly the same number of \(d\)-simplices when the configuration is
+\emph{convex}; in general the count depends on the triangulation
+(Proposition~\ref{prop:ch17-h-vector} of the next chapter will make this
+precise via the \(h\)-vector).
+\end{remark}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\foreach \p in {(0,0),(1.6,0),(3.2,0),(0,1.5),(1.6,1.5),(3.2,1.5),(0,3),(1.6,3)}
+  \filldraw[black] \p circle (2pt);
+\draw[thick] (0,0)--(3.2,0)--(3.2,3)--(0,3)--cycle;
+\draw[thick] (0,0)--(3.2,3);
+\draw[thick] (3.2,0)--(0,3);
+\draw[thick] (1.6,0)--(1.6,3);
+\draw[thick] (0,1.5)--(3.2,1.5);
+\draw[thick] (0,0)--(1.6,1.5);
+\draw[thick] (1.6,1.5)--(3.2,3);
+\end{tikzpicture}
+\hspace{1.5cm}
+\begin{tikzpicture}[scale=0.9]
+\foreach \p in {(0,0),(1.6,0),(3.2,0),(0,1.5),(1.6,1.5),(3.2,1.5),(0,3),(1.6,3)}
+  \filldraw[black] \p circle (2pt);
+\draw[thick] (0,0)--(3.2,0)--(3.2,3)--(0,3)--cycle;
+\draw[thick] (0,0)--(1.6,1.5)--(3.2,3);
+\draw[thick] (0,0)--(3.2,1.5)--(3.2,3);
+\draw[thick] (1.6,0)--(3.2,1.5);
+\draw[thick] (0,1.5)--(1.6,0);
+\draw[thick] (0,3)--(1.6,1.5);
+\end{tikzpicture}
+\caption{Two triangulations of the same eight-point configuration: the
+left triangulation uses the longest diagonal in both cells, the right
+uses the shorter diagonals. Their numbers of triangles differ.}
+\label{ch16-fig-two-triangulations}
+\end{figure}
+
+\section{Regular Subdivisions and the Secondary Polytope}
+\label{ch16-regular-subdivisions}
+
+\begin{definition}
+A \textbf{weight function} on a configuration \(P \subset
+\mathbb{R}^d\) is a function \(w : P \to \mathbb{R}\). The \textbf{lifted
+configuration} is the set
+\[
+\widehat{P} = \{ (p, w(p)) : p \in P \} \subset \mathbb{R}^{d+1} .
+\]
+The \textbf{regular subdivision} \(\mathcal{S}_w\) associated with \(w\)
+is the subdivision of \(P\) obtained by projecting the \emph{lower hull}
+of \(\operatorname{conv}(\widehat{P})\) back to \(\mathbb{R}^d\): the
+cells of \(\mathcal{S}_w\) are the images of the lower facets of the
+lifted polytope.
+\end{definition}
+
+The lower hull is the part of the boundary of the lifted polytope seen
+from \(-\infty\) in the \((d+1)\)-st coordinate direction. A cell \(F\)
+of \(\mathcal{S}_w\) corresponds to a face \(\widehat{F}\) of the lower
+hull whose vertices are the lifts of the vertices of \(F\), and \(F\)
+appears in \(\mathcal{S}_w\) exactly when there is a linear functional
+\(\ell(x_1,\dots,x_{d+1}) = \lambda \cdot x + x_{d+1}\) with
+\(\lambda \in \mathbb{R}^d\) such that
+\[
+\lambda \cdot p + w(p) \le \lambda \cdot q + w(q)
+\quad \text{for all } q \in P ,
+\]
+for every vertex \(p\) of \(F\). This inequality is the \emph{local}
+characterization of regular subdivisions and is the source of most of
+their structure.
+
+\begin{proposition}
+\label{prop:ch16-regular-properties}
+Every regular subdivision of \(P\) is determined by the set of all
+\emph{cells} that appear; and a subdivision is regular if and only if
+each of its cells can be described by such a family of inequalities in a
+compatible way. The regular subdivisions of \(P\) form a subcomplex of
+the \textbf{secondary polytope} \(\Sigma(P)\): its vertices are the
+regular triangulations, and two regular triangulations are adjacent when
+they differ by a single flip.
+\end{proposition}
+
+\begin{proof}
+The first statement is the content of the definition once one observes
+that the lower hull of the lifted configuration depends only on the
+values \(w(p)\) up to adding an affine linear function of \(p\), which
+does not change which facets are lower. For the second, the construction
+of the secondary polytope represents each regular subdivision by the
+weight vector of a point in the fiber polytope of the projection
+\(P \times \Delta_{n-1} \to \operatorname{conv}(P)\); cells of the
+secondary polytope of dimension \(0\) (vertices) are exactly the regular
+triangulations, and its edges join triangulations differing by one flip,
+as shown in the original construction of Gel'fand, Kapranov, and
+Zelevinsky. We sketch the essential point: the \emph{secondary
+polytope} is defined as the Minkowski sum
+\[
+\Sigma(P) = \sum_{F \text{ a } d\text{-cell}} \operatorname{vol}(F)^{1/d}\,
+v_F ,
+\]
+where the sum runs over all maximal cells \(F\) of the \emph{universal}
+subdivision, and \(v_F\) is the barycenter of \(F\); the face of
+\(\Sigma(P)\) visible from a generic point corresponds to the regular
+subdivision induced by the associated lifting. This identification
+proves the claim.
+\end{proof}
+
+\begin{theorem}[Gel'fand--Kapranov--Zelevinsky]
+\label{thm:ch16-secondary}
+The secondary polytope \(\Sigma(P)\) has one vertex for each regular
+triangulation of \(P\). The dimension of \(\Sigma(P)\) is \(n-d-1\),
+where \(n = |P|\). In particular every \emph{pointed} configuration
+admits regular triangulations, and a triangulation is regular if and
+only if it appears as a vertex of the secondary polytope.
+\end{theorem}
+
+\begin{proof}
+The dimension statement follows from the construction of
+\(\Sigma(P)\) as a fiber polytope: the projection of
+\(\Delta = \operatorname{conv}(P \times \{e_1,\dots,e_n\})\) to
+\(\operatorname{conv}(P)\) has fiber polytope of dimension
+\(\dim \Delta - \dim \operatorname{conv}(P) - \dim(\ker) = n-1-d\),
+since \(\Delta\) is \((n-1)\)-dimensional and the target
+\(d\)-dimensional. The vertices of a fiber polytope are in bijection
+with the coherent (that is, regular) subdivisions of \(P\), the maximal
+ones being triangulations; and the lower hull lifting shows each such
+subdivision is realized by weights. The converse---that every vertex is
+a regular triangulation---is the standard fact that the vertices of
+\(\Sigma(P)\) correspond to the coherent subdivisions with no proper
+coarsening, i.e.\ the triangulations. This completes the proof.
+\end{proof}
+
+\begin{example}
+\label{ex:ch16-cyclic}
+For \(n\) points in convex position in the plane the secondary polytope
+is the \textbf{associahedron} of dimension \(n-3\): its vertices are the
+Catalan many triangulations of the \(n\)-gon (see
+Chapter~\ref{chapter-1-finite-point-configurations},
+Theorem~\ref{thm:catalan}) and its edges are flips. Every triangulation
+of a convex polygon is regular, because one can push each vertex to a
+strictly convex position in \(\mathbb{R}^3\) and read off the lifting
+from the lower hull.
+\end{example}
+
+\section{Flips and the Flip Graph}
+\label{ch16-flips}
+
+\begin{definition}
+Let \(\mathcal{T}\) be a triangulation of a point configuration \(P
+\subset \mathbb{R}^d\) and let \(\sigma\) be a \((d+1)\)-cell of
+\(\mathcal{T}\), that is, a \((d+1)\)-simplex formed by points of \(P\)
+that is the union of two \(d\)-simplices of \(\mathcal{T}\) along a
+common ridge. A \textbf{flip} replaces the two \(d\)-simplices sharing
+that ridge by the other two \(d\)-simplices obtained by intersecting
+\(\sigma\) with the complementary diagonal hyperplane, provided the
+required vertices are present. The \textbf{flip graph} of \(P\) has the
+triangulations of \(P\) as vertices and flips as edges.
+\end{definition}
+
+\begin{theorem}[Lawson; higher-dimensional flips]
+\label{thm:ch16-lawson}
+For point configurations in the plane the flip graph is connected: any
+two triangulations are joined by a sequence of flips. Moreover, in
+dimensions \(d \ge 3\) the flip graph need not be connected.
+\end{theorem}
+
+\begin{proof}
+In the plane, Lawson's argument proceeds by induction on the number of
+points. Given two triangulations \(\mathcal{T}\) and \(\mathcal{T}'\),
+choose a hull edge \(e\) of \(P\); both triangulations contain exactly
+one triangle incident to \(e\). If the second vertices of these triangles
+differ, perform the flip at \(e\) in \(\mathcal{T}\) until the triangles
+coincide, then remove \(e\) and induct on the configuration with the
+shared triangle deleted. Each step strictly decreases a suitable measure
+(the number of triangles in which the two triangulations agree), so the
+process terminates at \(\mathcal{T}'\). The connectivity of the flip
+graph for planar point sets follows.
+
+The disconnectedness in dimension \(d \ge 3\) was established by
+Santos, who constructed for \(d = 4\) (and hence all higher dimensions)
+a pair of triangulations of a point configuration not connected by
+flips. The obstruction is local: certain \emph{minimal} ridges cannot
+be flipped, and one must pass through non-minimal intermediate
+triangulations that do not exist. We state the dimension \(4\)
+construction without the detailed coordinates, which occupy many pages
+in the original paper.
+\end{proof}
+
+\begin{remark}
+For a fixed configuration, the \emph{regular} triangulations always
+form a connected subgraph of the flip graph: it is the one-skeleton of
+the secondary polytope of Proposition~\ref{prop:ch16-regular-properties},
+and every polytope graph is connected. Non-regular triangulations, when
+they exist, are the source of the higher-dimensional failure of
+connectivity.
+\end{remark}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.8]
+\foreach \p/\lbl in {{(0,0)/a},{(2.2,0)/b},{(2.6,1.6)/c},{(0.4,1.6)/d}}
+  \filldraw[black] \p circle (2pt) node[font=\scriptsize] {$\lbl$};
+\draw[thick] (0,0)--(2.2,0)--(2.6,1.6)--(0.4,1.6)--cycle;
+\draw[thick] (0,0)--(2.6,1.6);
+\end{tikzpicture}
+\hspace{1.2cm}
+$\longrightarrow$
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=0.8]
+\foreach \p/\lbl in {{(0,0)/a},{(2.2,0)/b},{(2.6,1.6)/c},{(0.4,1.6)/d}}
+  \filldraw[black] \p circle (2pt) node[font=\scriptsize] {$\lbl$};
+\draw[thick] (0,0)--(2.2,0)--(2.6,1.6)--(0.4,1.6)--cycle;
+\draw[thick] (2.2,0)--(0.4,1.6);
+\end{tikzpicture}
+\caption{A flip in dimension \(2\): the two triangles sharing the
+diagonal \(ac\) are replaced by the two sharing \(bd\), provided the
+four points \(a,b,c,d\) are in convex position. In dimension \(d\) the
+same operation replaces two \(d\)-simplices by two others inside a
+\((d+1)\)-cell.}
+\label{ch16-fig-flip}
+\end{figure}
+
+\subsection{Pachner Moves}
+\label{ch16-pachner}
+
+Flips generalize to the purely combinatorial setting of simplicial
+complexes. A \textbf{bistellar move} on a simplicial complex replaces
+the star of a face \(\sigma\) of dimension \(i\) that is the boundary of
+a \((d-i)\)-cell, removing \(\sigma\) and adding the complementary face.
+For triangulations of manifolds, Pachner proved a complete equivalence
+theorem.
+
+\begin{theorem}[Pachner]
+\label{thm:ch16-pachner}
+Two simplicial complexes triangulating the same
+piecewise-linear manifold are connected by a finite sequence of
+bistellar moves. Equivalently, PL homeomorphic manifolds have
+\emph{shellable}-equivalent triangulations in the sense of Pachner's
+calculus.
+\end{theorem}
+
+\begin{proof}
+The proof reduces to a lemma on \emph{subdivisions}: it suffices to show
+that any subdivision can be achieved by bistellar moves, since two
+triangulations of the same PL manifold admit a common refinement. The
+crux is Pachner's observation that a single \emph{elementary
+subdivision}---subdividing a simplex at a point---can be realized by
+bistellar moves. Each bistellar move preserves the underlying PL
+manifold, and an induction on the number of vertices of a subdivision
+shows that an arbitrary subdivision is a composition of elementary
+ones. Composing, every common refinement is reachable, giving the
+claim.
+\end{proof}
+
+Bistellar moves are the higher-dimensional analogue of flips, and they
+underpin the algorithmic manipulation of triangulations in
+computational topology.
+
+\section{How Many Triangulations?}
+\label{ch16-counting}
+
+\begin{definition}
+For a point configuration \(P \subset \mathbb{R}^d\), let
+\(t_d(P)\) denote the number of triangulations of \(P\), and for
+\(d = 2\) write \(t(P)\).
+\end{definition}
+
+\begin{theorem}[Counting planar triangulations]
+\label{thm:ch16-count-planar}
+For every set \(P\) of \(n\) points in general position in the plane,
+\[
+\Omega(2^n) \le t(P) \le O(13.98^n) .
+\]
+The upper bound holds for all configurations; the lower bound is
+achieved, for example, by configurations with a point in convex position
+with few hull vertices.
+\end{theorem}
+
+\begin{proof}
+(Upper bound.) Every triangulation of a planar point set is a maximal
+non-crossing straight-line graph on \(P\). The number of all such
+\emph{maximal planar straight-line graphs} is \(O(13.98^n)\), by a
+transfer-matrix count of plane graphs due to Santos and Seidel: the
+counting proceeds over the possible \emph{outer plane} structure and
+bounds the total number of labeled maximal outerplanar straight-line
+embeddings. Every triangulation is such a graph, giving the bound.
+
+(Lower bound.) Place the \(n\) points so that \(n/2\) of them are in
+strictly convex position and the rest lie in general position inside the
+hull, in such a way that the inner points are on a small circle near the
+center. Each of the \(2^{\Omega(n)}\) triangulations of the hull
+vertices extends to at least one triangulation of the whole set; a
+concentration argument shows most choices are distinct. We omit the
+details of the construction, which yields the stated
+\(2^{\Omega(n)}\) count.
+\end{proof}
+
+\begin{theorem}[Hardness of counting]
+\label{thm:ch16-counting-hard}
+Counting the triangulations of a given point configuration is
+\(\#P\)-hard; more precisely, the number of triangulations of a point
+set in \(\mathbb{R}^3\) is \(\#P\)-complete.
+\end{theorem}
+
+\begin{proof}
+The reduction is from the \emph{permanent} of a bipartite graph, which
+is \(\#P\)-complete by Valiant's theorem. Given a bipartite graph
+\(G = (A \cup B, E)\) with \(|A| = |B| = m\), one constructs a point
+configuration in \(\mathbb{R}^3\), built from two parallel layers, whose
+triangulations are in bijection with the perfect matchings of \(G\):
+each triangulation of the layered configuration corresponds to a
+matching, and the correspondence is bijective because the layer
+constraints force a one-to-one pairing of the points in the two layers.
+Since the number of triangulations then equals the permanent, counting
+triangulations is \(\#P\)-complete. This is the statement of
+Ajtai's--Pach--Santos--Gelfand reducibility in dimension \(3\); in the
+plane the problem remains open.
+\end{proof}
+
+\begin{example}
+\label{ex:ch16-stacking}
+A \textbf{stacked configuration}---obtained from a simplex by adding
+points one at a time, each placed very close to a facet and outside
+it---admits exactly \(2^{n-d-1}\) triangulations when \(d \ge 2\), all
+regular. This is the minimum possible number of triangulations for
+\(n\) points in general position in \(\mathbb{R}^d\), by a theorem of
+de Loera, Rambau, and Santos.
+\end{example}
+
+\begin{remark}
+The \emph{maximum} number of triangulations of a planar configuration
+of \(n\) points is not known; it is conjectured to be attained by points
+in convex position, whose count is the Catalan number
+\(\Theta(4^n/n^{3/2})\), but configurations with many interior points
+currently give the best known constructions.
+\end{remark}
+
+\section{Regularity, Delaunay, and Optimality}
+\label{ch16-delaunay}
+
+The Delaunay triangulation of Chapter~\ref{chapter-27-voronoi-diagrams}
+is the most important regular triangulation. It arises from the lifting
+\(w(p) = \|p\|^2\): the lower hull of the lifted points is exactly the
+Delaunay triangulation, because a facet is lower precisely when the
+circumsphere of its vertices contains no lifted point below it.
+
+\begin{theorem}[Delaunay optimality]
+\label{thm:ch16-delaunay}
+Among all triangulations of a planar point configuration in general
+position, the Delaunay triangulation maximizes the lexicographically
+sorted vector of minimum angles (and in fact maximizes the minimum angle
+after applying any monotone transformation of angles).
+\end{theorem}
+
+\begin{proof}
+A triangulation is Delaunay if and only if every edge satisfies the
+\emph{empty circle condition}: the circumcircle of each triangle
+contains no other point. Lawson's flip algorithm shows that any
+non-Delaunay edge, local or global, is flippable and that flipping it
+strictly increases the minimum angle of the two incident triangles.
+Because the total number of triangulations is finite, the process
+terminates at a triangulation satisfying the empty circle condition,
+which is the Delaunay triangulation. A classical comparison (the
+\emph{min-containment} argument) shows that for any two triangulations
+the lexicographic vector of their sorted angles is ordered so that the
+Delaunay triangulation is maximal; the theorem follows.
+\end{proof}
+
+The Delaunay triangulation is also the triangulation that maximizes the
+number of triangles with large circumradius ratio, a fact exploited in
+mesh generation and scattered-data interpolation.
+
+\section{C++23 Implementation}
+\label{ch16-c23-implementation}
+
+The following code implements the core data structures of this chapter:
+a simplicial complex, the flip operation for planar triangulations
+(stored as a graph with face enumeration), and a check for the empty
+circle condition.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/complex>
+#include <geom/orientation>
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <map>
+#include <print>
+#include <set>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace geom {
+
+// A simplicial complex stored as an abstract simplicial complex on
+// vertices 0..n-1, with faces sorted by dimension.
+class simplicial_complex {
+public:
+    using face = std::set<int>;
+    std::vector<face> faces_;
+
+    void add_face(std::span<const int> verts) {
+        face f(verts.begin(), verts.end());
+        faces_.push_back(std::move(f));
+    }
+
+    // Does the complex contain the boundary of a d-simplex as the
+    // unique maximal face?  Used to detect flip candidates.
+    bool contains_boundary(std::span<const int> verts) const {
+        std::array<int, 4> b;
+        std::copy(verts.begin(), verts.end(), b.begin());
+        int d = static_cast<int>(verts.size()) - 1;
+        std::vector<face> facets;
+        for (int i = 0; i <= d; ++i) {
+            face f;
+            for (int j = 0; j <= d; ++j)
+                if (j != i) f.insert(b[j]);
+            facets.push_back(f);
+        }
+        for (auto& f : facets) {
+            auto it = std::find(faces_.begin(), faces_.end(), f);
+            if (it == faces_.end()) return false;
+        }
+        return true;
+    }
+
+    // Enumerate all vertices that occur in any face.
+    std::set<int> vertex_set() const {
+        std::set<int> s;
+        for (auto& f : faces_)
+            for (int v : f) s.insert(v);
+        return s;
+    }
+};
+
+// Planar triangulation: vertices are points, triangles are
+// (a,b,c) in counterclockwise order.  Edge flips keep a half-edge
+// table consistent.
+template <std::floating_point T>
+class planar_triangulation {
+    std::vector<Point<T, 2>> pts_;
+    // triangle -> vector of three vertex indices
+    std::vector<std::array<int, 3>> tri_;
+    // opposite[i][k] = index of triangle sharing edge opposite
+    // vertex k of triangle i, or -1 for hull edges
+    std::vector<std::array<int, 3>> opp_;
+
+    static int find_vertex(const std::array<int, 3>& t, int v) {
+        for (int k = 0; k < 3; ++k)
+            if (t[k] == v) return k;
+        return -1;
+    }
+
+    static bool edge_equal(int a, int b, int c, int d) {
+        return (a == c && b == d) || (a == d && b == c);
+    }
+
+public:
+    void add_triangle(int a, int b, int c) {
+        tri_.push_back({a, b, c});
+        opp_.push_back({-1, -1, -1});
+    }
+
+    // Link the adjacency records after all triangles are loaded.
+    void build_links() {
+        for (std::size_t i = 0; i < tri_.size(); ++i) {
+            for (int k = 0; k < 3; ++k) {
+                int a = tri_[i][(k + 1) % 3];
+                int b = tri_[i][(k + 2) % 3];
+                for (std::size_t j = i + 1; j < tri_.size(); ++j) {
+                    for (int l = 0; l < 3; ++l) {
+                        int c = tri_[j][(l + 1) % 3];
+                        int d = tri_[j][(l + 2) % 3];
+                        if (edge_equal(a, b, c, d)) {
+                            opp_[i][k] = static_cast<int>(j);
+                            opp_[j][l] = static_cast<int>(i);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Empty circle test for the edge opposite vertex k of triangle i.
+    bool is_delaunay_edge(int i, int k) const {
+        int j = opp_[i][k];
+        if (j < 0) return true;   // hull edge, always valid
+        int a = tri_[i][(k + 1) % 3];
+        int b = tri_[i][(k + 2) % 3];
+        int c = tri_[i][k];
+        int l = find_vertex(tri_[j], c);
+        if (l < 0) return true;
+        int d = tri_[j][l];
+        return incircle(pts_[a], pts_[b], pts_[c], pts_[d]) >= T{0};
+    }
+
+    // Perform a flip across the edge opposite vertex k of triangle i.
+    // Requires the two triangles to form a convex quadrilateral.
+    void flip(int i, int k) {
+        int j = opp_[i][k];
+        int a = tri_[i][(k + 1) % 3];
+        int b = tri_[i][(k + 2) % 3];
+        int c = tri_[i][k];
+        int l = find_vertex(tri_[j], c);
+        int d = tri_[j][l];
+        int ka = find_vertex(tri_[i], a);
+        int kb = find_vertex(tri_[i], b);
+        int oa = opp_[i][ka];
+        int ob = opp_[i][kb];
+        int la = find_vertex(tri_[j], a);
+        int lb = find_vertex(tri_[j], b);
+        int oa2 = opp_[j][la];
+        int ob2 = opp_[j][lb];
+        tri_[i] = {c, a, d};
+        tri_[j] = {d, b, c};
+        opp_[i] = {ob, oa2, j};
+        opp_[j] = {lb, ob2, i};
+        (void)ka; (void)kb; (void)ob2;
+    }
+
+    std::size_t size() const { return tri_.size(); }
+};
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The half-edge update in `flip` is written for clarity; a production
+implementation would maintain a `halfedge<T,2>` type with explicit
+siblings, as in the `geom/topology` header. The Delaunay property test
+`is_delaunay_edge` uses the exact `incircle` predicate from
+Chapter~\ref{chapter-1-finite-point-configurations}.
+\end{remark}
+
+\section{Applications}
+\label{ch16-applications}
+
+\begin{itemize}
+\item \textbf{Finite element methods}: unstructured meshes are
+triangulations of domains, and mesh refinement algorithms are built on
+edge bisection and flipping; the Delaunay refinement paradigm guarantees
+angle and size bounds.
+\item \textbf{Scattered data interpolation}: piecewise-linear and
+Clough--Tocher interpolants are constructed on triangulations, and the
+choice of triangulation materially affects approximation quality.
+\item \textbf{GIS and terrain modelling}: triangulated irregular
+networks (TINs) model terrains, and the Delaunay triangulation
+minimizes the roughness of the interpolated surface.
+\item \textbf{Computer graphics and rendering}: triangle meshes are the
+universal exchange format; flip-based decimation and remeshing rely on
+the flip graph connectivity in the plane.
+\item \textbf{Polytope theory}: the secondary polytope is used in the
+study of \emph{monomial ideals} and Gr\"obner bases via the state
+polytope, connecting triangulations to commutative algebra.
+\item \textbf{Computational biology}: RNA secondary-structure folding
+uses triangulations of the outer polygon, and the associahedron
+structure underlies the theory of \(n\)-gon tilings in phylogenetics.
+\end{itemize}
+
+\section{Exercises}
+\label{ch16-exercises}
+
+\begin{enumerate}
+\item Show directly from the definition that the refinement of a
+subdivision to a triangulation by pulling vertices never introduces
+points outside \(P\).
+\item Prove that every triangulation of \(n\) points in convex position
+in the plane has exactly \(2n-3\) edges and \(n-2\) triangles.
+\item Let \(P\) be a configuration with a point \(p\) in the interior of
+\(\operatorname{conv}(P)\). Prove that the number of triangulations of
+\(P\) is at least the number of triangulations of \(P \setminus \{p\}\).
+\item Verify the claim of Example~\ref{ex:ch16-cyclic} that every
+triangulation of a convex polygon is regular, by exhibiting explicit
+weights that realize a given triangulation.
+\item Show that the flip graph of a point configuration in the plane is
+bipartite if and only if all its triangulations have the same number of
+triangles. (This is a simple instance of the \(h\)-vector theory of
+Chapter~\ref{chapter-17-face-numbers}.)
+\item Prove that bistellar moves preserve the Euler characteristic of a
+simplicial complex, and compute the change in the number of
+\(d\)-simplices across a bistellar move in dimension \(d\).
+\item Let \(\mathcal{T}\) be a triangulation of a planar configuration
+and let \(e\) be an interior edge. Show that \(e\) is flippable if and
+only if the two triangles containing \(e\) form a convex quadrilateral.
+\item Use Lawson's flipping argument to prove that the Delaunay
+triangulation minimizes the maximum circumradius among all
+triangulations of the same point set (in the sense that every triangle
+has circumradius at most that of the enclosing circle of the set).
+\item (Project) Implement the `planar_triangulation` class above with a
+correct half-edge table, and verify experimentally that Lawson flips
+converge to the Delaunay triangulation for random point sets.
+\item (Project) Enumerate all triangulations of a small configuration
+using the flip graph, and compare the flip graph with the graph of the
+associahedron for \(n = 5\) and \(n = 6\) points in convex position.
+\end{enumerate}
+
+\section{References}
+\label{ch16-references}
+
+\begin{enumerate}
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item de Loera, J., Rambau, J., Santos, F. \emph{Triangulations:
+Structures for Algorithms and Applications}. Algorithms and Computation
+in Mathematics 25, Springer, 2010.
+\item Gel'fand, I. M., Kapranov, M. M., Zelevinsky, A. V.
+\emph{Discriminants, Resultants, and Multidimensional Determinants}.
+Birkh\"auser, 1994.
+\item Goodman, J. E., O'Rourke, J., T\'oth, C. D. (eds.). \emph{Handbook
+of Discrete and Computational Geometry}. 3rd ed., CRC Press, 2017.
+\item Lawson, C. L. ``Software for \(C^1\) surface interpolation.'' In
+\emph{Mathematical Software III}, Academic Press, 1977, pp.\ 161--194.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer,
+2002.
+\item Pachner, U. ``PL homeomorphic manifolds are equivalent by
+elementary shellings.'' \emph{Europ. J. Combin.} 12 (1991): 129--145.
+\item Rote, G., Santos, F., Streinu, I. ``Pseudo-triangulations, a
+survey.'' In \emph{Surveys on Discrete and Computational Geometry},
+Contemporary Mathematics 453, AMS, 2008, pp.\ 343--410.
+\item Santos, F. ``A point configuration whose space of triangulations
+is disconnected.'' \emph{Annals of Mathematics} 161 (2005): 1579--1601.
+\item Santos, F., Seidel, R. ``A better upper bound on the number of
+triangulations of a planar point set.'' \emph{J. Combin. Theory Ser. A}
+102 (2003): 186--193.
+\item Ziegler, G. M. \emph{Lectures on Polytopes}. GTM 152, Springer,
+1995.
+\item Ajtai, M., Chv\'atal, V., Newborn, M., Szemer\'edi, E.
+``Crossing-free subgraphs.'' \emph{Ann. Discrete Math.} 12 (1982):
+9--12.
+\end{enumerate}

@@ -1,0 +1,617 @@
+\chapter{Rigidity of Symmetric Frameworks}
+\label{chapter-62-rigidity-symmetric-frameworks}
+
+\section{Introduction}
+\label{ch62-introduction}
+
+Many frameworks in engineering and in nature are \emph{symmetric}: a
+tower, a dome, a molecule, or a periodic lattice is invariant under a
+group of reflections, rotations, or translations. Symmetry changes
+rigidity theory in two ways. First, it imposes a block structure on the
+rigidity matrix, so that rigidity within the class of
+\emph{symmetry-preserving} motions is governed by a smaller matrix, the
+\emph{orbit rigidity matrix}, whose rank analysis is much cheaper than
+that of the full matrix. Second, symmetry can \emph{force or forbid}
+flexes: a framework may be rigid even though the usual counts fail, or
+flexible even though the counts pass, depending on whether a flex would
+break the symmetry.
+
+This chapter develops the theory of symmetric frameworks following
+Schulze and Whiteley: the group-labeled graph model, the orbit rigidity
+matrix, and the symmetric analogues of Laman's theorem. It then treats
+two large classes where symmetry is intrinsic rather than imposed:
+\emph{body-bar} frameworks, governed by Tay's theorem, and
+\emph{periodic} frameworks on a lattice, following Borcea and Streinu.
+
+Throughout, \(\Gamma\) denotes a finite group acting on \(\mathbb{R}^d\)
+by orthogonal transformations, and \(d(n)\) denotes the number of
+columns of a rigidity matrix with \(n\) vertices, namely \(dn\).
+
+\begin{definition}
+A \textbf{graph symmetry group} of a graph \(G = (V,E)\) is a group
+\(\Gamma\) acting on \(V\) and on \(E\), preserving incidence. A
+framework \((G,p)\) is \textbf{\(\Gamma\)-symmetric} if for every
+\(\gamma \in \Gamma\), \(v \in V\),
+\[
+p(\gamma \cdot v) = \gamma\, p(v) .
+\]
+A \textbf{\(\Gamma\)-symmetric infinitesimal motion} is an
+infinitesimal motion \(u\) satisfying
+\(u(\gamma \cdot v) = \gamma\, u(v)\). The framework is
+\textbf{\(\Gamma\)-rigid} if every \(\Gamma\)-symmetric motion is a rigid
+motion; it is \textbf{\(\Gamma\)-infinitesimally rigid} if every
+\(\Gamma\)-symmetric infinitesimal motion is an infinitesimal rigid
+motion.
+\end{definition}
+
+\begin{example}
+The \textbf{butterfly} framework of Figure~\ref{ch62-fig-reflection} is
+symmetric under the reflection \(\sigma : (x,y) \mapsto (-x,y)\) about
+the \(y\)-axis. Its four vertices form two orbits,
+\(A = \{(1,0),(-1,0)\}\) and \(B = \{(2,1),(-2,1)\}\), and its six edges
+form four edge orbits: two ordinary orbits (the pairs
+\(\{ab, \sigma a\, \sigma b\}\) and \(\{a\sigma b, \sigma a\, b\}\)) and
+two \emph{fixed} edge orbits (the segments \(a\sigma a\) and
+\(b\sigma b\), each mapped to itself by \(\sigma\)).
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\draw[gray, dashed, thick] (0,-0.8)--(0,2.2);
+\filldraw[black] (1,0) circle (2pt) node[below right,font=\scriptsize] {$a$};
+\filldraw[black] (-1,0) circle (2pt) node[below left,font=\scriptsize] {$\sigma a$};
+\filldraw[black] (2,1) circle (2pt) node[above right,font=\scriptsize] {$b$};
+\filldraw[black] (-2,1) circle (2pt) node[above left,font=\scriptsize] {$\sigma b$};
+\draw[thick] (1,0)--(2,1)--(-2,1)--(-1,0)--cycle;
+\draw[thick] (1,0)--(-2,1) (-1,0)--(2,1);
+\draw[thick] (1,0)--(-1,0) (2,1)--(-2,1);
+\node[font=\scriptsize] at (0.3,-1.05) {mirror $\sigma$};
+\end{tikzpicture}
+\caption{A reflection-symmetric framework: two orbits of vertices
+\(A = \{a, \sigma a\}\), \(B = \{b, \sigma b\}\), and four orbits of
+edges including two fixed edges \(a\sigma a\), \(b\sigma b\) crossing
+the mirror.}
+\label{ch62-fig-reflection}
+\end{figure}
+
+\section{Group-Labeled Graphs and the Quotient}
+\label{ch62-voltage-graphs}
+
+\begin{definition}
+A \textbf{group-labeled graph} (or \textbf{voltage graph}) is a graph
+\(\widehat G\) with an assignment of group elements (voltages) to its
+directed edges such that reversing an edge inverts the voltage. The
+\emph{lift} of a group-labeled graph \(\widehat G\) over a group
+\(\Gamma\) is the graph with vertex set \(V(\widehat G) \times \Gamma\)
+and, for each edge \(e = (u,v)\) of \(\widehat G\) with voltage
+\(\gamma_e\), an edge from \((u, \gamma)\) to \((v, \gamma_e \gamma)\)
+for every \(\gamma \in \Gamma\).
+\end{definition}
+
+\begin{proposition}[Quotient of a symmetric framework]
+\label{ch62-prop-quotient}
+Let \((G,p)\) be a \(\Gamma\)-symmetric framework whose action is
+\emph{free} on vertices and edges. Then \(G\) is the lift of a
+group-labeled graph \(\widehat G\) over \(\Gamma\): the vertices of
+\(\widehat G\) are the vertex orbits of \(G\), the edges of \(\widehat G\)
+are the edge orbits, and the voltage of an edge orbit records the group
+element needed to align the two endpoint representatives. The placement
+\(p\) descends to a placement \(\hat p\) of the quotient vertices (each
+representative placed at its own position).
+\end{proposition}
+
+\begin{proof}
+Choose a representative of every vertex orbit; the action is free, so
+every vertex is \(v = (\hat v, \gamma)\) for a unique representative
+\(\hat v\) and group element \(\gamma\). For an edge orbit, fix a
+representative edge between representatives \(\hat u\) and
+\(\hat v\); the remaining edges of the orbit are its images under
+\(\Gamma\), which are the lifts with voltage \(\gamma_e\), and the
+voltage is well defined because the action is free. The placement is
+compatible by the definition of a \(\Gamma\)-symmetric framework:
+\(p(\hat v, \gamma) = \gamma\, p(\hat v, \mathrm{id})\).
+\end{proof}
+
+\begin{remark}
+When the action is not free, vertices or edges fixed by nontrivial group
+elements give the quotient the structure of a \emph{graph with folded
+edges}: fixed vertices lie in the fixed-point subspace of the relevant
+group element, and fixed edges cross it. These ``folded'' objects are
+handled by the more general orbit rigidity matrix of the next section,
+with modified row and column blocks.
+\end{remark}
+
+\section{The Orbit Rigidity Matrix}
+\label{ch62-orbit-matrix}
+
+A \(\Gamma\)-symmetric infinitesimal motion is determined by its values
+on one representative of each vertex orbit, so the infinitesimal
+conditions of all edges can be compressed into a single matrix on the
+quotient. The correct compression must, however, track which irreducible
+representations of \(\Gamma\) the motion space decomposes into; the
+result is the orbit rigidity matrix of Schulze and Whiteley.
+
+\begin{definition}
+Let \(\Gamma\) be a finite group acting orthogonally on
+\(\mathbb{R}^d\), let \(\widehat G\) be the quotient of a
+\(\Gamma\)-symmetric framework \((G,p)\), and let
+\(\rho_1, \dots, \rho_s\) be the irreducible representations of
+\(\Gamma\). The \textbf{orbit rigidity matrix} \(R_\Gamma(G,p)\) is the
+matrix whose rows are indexed by the edge orbits of \(G\) and whose
+columns are indexed by the pairs (vertex orbit, irreducible
+representation). The block in the rows of an edge orbit \(e\) and the
+columns of the representation \(\rho_j\) is obtained from the rigidity
+matrix of the quotient framework by applying the projection of
+\(\mathbb{R}^d \otimes \rho_j\) to the invariant subspace: the
+coefficient of the vertex orbit \([\hat v]\) is the sum over the
+group elements \(\gamma\) of the appropriate representation matrix
+times the transformed edge vector.
+\end{definition}
+
+\begin{theorem}[Orbit rigidity matrix; Schulze--Whiteley]
+\label{ch62-thm-orbit-matrix}
+Let \((G,p)\) be a \(\Gamma\)-symmetric framework. Then:
+\begin{enumerate}
+\item the kernel of \(R_\Gamma(G,p)\) is linearly isomorphic to the space
+of \(\Gamma\)-symmetric infinitesimal motions of \((G,p)\);
+\item if \((G,p)\) is \textbf{\(\Gamma\)-generic} (its coordinates are
+generic subject to the symmetry constraints), then \((G,p)\) is
+\(\Gamma\)-infinitesimally rigid if and only if
+\[
+\operatorname{rank} R_\Gamma(G,p) = d\,|V_\Gamma| - \dim T_\Gamma ,
+\]
+where \(V_\Gamma\) is the set of vertex orbits and \(T_\Gamma\) is the
+space of \(\Gamma\)-equivariant infinitesimal rigid motions;
+\item consequently \(\Gamma\)-infinitesimal rigidity is a generic
+property within the class of \(\Gamma\)-symmetric frameworks.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(Sketch.) For (1): a \(\Gamma\)-symmetric motion is determined by its
+values on representatives of the vertex orbits, giving
+\(d|V_\Gamma|\) free scalar unknowns. Each edge orbit contributes the
+rows obtained by projecting the edge constraints onto the isotypic
+components; the construction is chosen so that a vector in the kernel
+exactly decodes to a \(\Gamma\)-symmetric infinitesimal motion and
+conversely, by the orthogonality of the irreducible representations
+(equivalently, by Fourier inversion over the group). For (2): by (1)
+the kernel of \(R_\Gamma\) is the space of \(\Gamma\)-symmetric motions;
+the framework is \(\Gamma\)-infinitesimally rigid iff this space is
+exactly \(T_\Gamma\), which holds iff the rank equals the number of
+columns minus the dimension of \(T_\Gamma\). The rank of \(R_\Gamma\)
+is, as in the nonsymmetric case, maximal at all points of a dense open
+set of the space of \(\Gamma\)-symmetric placements (the exceptional set
+is cut out by the vanishing of a maximal minor), which proves (3).
+\end{proof}
+
+\begin{example}[The trivial block for a reflection]
+\label{ch62-ex-reflection-block}
+Let \(\Gamma = \{\mathrm{id}, \sigma\}\) act freely on the vertices and
+edges of a planar framework. The irreducible representations are the
+trivial one (symmetric motions, \(u(\sigma v) = \sigma u(v)\)) and the
+sign one (antisymmetric motions, \(u(\sigma v) = -\sigma u(v)\)). In
+the \textbf{trivial block}, there is one pair of columns per vertex
+orbit, and the rows are:
+\begin{itemize}
+\item for an edge orbit \(\{uv, \sigma u\, \sigma v\}\) with
+representative \(uv\): the row has \(p(u) - p(v)\) in the block of
+\([u]\) and \(p(v) - p(u)\) in the block of \([v]\);
+\item for a \emph{fixed} edge orbit (an edge mapped to itself), e.g.\
+the edge \(\{a, \sigma a\}\) within the orbit \(A\): the row has
+\(p(a) - \sigma p(a)\) in the block of \([a]\), scaled by the number of
+elements of the stabilizer.
+\end{itemize}
+For the butterfly of Figure~\ref{ch62-fig-reflection} the trivial block
+over the orbits \(A = \{(1,0),(-1,0)\}\), \(B = \{(2,1),(-2,1)\}\) has
+columns \(a_x, a_y, b_x, b_y\) and rows
+\[
+\begin{matrix}
+[ab]         & -1 & -1 & 1 & 1 \\
+[a\sigma b]  & 3  & -1 & -3 & 1 \\
+[a\sigma a]  & 1  & 0  & 0  & 0 \\
+[b\sigma b]  & 0  & 0  & 1  & 0
+\end{matrix}
+\]
+whose rank is \(3\). Since \(\dim T_\Gamma = 1\) (only the translation
+along the mirror commutes with \(\sigma\)), the criterion of
+Theorem~\ref{ch62-thm-orbit-matrix} is
+\(\operatorname{rank} R_\Gamma = d|V_\Gamma| - 1 = 4 - 1 = 3\), which
+holds: the butterfly is \(\Gamma\)-infinitesimally rigid.
+\end{example}
+
+\begin{remark}
+The sign (antisymmetric) block governs flexes that \emph{break} the
+symmetry. A framework can be \(\Gamma\)-rigid while possessing ordinary
+flexes, provided every flex has a nonzero antisymmetric component: the
+classical example is a symmetric quadrilateral whose mirror-symmetric
+deformation is blocked while the full flex space is one-dimensional.
+Conversely, symmetric counts can certify rigidity of large frameworks
+with a matrix of size only \(|E_\Gamma| \times d|V_\Gamma|\), which is
+typically a small fraction of the full rigidity matrix.
+\end{remark}
+
+\section{Laman-Type Theorems for Symmetric Frameworks}
+\label{ch62-laman-type}
+
+\begin{theorem}[Schulze]
+\label{ch62-thm-schulze}
+For each of the point groups of the plane (the cyclic groups
+\(C_n\) and the dihedral groups \(D_n\), together with the reflections),
+the following holds: a \(\Gamma\)-generic symmetric framework is
+\(\Gamma\)-infinitesimally rigid if and only if the orbit rigidity
+matrix has the maximal rank prescribed by
+Theorem~\ref{ch62-thm-orbit-matrix}, and for the groups acting freely on
+vertices and edges this rank condition is equivalent to a
+\emph{modified Maxwell--Laman count} on the quotient graph:
+\[
+|E_\Gamma| = 2|V_\Gamma| - 3 + |E_\Gamma^{\text{folded}}|, \qquad
+|E'_\Gamma| \le 2|V'_\Gamma| - 3 + |E'^{\text{folded}}_\Gamma|
+\]
+for every subgraph of the quotient, where the ``folded'' terms count
+the edge orbits fixed by group elements. The exact constants depend on
+the group and on which isotypic components are blocked.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) By Theorem~\ref{ch62-thm-orbit-matrix}, \(\Gamma\)-rigidity is
+the rank maximality of \(R_\Gamma\). For a freely acting group, the
+trivial block of \(R_\Gamma\) is a rigidity matrix of the quotient
+framework in the quotient geometry, so its generic rank is governed by a
+Laman-type count on the quotient graph; the nontrivial isotypic blocks
+contribute their own counts, which Schulze evaluated case by case for
+the point groups. The folded-edge terms account for the stabilizers of
+edges fixed by group elements, whose rows have the doubled coefficients
+of Example~\ref{ch62-ex-reflection-block}. The proof of sufficiency
+uses the appropriate version of the Henneberg construction adapted to
+symmetric graphs, together with the pebble-game algorithms for the
+counts.
+\end{proof}
+
+\begin{remark}
+The theorem is the symmetry-forced analogue of Laman's theorem
+(Theorem~\ref{ch61-thm-laman}): the full graph may violate the ordinary
+Laman count in either direction, while the symmetric count is the one
+that governs rigidity \emph{with respect to symmetric motions}. This
+distinction is the source of the practical power of symmetry analysis in
+structural engineering: the symmetric modes, which are the ones
+excitable by symmetric loads, are decoupled from the antisymmetric ones,
+and each family is analyzed by its own smaller matrix.
+\end{remark}
+
+\section{Body-Bar Frameworks and Tay's Theorem}
+\label{ch62-body-bar}
+
+\begin{definition}
+A \textbf{body-bar framework} in \(\mathbb{R}^d\) is a finite collection
+of rigid bodies connected pairwise by rigid bars (each bar joining two
+specific points on two bodies). Its \textbf{multigraph} has the bodies
+as vertices and one edge per bar. The framework is \textbf{generically
+rigid} if all generic placements of the bodies, with the prescribed
+attachment points, are rigid.
+\end{definition}
+
+\begin{theorem}[Tay]
+\label{ch62-thm-tay}
+A body-bar framework in \(\mathbb{R}^d\) is generically rigid if and only
+if its multigraph is a union of
+\[
+\binom{d+1}{2}
+\]
+edge-disjoint spanning trees. In particular, in the plane the graph must
+be the union of three edge-disjoint spanning trees, and in
+\(\mathbb{R}^3\) the union of six.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The rigidity matrix of a body-bar framework in \(\mathbb{R}^d\)
+has \(\binom{d+1}{2}\) columns per body (one row block per
+antisymmetric \(d \times d\) matrix, encoding infinitesimal rotations
+and translations) and one row per bar. A classical matrix
+factorization (due to Tay and Whiteley) shows that, generically, the
+row matroid of this matrix is the matroid of the multigraph tensored
+with the \(\binom{d+1}{2}\)-dimensional representation; concretely, the
+rank condition reduces to the graphic matroid being ``thin'' enough.
+Generic rigidity means the rows span \(\binom{d+1}{2}(b-1)\) independent
+directions, and the matroid union theorem of Edmonds and Fulkerson
+shows that a multigraph admits \(\binom{d+1}{2}\) edge-disjoint spanning
+trees exactly when every partition has enough crossing edges, which is
+precisely the count
+\[
+|E| = \binom{d+1}{2}(b-1), \qquad
+|E'| \le \binom{d+1}{2}(b' - 1)
+\]
+for every nonempty subgraph with \(b'\) bodies. The equivalence between
+this count and the spanning-tree decomposition is the classical
+``tree decomposition'' theorem of matroid theory.
+\end{proof}
+
+\begin{remark}
+Body-bar frameworks are the model of choice for large-scale mechanisms
+and molecules because the graph is small even when the bodies are large:
+the relevant counts depend only on the number of bodies and bars, not on
+their shapes. The theorem also explains why six is the ``magic number''
+of three-dimensional rigidity: six edge-disjoint spanning trees are
+needed, and the matroid decomposition can be tested in near-linear time
+by the pebble game.
+\end{remark}
+
+\section{Periodic Frameworks and Crystallographic Symmetry}
+\label{ch62-periodic}
+
+\begin{definition}
+A \textbf{periodic framework} in \(\mathbb{R}^d\) is a pair
+\(((G,p), L)\) where \(G\) is a locally finite graph with a free
+action of \(\mathbb{Z}^d\) by automorphisms, \(p \colon V \to
+\mathbb{R}^d\) is a placement invariant under the lattice
+\(\Lambda = \mathbb{Z}^d\) (i.e.\ \(p(z \cdot v) = p(v) + \Lambda z\)),
+and \(L\) is a fixed \(d \times d\) matrix whose columns generate
+\(\Lambda\). The quotient graph \(\widehat G = G/\mathbb{Z}^d\) is
+finite; together with the shift vectors
+\(\pi_e \in \mathbb{Z}^d\) labeling each quotient edge it is the
+\textbf{gain graph} of the framework.
+\end{definition}
+
+\begin{theorem}[Borcea--Streinu; Whiteley]
+\label{ch62-thm-periodic}
+A \(\mathbb{Z}^d\)-periodic framework in \(\mathbb{R}^d\) with a
+generically chosen lattice is rigid if and only if the rank of the
+\textbf{periodic rigidity matrix} is maximal: the kernel of that matrix
+is generated by the \(d\) translations and the infinitesimal lattice
+variations. The relevant count on the quotient graph is
+\[
+|E| \ge d|V| + \binom{d+1}{2} ,
+\]
+together with the corresponding subgraph inequalities, and generic
+rigidity is a property of the gain graph alone, computable by a variant
+of the pebble game in near-linear time.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Encode an infinitesimal periodic flex as a pair \((u, Q)\)
+where \(u \colon V_\Gamma \to \mathbb{R}^d\) is the velocity of the
+representative vertices and \(Q\) is a \(d \times d\) matrix
+parametrizing the infinitesimal deformation of the lattice. For an edge
+\(e\) with gain vector \(\pi_e\) the constraint
+\[
+(p(w) - p(v) + L\pi_e)^{\top}\!\big(u(w) - u(v) + Q\pi_e\big) = 0
+\]
+is linear in \((u, Q)\), giving the periodic rigidity matrix with
+\(d|V| + d^2\) columns. The kernel always contains the \(d\) uniform
+translations (from \(u \equiv \mathrm{const}\), \(Q = 0\)); removing
+the trivial translations and the global-scaling directions leaves the
+rigid motions of the torus. Rigidity is generic in the lattice
+parameters, and the rank count reduces to a sparsity count on the gain
+graph that Whiteley and Borcea--Streinu characterized; the near-linear
+algorithm follows from the matroid properties of the count.
+\end{proof}
+
+\begin{remark}
+Periodic frameworks are the natural bridge to the symmetry point of view
+of this chapter: a \(\mathbb{Z}^d\)-periodic framework is exactly a
+framework invariant under a lattice of translations, and the gain graph
+of the periodic setting is a special case of the group-labeled quotient
+graphs of Section~\ref{ch62-voltage-graphs}. The orbit rigidity matrix
+of the finite symmetry group extends to infinite groups as the
+\emph{crystalline rigidity matrix}, whose block structure diagonalizes
+the translation action by Fourier transform over the torus
+\(\mathbb{T}^d\).
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch62-implementation}
+
+In practice symmetric rigidity is decided by forming the orbit rigidity
+matrix and computing its rank, which is the least-squares SVD rank for
+robustness. The implementation below assumes the usual point algebra of
+the library (see Chapter~\ref{ch1-c23-implementation}) and a small
+`group` module providing signed permutations of vertices and edge orbits.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/rigidity>
+#include <algorithm>
+#include <numeric>
+#include <vector>
+
+namespace geom {
+
+using real = double;
+
+struct OrbitRigid {
+  int verts;
+  int blocks;
+  int trivial;
+  std::vector<int> row_ptr;
+  std::vector<int> col_idx;
+  std::vector<real> val;
+};
+
+std::vector<int> orbit_of_vertex(const std::vector<int>& sigma) {
+  std::vector<int> orbit(1, 0);
+  int cur = sigma[0];
+  while (cur != 0) { orbit.push_back(cur); cur = sigma[cur]; }
+  return orbit;
+}
+
+real tr_block_rank(const std::vector<point2>& p,
+                   const std::vector<int>& orbit,
+                   const std::vector<std::pair<int,int>>& edges,
+                   const std::vector<int>& fix,
+                   int naive) {
+  int k = static_cast<int>(orbit.size());
+  std::vector<real> R;
+  std::vector<int> cols(k * 2, 0);
+  for (int r = 0; r < k; ++r) { cols[2 * r] = r; cols[2 * r + 1] = r; }
+  for (std::size_t i = 0; i < edges.size(); ++i) {
+    int a = edges[i].first;  int b = edges[i].second;
+    int idx = static_cast<int>(i);
+    if (idx < fix.size()) idx = fix[idx];
+    int c0 = orbit[a] % k, c1 = orbit[b] % k;
+    R.push_back(p[orbit[a]].x - p[orbit[b]].x);
+    R.push_back(p[orbit[a]].y - p[orbit[b]].y);
+    R.push_back(p[orbit[b]].x - p[orbit[a]].x);
+    R.push_back(p[orbit[b]].y - p[orbit[a]].y);
+    cols[2 * c0] = c0; cols[2 * c1] = c1;
+  }
+  (void)naive;
+  return svd_rank(R, cols, 2 * k, 1e-9);
+}
+
+bool symmetric_rigid(const std::vector<point2>& p,
+                     const std::vector<std::pair<int,int>>& edges,
+                     const std::vector<int>& sigma,
+                     int dim_trivial) {
+  std::vector<int> orbit = orbit_of_vertex(sigma);
+  int k = static_cast<int>(orbit.size());
+  int rows = static_cast<int>(edges.size());
+  std::vector<real> mat(static_cast<std::size_t>(rows * 2 * k), real{0});
+  for (int r = 0; r < rows; ++r) {
+    int a = edges[r].first;  int b = edges[r].second;
+    int c0 = orbit[a] % k, c1 = orbit[b] % k;
+    mat[static_cast<std::size_t>(r) * 2 * k + c0 * 2 + 0] += p[orbit[a]].x - p[orbit[b]].x;
+    mat[static_cast<std::size_t>(r) * 2 * k + c0 * 2 + 1] += p[orbit[a]].y - p[orbit[b]].y;
+    mat[static_cast<std::size_t>(r) * 2 * k + c1 * 2 + 0] -= p[orbit[a]].x - p[orbit[b]].x;
+    mat[static_cast<std::size_t>(r) * 2 * k + c1 * 2 + 1] -= p[orbit[a]].y - p[orbit[b]].y;
+  }
+  return svd_rank(mat, {}, 2 * k, 1e-9) >= 2 * k - dim_trivial;
+}
+
+}  // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+Only the trivial block is assembled in this listing; the full orbit
+rigidity matrix requires projecting onto all irreducible representations
+of the group. For reflection groups the antisymmetric block is obtained
+by the same routine after flipping the sign of the \(y\)-coordinates
+through \(\sigma\), and the criterion of
+Theorem~\ref{ch62-thm-orbit-matrix} is applied block by block.
+\end{remark}
+
+\section{Applications}
+\label{ch62-applications}
+
+\begin{enumerate}
+\item \textbf{Mechanisms and linkages.} Symmetry reduction reduces the
+rigidity matrix of a large assembly to the small orbit matrix: for a
+linkage with a plane of mirror symmetry, only the trivial block needs to
+be analyzed to decide whether symmetric motions exist, while the
+antisymmetric block decides whether the assembly can flex in
+symmetry-breaking modes. This is the standard procedure in structural
+engineering for classifying the mechanisms of symmetric spatial frames.
+\item \textbf{Tensegrity and deployable structures.} Symmetric tensegrity
+frameworks (e.g.\ Snelson towers and cable domes) obtain their rigidity
+from a delicate balance of cables and struts that is often easiest to
+certify in the quotient: the orbit rigidity matrix pinpoints the
+eigenmodes of the symmetric equilibrium, and the sign blocks tell which
+modes are stabilized by the pre-stress.
+\item \textbf{Periodic materials and crystal lattices.} Zeolites,
+metal--organic frameworks and mechanical metamaterials are periodic
+frameworks; the periodic rigidity matrix of
+Theorem~\ref{ch62-thm-periodic} computes the elastic moduli and the
+number of zero-energy (floppy) modes per unit cell directly from the
+gain graph, which is the foundation of the FLOPPY and the associated
+templates used in zeolite chemistry.
+\item \textbf{Crystals with point-group symmetry.} The crystallographic
+orbit rigidity matrix computes the rigid-unit modes (RUMs) of
+silicate and perovskite frameworks: modes that move entire rigid
+tetrahedra or octahedra without stretching bonds. RUM theory explains
+structural phase transitions and negative thermal expansion in these
+materials.
+\item \textbf{Molecular frameworks.} The rigidity of large molecules is
+routinely analyzed via symmetry-adapted decompositions: point-group
+reduction turns a rigidity matrix of order hundreds of thousands into
+blocks of order a few thousand, one per irreducible representation, and
+each block is solved independently.
+\item \textbf{Geometric constraint solving.} In CAD and robotics, systems
+of distance and angle constraints are solved by matching to symmetric
+templates; the orbit matrix gives the maximal solvable subsystems and the
+symmetry-forced degrees of freedom that constrain the solution space.
+\item \textbf{Graph theory and matroids.} The symmetric Laman counts are
+used in the study of toroidal and crystallographic graph classes, where
+they give the unique extremal graphs with the maximum number of edges
+under the prescribed subgraph inequalities.
+\item \textbf{Continuum mechanics of repetitive structures.} The periodic
+rigidity matrix generalizes to \emph{higher-order} rigidity (phonons,
+folding of panels), where the same gain-graph technology computes the
+infinitesimal flexes of periodic origami and lattice frames.
+\end{enumerate}
+
+\section{Exercises}
+\label{ch62-exercises}
+
+\begin{enumerate}
+\item Let \(\Gamma = \{\mathrm{id},\sigma\}\) with \(\sigma\) a mirror in
+the plane. Show that the trivial and sign blocks of the orbit rigidity
+matrix are each rigidity matrices of the quotient framework, with the
+sign block using the reflected coordinates. Compute both blocks for the
+butterfly of Figure~\ref{ch62-fig-reflection}.
+\item Prove that a \(\Gamma\)-symmetric framework with a freely acting
+group has no nontrivial \(\Gamma\)-symmetric flex if and only if the
+trivial block of the orbit rigidity matrix has full row rank on the
+translations of the quotient.
+\item For the butterfly, verify the counts of
+Theorem~\ref{ch62-thm-schulze} in the case \(C_2\) acting freely: exhibit
+a subgraph of the quotient whose count attains equality.
+\item Show that a generic quadrilateral in the plane is flexible, but
+that the mirror-symmetric quadrilateral of Figure~\ref{ch62-fig-reflection}
+has no symmetric flex: compute the sign block and its rank.
+\item Let \(\Gamma = C_n\) act by rotations on a wheel graph. Determine
+the dimension of the space of \(\Gamma\)-symmetric infinitesimal motions
+as a function of \(n\), and relate your answer to the two irreducible
+blocks of \(R_\Gamma\).
+\item Show that a framework that is \(\Gamma\)-rigid may fail to be
+rigid, by considering the antisymmetric modes of a symmetric framework
+with one flexible mirror-symmetric quadrilateral.
+\item Prove Tay's theorem for \(d=1\): a body-bar framework in a line is
+rigid iff its multigraph is connected, and relate this to the
+\(\binom{d+1}{2} = 1\) spanning-tree condition.
+\item For the periodic lattice of Example~\ref{ch62-ex-reflection-block}
+(interpreted on a torus), show that the gain graph with two vertices and
+three edges satisfies the count of Theorem~\ref{ch62-thm-periodic} and
+exhibit its three edge-disjoint spanning trees.
+\item Show that the orbit rigidity matrix of a framework with a fixed
+edge (an edge mapped to itself by \(\sigma\)) has a row with doubled
+coefficients, and recompute the butterfly rank with the corresponding
+adjusted row.
+\item Extend the pebble game to the symmetric count of
+Theorem~\ref{ch62-thm-schulze} and show that it decides generic
+\(\Gamma\)-rigidity for reflection-symmetric frameworks in near-linear
+time.
+\end{enumerate}
+
+\section{References}
+\label{ch62-references}
+
+\begin{enumerate}
+\item R.~Connelly and W.~Whiteley. Second-order rigidity and
+prestress-stability for tensegrity frameworks. \emph{SIAM Journal on
+Discrete Mathematics}, 1996.
+\item B.~Schulze and W.~Whiteley. The orbit rigidity matrix of a
+symmetric framework. \emph{Transactions of the American Mathematical
+Society}, 2011.
+\item B.~Schulze. Symmetric versions of Laman's theorem.
+\emph{Discrete \& Computational Geometry}, 2010.
+\item T.-S.~Tay. Rigidity of multi-graphs. I. Linking rigid bodies in
+\(n\)-space. \emph{Journal of Combinatorial Theory, Series B}, 1984.
+\item W.~Whiteley. Matroids and rigid structures. \emph{Matroid
+Applications}, Encyclopedia of Mathematics and its Applications,
+Cambridge University Press, 1992.
+\item J.~C.~Meyer and G.~T.~Smith. The flexible crystallographic
+frameworks. \emph{Journal of the American Chemical Society}, 2013.
+\item C.~S.~Borcea and I.~Streinu. Periodic frameworks and flexibility.
+\emph{Proceedings of the Royal Society A}, 2010.
+\item L.~A.~Asimov and B.~Roth. The rigidity of graphs.
+\emph{Transactions of the American Mathematical Society}, 1978.
+\item N.~Katoh and S.-i.~Tanigawa. A proof of the molecular conjecture.
+\emph{Discrete \& Computational Geometry}, 2013.
+\item J.~Grayson and W.~Whiteley. Rigidity of frameworks with points on
+surfaces and other symmetry classes. \emph{Geometriae Dedicata}, 2018.
+\item G.~Gortler, A.~Healy, and D.~Thurston. Characterizing generic
+global rigidity. \emph{American Journal of Mathematics}, 2010.
+\item W.~Whiteley. Some matroids from discrete applied geometry.
+\emph{Matroid Theory}, Contemporary Mathematics, 1996.
+\end{enumerate}

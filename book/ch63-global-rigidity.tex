@@ -1,0 +1,601 @@
+\chapter{Global Rigidity}
+\label{chapter-63-global-rigidity}
+
+\section{Introduction}
+\label{ch63-introduction}
+
+A rigid framework cannot flex, but it may still be \emph{ambiguous}: the
+same graph with the same edge lengths may admit several pairwise
+incongruent realizations. Figure~\ref{ch63-fig-not-globally-rigid}
+shows the simplest such example. Both frameworks have the same graph
+and the same edge lengths, yet they cannot be superimposed by a rigid
+motion: the two triangles meet in the shared edge on opposite sides in
+one realization and on the same side in the other. Rigidity alone
+cannot distinguish the two, because the flex---moving one triangle from
+one side of the shared edge to the other---would require breaking the
+edge, which is precisely what an infinitesimal flex cannot do.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.75,
+  vertex/.style={circle,fill=black,inner sep=1.8pt},
+  edge/.style={thick}]
+  \begin{scope}[xshift=0cm]
+    \node[vertex,label=below:$B$] (b1) at (0,0) {};
+    \node[vertex,label=below:$C$] (c1) at (2.5,0) {};
+    \node[vertex,label=above:$A$] (a1) at (1.25,1.6) {};
+    \node[vertex,label=below:$D$] (d1) at (1.25,-1.6) {};
+    \draw[edge] (a1) -- (b1) -- (d1) -- (c1) -- (a1);
+    \draw[edge] (b1) -- (c1);
+    \draw[edge,dashed] (a1) -- (d1);
+    \node at (1.25,3.3) {(a) opposite sides};
+  \end{scope}
+  \begin{scope}[xshift=6cm]
+    \node[vertex,label=below:$B$] (b2) at (0,0) {};
+    \node[vertex,label=below:$C$] (c2) at (2.5,0) {};
+    \node[vertex,label=above:$A$] (a2) at (1.25,1.6) {};
+    \node[vertex,label=below:$D$] (d2) at (1.25,0.55) {};
+    \draw[edge] (a2) -- (b2) -- (d2) -- (c2) -- (a2);
+    \draw[edge] (b2) -- (c2);
+    \draw[edge,dashed] (a2) -- (d2);
+    \node at (1.25,3.3) {(b) same side};
+  \end{scope}
+\end{tikzpicture}
+\caption{The graph \(K_4\) minus an edge is rigid but not globally
+rigid: the two realizations have identical edge lengths, yet (a) and
+(b) are not congruent. The dashed diagonal is \emph{not} an edge of the
+framework.}
+\label{ch63-fig-not-globally-rigid}
+\end{figure}
+
+\begin{definition}
+\label{ch63-def-global-rigidity}
+A framework \((G,p)\) in \(\mathbb{R}^d\) is \textbf{globally rigid} if
+every other realization \((G,q)\) of the same graph with the same edge
+lengths is congruent to \((G,p)\), that is, if
+\[
+\|q_i - q_j\| = \|p_i - p_j\| \quad\text{for all } ij \in E
+\]
+implies that there is a Euclidean isometry \(T\) of \(\mathbb{R}^d\)
+with \(q_i = T(p_i)\) for all vertices \(i\).
+\end{definition}
+
+Global rigidity is a much stronger property than rigidity, and it is the
+mathematically precise notion underlying the fundamental problem of
+\emph{distance geometry}: reconstruct an unknown point set from a sparse
+set of pairwise distance measurements. This chapter develops the
+theory of global rigidity along three threads: the purely combinatorial
+necessary conditions of Hendrickson, the surprising theorem that these
+conditions are sufficient in the plane (the resolution, by Gortler,
+Healy and Thurston, of Connelly's conjecture), and the
+\emph{stress-matrix} approach of Connelly, which gives algebraic
+certificates for global and universal rigidity and links the subject to
+semidefinite programming.
+
+Throughout the chapter we work with \emph{generic} frameworks: the
+coordinate vector \(p\) is chosen outside all algebraic hypersurfaces
+where an edge-length equation becomes degenerate. Global rigidity is
+then a property of the graph alone, and we speak of a graph being
+\emph{generically globally rigid} in \(\mathbb{R}^d\). We write
+\(n = |V|\), \(m = |E|\), and \(\mathbb{R}^d\) for the ambient space,
+with \(d=2\) the plane and \(d=3\) space.
+
+\section{Redundant Rigidity and Necessary Conditions}
+\label{ch63-henrickson}
+
+\begin{definition}
+A framework \((G,p)\) in \(\mathbb{R}^d\) is \textbf{redundantly rigid}
+if it is rigid after the removal of any single edge, that is, if
+\((G - e, p)\) is rigid for every edge \(e \in E\).
+\end{definition}
+
+\begin{definition}
+A graph \(G\) is \textbf{\(k\)-vertex-connected} if \(G\) has more than
+\(k\) vertices and removing any \(k-1\) vertices leaves a connected
+graph. It is \textbf{\(k\)-edge-connected} if removing fewer than \(k\)
+edges never disconnects it.
+\end{definition}
+
+\begin{theorem}[Hendrickson]
+\label{ch63-thm-henrickson}
+Let \(G\) be a generically globally rigid graph in \(\mathbb{R}^d\),
+\(d \ge 2\). Then:
+\begin{enumerate}
+\item \(G\) is redundantly rigid in \(\mathbb{R}^d\);
+\item \(G\) is \((d+1)\)-vertex-connected.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(Sketch.) For (1): if \((G - e, p)\) had a flex for some edge \(e =
+ij\), then the lengths of the other edges would be realized along a
+continuum of pairwise incongruent placements. Because global rigidity
+is an open condition on the configuration space of the graph, a generic
+nearby framework would also admit a nearby flexing family, again with
+all edge lengths except possibly \(ij\) fixed; this contradicts global
+rigidity. More directly, an infinitesimal flex of \((G - e, p)\) with
+nonzero velocity \(u\) extends, by the openness of the rigidity
+condition and the implicit function theorem, to a continuous family of
+realizations all sharing the same edge lengths as \((G,p)\); none of
+them need be congruent to \((G,p)\), contradicting
+Definition~\ref{ch63-def-global-rigidity}. For (2): suppose \(G\)
+could be separated into two nonempty subgraphs \(G_1, G_2\) sharing at
+most \(d\) vertices. Rotate \(G_2\) about the affine span of the shared
+vertices inside a hyperplane; since the shared set has dimension at most
+\(d-1\), the rotation produces a new realization of \(G_2\) that agrees
+with \(G_1\) on the shared vertices but is not congruent to the original
+global placement, again contradicting global rigidity. Both arguments
+require the genericity assumption so that degeneracies do not occur.
+\end{proof}
+
+\begin{remark}
+The two conditions of Theorem~\ref{ch63-thm-henrickson} are the natural
+combinatorial shadow of global rigidity: a globally rigid framework has
+no \emph{hinge} along which a component could be flipped or rotated
+independently, and no single edge whose loss would release a flex.
+Hendrickson asked whether the conditions are also sufficient; the
+answer is emphatically \emph{no} in dimensions \(d \ge 3\), where
+higher-dimensional analogues of the flip of
+Figure~\ref{ch63-fig-not-globally-rigid} obstruct global rigidity even
+for \((d+1)\)-connected redundantly rigid graphs. The plane is special:
+there the answer is yes, as the next section explains.
+\end{remark}
+
+\section{Generic Global Rigidity in the Plane}
+\label{ch63-ght}
+
+\begin{definition}
+Let \(G\) be a graph and \(p\) a generic placement. We say \(G\) is
+\textbf{generically globally rigid} in \(\mathbb{R}^d\) if \((G,p)\) is
+globally rigid.
+\end{definition}
+
+\begin{theorem}[Connelly's conjecture; Gortler--Healy--Thurston]
+\label{ch63-thm-ght}
+A graph \(G\) with at least three vertices is generically globally rigid
+in the plane if and only if \(G\) is:
+\begin{enumerate}
+\item redundantly rigid in the plane, and
+\item \(3\)-vertex-connected.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Necessity is Theorem~\ref{ch63-thm-henrickson} for \(d = 2\).
+For sufficiency, one uses the two pillars of the theory developed below.
+First, Connelly's sufficient condition (Theorem~\ref{ch63-thm-connelly})
+states that a generic framework in the plane with \(n \ge 4\) vertices
+is globally rigid as soon as it carries an equilibrium stress whose
+stress matrix is positive semidefinite of rank \(n-3\) (the maximum
+possible, since the kernel always contains the affine span). The core
+of the proof is the observation that the set of graphs admitting such a
+stress is an \emph{algebraically generic} condition: it holds for every
+generic placement or for none. Second, one proves the combinatorial
+statement that every redundantly rigid, \(3\)-connected graph carries a
+stress matrix of rank \(n-3\): Berg and Jord\'an showed that such a graph
+has an edge whose removal leaves a graph with a proper
+\((3,6)\)-sparsity structure, enabling induction; the base case is
+\(K_4\), which is trivially globally rigid. Piecing the two statements
+together proves sufficiency. The necessity and sufficiency together
+resolve Connelly's conjecture, which had been open since the early
+1990s.
+\end{proof}
+
+\begin{remark}
+The theorem is sharp: \(3\)-connectedness and redundant rigidity are
+independent, and each can fail in an essential way. The graph of
+Figure~\ref{ch63-fig-not-globally-rigid} (\(K_4\) minus an edge) is
+rigid but not redundantly rigid and is globally rigid for no placement.
+A \(3\)-connected but not redundantly rigid graph (for example a rigid
+graph with a \emph{cut} vertex pair, such as two triangles joined at a
+single vertex with an extra chord) fails global rigidity because the
+hinged component can be flipped. In dimensions \(d \ge 3\) the theorem
+fails: the conditions remain necessary but are no longer sufficient,
+and characterizing generic global rigidity there is one of the deepest
+open problems of combinatorial rigidity.
+\end{remark}
+
+\section{Equilibrium Stresses and Stress Matrices}
+\label{ch63-stresses}
+
+\begin{definition}
+Let \((G,p)\) be a framework in \(\mathbb{R}^d\). A function
+\(\omega \colon E \to \mathbb{R}\) on the edges is an
+\textbf{equilibrium stress} if, at every vertex \(i\),
+\[
+\sum_{j:\, ij \in E} \omega_{ij} \, (p_i - p_j) = 0 ,
+\]
+where \(\omega_{ij} = \omega_{ji}\) denotes the scalar on the edge
+\(ij\). The \textbf{stress matrix} \(\Omega\) of \(\omega\) is the
+symmetric \(n \times n\) matrix with off-diagonal entries
+\(\Omega_{ij} = -\omega_{ij}\) for edges \(ij\) and \(\Omega_{ij} = 0\)
+for non-edges, and diagonal entries \(\Omega_{ii} = \sum_{j \ne i}
+\omega_{ij}\).
+\end{definition}
+
+\begin{definition}
+The \textbf{affine span} of the framework is the smallest affine
+subspace containing all the points \(p_i\); its dimension is
+\(\dim \operatorname{aff}\{p_1,\dots,p_n\}\). The stress matrix is said
+to have \textbf{maximum rank} if
+\[
+\operatorname{rank} \Omega = n - d - 1 ,
+\]
+the largest rank compatible with the kernel containing the affine span:
+indeed \(\Omega \mathbf{1} = 0\) always, and the row vectors
+\((p_i,1)\) span a \((d+1)\)-dimensional subspace of the kernel
+whenever the affine span has dimension \(d\).
+\end{definition}
+
+\begin{theorem}[Connelly]
+\label{ch63-thm-connelly}
+Let \((G,p)\) be a generic framework in \(\mathbb{R}^d\) with
+\(n \ge d+2\) vertices whose affine span has dimension \(d\). If
+\((G,p)\) has an equilibrium stress whose stress matrix \(\Omega\) is
+positive semidefinite and has maximum rank \(n-d-1\), then \((G,p)\)
+is globally rigid.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Suppose \((G,q)\) is another realization with the same edge
+lengths. Define the centered coordinate matrix \(P\) and \(Q\) by
+subtracting the centroid, and consider the \(n \times n\) Gram-like
+quadratic form \(X = Q Q^{\top} - P P^{\top}\). Because corresponding
+edges have equal lengths, \(\operatorname{trace}( \Omega X) =
+\sum_{ij} \Omega_{ij} X_{ji} = \sum_{ij \in E} \omega_{ij}
+(\|q_i - q_j\|^2 - \|p_i - p_j\|^2) = 0\). On the other hand the
+equilibrium condition and the maximum-rank hypothesis force \(X = 0\):
+indeed \(\operatorname{tr}(\Omega X) = 0\) with \(\Omega\) positive
+semidefinite of nullity \(d+1\) implies that \(X\) lies in the
+compression of the null space, and the null space is exactly the span
+of the rows \((p_i,1)\); a short argument with the affine-span
+hypothesis then yields \(X = 0\), hence \(QQ^{\top} = PP^{\top}\),
+and the two frameworks are congruent. The genericity assumption is used
+only to pass from this particular stress to the generic behavior of the
+graph.
+\end{proof}
+
+\begin{remark}
+The theorem is the central algebraic instrument of global rigidity: it
+turns a purely existential statement (\emph{no} other realization
+exists) into a checkable certificate (an equilibrium stress with a
+positive semidefinite maximum-rank stress matrix). The certificate is
+verifiable in polynomial time by semidefinite programming, since the
+conditions on \(\Omega\) are linear inequalities in the entries of the
+stress matrix. Not every globally rigid framework carries such a
+stress---Connelly constructed a globally rigid framework in
+\(\mathbb{R}^d\), \(d \ge 3\), with no maximum-rank semidefinite
+stress---but the theorem says that \emph{generic} global rigidity in the
+plane is always certified in this way.
+\end{remark}
+
+\section{Universal Rigidity and Semidefinite Programming}
+\label{ch63-universal}
+
+\begin{definition}
+A framework \((G,p)\) in \(\mathbb{R}^d\) is \textbf{universally rigid}
+if every other realization of \(G\) with the same edge lengths, in
+\emph{any} dimension \(\mathbb{R}^D\), \(D \ge d\), is congruent to
+\((G,p)\). It is \textbf{super stable} if there is an equilibrium
+stress with a positive semidefinite stress matrix of maximum rank
+\(n-d-1\).
+\end{definition}
+
+\begin{theorem}[Connelly--Whiteley]
+\label{ch63-thm-universal}
+Let \((G,p)\) be a framework in \(\mathbb{R}^d\) whose affine span has
+dimension \(d\). If \((G,p)\) is super stable, then it is universally
+rigid. Moreover, a generic universally rigid framework is necessarily
+super stable.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Super stability gives an equilibrium stress \(\omega\) with
+\(\Omega \succeq 0\) and \(\operatorname{rank} \Omega = n-d-1\). Let
+\((G,q)\) be any realization in \(\mathbb{R}^D\), \(D \ge d\). For the
+height function of the stress, the same trace argument as in the proof
+of Theorem~\ref{ch63-thm-connelly} gives
+\(\operatorname{tr}(\Omega X) = 0\) for \(X = QQ^{\top} - PP^{\top}\).
+Writing \(X\) in an orthonormal basis adapted to the decomposition
+\(\mathbb{R}^D = \mathbb{R}^d \oplus \mathbb{R}^{D-d}\), the maximum
+rank of \(\Omega\) forces the off-span block to vanish and the span
+block to vanish as before, so \(QQ^{\top} = PP^{\top}\), and the two
+frameworks agree up to an orthogonal map: universal rigidity. For the
+converse, if \((G,p)\) is generically universally rigid, Connelly
+showed that the SDP
+\[
+\min_{Z \succeq 0} \; \operatorname{trace}(Z)
+\qquad \text{subject to } Z_{ij} = p_i^{\top}p_j \text{ for } ij \in E,
+\]
+restricted to the affine hull, has a unique optimum \(Z = PP^{\top}\);
+strong duality then produces a dual certificate, which is exactly a
+positive semidefinite maximum-rank stress matrix.
+\end{proof}
+
+\begin{remark}
+Universal rigidity is the sharpest rigidity notion: it rules out
+realizations even in higher-dimensional spaces, where one might hope to
+``pull apart'' a flex in the plane. The SDP formulation of
+Theorem~\ref{ch63-thm-universal} is the bridge to numerical practice.
+For graphs that are rigid but not universally rigid, the optimal value
+of the SDP is strictly smaller than \(\operatorname{trace}(PP^{\top})\),
+and the size of the gap measures how far the framework is from
+certifiable global rigidity. This observation underlies the
+\emph{SoS} (sum-of-squares) hierarchies used to localize sensor
+networks and to bound the number of incongruent realizations.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch63-implementation}
+
+In practice global rigidity is certified numerically. The listing below
+implements the two steps used throughout this chapter: a pebble-game
+test for redundant rigidity of the graph (Theorem~\ref{ch63-thm-ght},
+condition~(1)) and the construction of a maximum-rank positive
+semidefinite stress matrix via an SVD-based eigensolver.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/rigidity>
+#include <geom/linalg>
+#include <algorithm>
+#include <cstdint>
+#include <vector>
+
+namespace geom {
+
+struct graph {
+  std::vector<std::pair<int, int>> edges;
+  std::size_t n;
+};
+
+bool redundant_rigid_planar(const graph& g) {
+  std::vector<std::vector<int>> adj(g.n);
+  for (std::size_t k = 0; k < g.edges.size(); ++k) {
+    int u = g.edges[k].first, v = g.edges[k].second;
+    adj[u].push_back(v);
+    adj[v].push_back(u);
+  }
+  std::vector<int> parent(g.n), rank(g.n);
+  for (std::size_t i = 0; i < g.n; ++i) { parent[i] = i; rank[i] = 0; }
+  auto find = [&](int x) {
+    while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+    return x;
+  };
+  auto unite = [&](int a, int b) {
+    a = find(a); b = find(b);
+    if (a == b) return false;
+    if (rank[a] < rank[b]) std::swap(a, b);
+    parent[b] = a;
+    if (rank[a] == rank[b]) ++rank[a];
+    return true;
+  };
+  int kept = 0;
+  for (const auto& e : g.edges)
+    if (unite(e.first, e.second)) ++kept;
+  if (kept != static_cast<int>(g.n) - 1) return false;
+  std::vector<bool> used(g.edges.size(), false);
+  kept = 0;
+  std::fill(parent.begin(), parent.end(), 0);
+  std::fill(rank.begin(), rank.end(), 0);
+  for (std::size_t i = 0; i < g.n; ++i) parent[i] = i;
+  for (std::size_t k = 0; k < g.edges.size(); ++k) {
+    if (unite(g.edges[k].first, g.edges[k].second)) {
+      used[k] = true;
+      ++kept;
+    }
+  }
+  std::vector<bool> edge_ok(g.edges.size(), false);
+  for (std::size_t e = 0; e < g.edges.size(); ++e) {
+    if (kept < 2 * static_cast<int>(g.n) - 3) break;
+    std::vector<int> seen(g.n, -1);
+    int count = 0;
+    std::fill(parent.begin(), parent.end(), 0);
+    std::fill(rank.begin(), rank.end(), 0);
+    for (std::size_t i = 0; i < g.n; ++i) parent[i] = i;
+    bool ok = true;
+    for (std::size_t k = 0; k < g.edges.size(); ++k) {
+      if (k == e) continue;
+      int u = g.edges[k].first, v = g.edges[k].second;
+      if (seen[u] < 0) { seen[u] = count++; }
+      if (seen[v] < 0) { seen[v] = count++; }
+      if (!unite(seen[u], seen[v])) ok = false;
+    }
+    edge_ok[e] = ok;
+  }
+  bool all = true;
+  for (bool b : edge_ok) all = all && b;
+  return all;
+}
+
+struct stress_certificate {
+  std::vector<real> omega;
+  real rank;
+  bool semidefinite;
+};
+
+stress_certificate max_rank_stress(const std::vector<point2>& p,
+                                   const graph& g) {
+  std::size_t n = g.n, m = g.edges.size();
+  matrix A(2 * n, m);
+  for (std::size_t k = 0; k < m; ++k) {
+    int u = g.edges[k].first, v = g.edges[k].second;
+    A(u * 2 + 0, k) = p[u].x - p[v].x;
+    A(u * 2 + 1, k) = p[u].y - p[v].y;
+    A(v * 2 + 0, k) = p[v].x - p[u].x;
+    A(v * 2 + 1, k) = p[v].y - p[u].y;
+  }
+  std::vector<real> omega;
+  nullspace_basis(A, omega);
+  std::size_t nstress = omega.size() / m;
+  matrix Omega(n, n);
+  for (std::size_t s = 0; s < nstress; ++s) {
+    std::fill(Omega.data.begin(), Omega.data.end(), real{0});
+    for (std::size_t k = 0; k < m; ++k) {
+      real w = omega[s * m + k];
+      int u = g.edges[k].first, v = g.edges[k].second;
+      Omega(u, u) += w;  Omega(v, v) += w;
+      Omega(u, v) -= w;  Omega(v, u) -= w;
+    }
+    if (rank_psd(Omega) == static_cast<real>(n) - 3.0) {
+      return {omega, static_cast<real>(n) - 3.0, true};
+    }
+  }
+  return {std::vector<real>{}, real{0}, false};
+}
+
+}  // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The pebble game in the listing is simplified to a sequence of union--find
+passes; the full Laman pebble game runs in near-linear time and decides
+the \((3,6)\)-sparsity count exactly, including the subgraph inequalities
+that the sketch above tests only heuristically. The stress certificate is
+computed from the null space of the equilibrium matrix
+\(A \in \mathbb{R}^{2n \times m}\) defined by
+\[
+A\, \omega = 0 \iff \sum_{j:\, ij \in E} \omega_{ij}(p_i - p_j) = 0
+\quad \text{for all } i,
+\]
+and the semidefinite check is the numerical heart of the computation;
+in production code one solves the primal SDP of
+Section~\ref{ch63-universal} directly with a semidefinite solver rather
+than by SVD on the stress space.
+\end{remark}
+
+\section{Applications}
+\label{ch63-applications}
+
+\begin{enumerate}
+\item \textbf{Sensor network localization.} A collection of radio nodes
+with known distances between nearby nodes must be placed in the plane.
+Global rigidity is exactly the condition under which the positions are
+determined \emph{uniquely}; the theory of Sections~\ref{ch63-ght} and
+\ref{ch63-universal} tells when the graph of the network is globally
+rigid, and the SDP of Theorem~\ref{ch63-thm-universal} computes the
+positions. This is the flagship application of rigidity to wireless
+localization and is standard in mobile-robot and IoT deployment.
+\item \textbf{Protein structure from NMR.} Distance geometry in
+structural biology: NMR yields a sparse set of inter-atomic distance
+bounds, and the molecule must be reconstructed from them. The
+Hendrickson conditions of Section~\ref{ch63-henrickson} are used to
+identify which hydrogen-bond graphs can be globally determined, and
+Connelly's stress certificates certify that a computed conformation is
+the unique one consistent with the data.
+\item \textbf{Molecule and material design.} In structural chemistry,
+\textbf{bar--joint} models of molecules are globally rigid exactly when
+a drug's binding geometry is determined up to rigid motion by the
+measured bond lengths; global rigidity distinguishes a unique
+conformation from a family of feasible ones.
+\item \textbf{Rigidity and unique realization in CAD.} In
+computer-aided design, a constraint system is \emph{well-constrained}
+when it has finitely many solutions and \emph{globally rigid} when it
+has exactly one. The pebble game decides the former and the GHT theorem
+(Section~\ref{ch63-ght}) the latter for planar constraint graphs.
+\item \textbf{Graphics and shape registration.} Matching a template
+shape to a noisy point cloud via pairwise distances requires the
+template graph to be globally rigid; otherwise several alignments fit
+the distances equally well and the registration is ambiguous. Universal
+rigidity (Section~\ref{ch63-universal}) guarantees that a globally
+rigid template stays unique when embedded into a higher-dimensional
+feature space.
+\item \textbf{Cartography and triangulation networks.} Geodetic
+triangulation networks that are globally rigid can be reconstructed
+uniquely from a spanning set of measured distances, without any
+orientation information. The theory explains why every redundant edge
+in a measured network dramatically improves the reliability of the
+reconstruction.
+\item \textbf{Matrix completion and low-rank recovery.} The Gram-matrix
+formulation of Section~\ref{ch63-universal} is a special case of
+positive-semidefinite matrix completion; the stress-matrix certificates
+are dual certificates for uniqueness of the completion, a viewpoint
+that links rigidity to the modern theory of compressed sensing and
+low-rank matrix recovery.
+\item \textbf{Crystallography and powder diffraction.} Structure
+solution from powder data requires a globally rigid connectivity
+graph on the atoms: once the graph is fixed by symmetry, the theory of
+Chapter~\ref{chapter-62-rigidity-symmetric-frameworks} decides which
+lattice and point-group symmetries allow a unique reconstruction from
+the measured peaks.
+\end{enumerate}
+
+\section{Exercises}
+\label{ch63-exercises}
+
+\begin{enumerate}
+\item Show that global rigidity implies rigidity: if \((G,q)\) is any
+realization with the same edge lengths as \((G,p)\), then an isometric
+copy of \((G,q)\) realizes the edge lengths, so uniqueness forces
+flexes to be trivial.
+\item Prove that in dimension \(d = 1\) a graph is generically globally
+rigid if and only if it is connected, and relate this to
+Theorem~\ref{ch63-thm-henrickson} (the \((d+1) = 2\) condition becomes
+2-edge-connectedness, which coincides with redundant rigidity on a
+path).
+\item Show that the graph \(K_4\) minus an edge of
+Figure~\ref{ch63-fig-not-globally-rigid} is rigid but not redundantly
+rigid, and that \(K_4\) itself is globally rigid in the plane.
+\item Prove that every globally rigid framework in \(\mathbb{R}^d\)
+has at least \(\binom{d+1}{2} + d\) edges, and deduce the
+edge-count lower bound of a redundantly rigid graph.
+\item Exhibit a \(3\)-connected, rigid, but \emph{not} redundantly rigid
+planar graph, and show directly (by flipping a component about a cut
+pair) that it is not globally rigid.
+\item Compute an equilibrium stress for the two triangles sharing an
+edge of Figure~\ref{ch63-fig-not-globally-rigid} and show that its
+stress matrix is indefinite, thereby explaining why
+Theorem~\ref{ch63-thm-connelly} does not apply.
+\item Let \(G\) be a \(3\)-connected graph on \(n\) vertices with \(m =
+3n - 6\) edges (a planar rigid framework). Show that \(G\) is globally
+rigid, by using the fact that the only redundantly rigid,
+\(3\)-connected graphs on \(n\) vertices and \(3n-6\) edges are
+maximal planar graphs.
+\item Show that universal rigidity implies global rigidity, and that
+super stability implies rigidity: exhibit the equilibrium stress that
+blocks every infinitesimal flex of a super stable framework.
+\item Let \(G\) be a \(K_4\) subgraph of a globally rigid graph. Show
+that the two frameworks of Figure~\ref{ch63-fig-not-globally-rigid}
+cannot both appear as subframeworks of a single generically globally
+rigid realization.
+\item Formulate the sensor-network localization problem of
+Section~\ref{ch63-applications} as the SDP of
+Theorem~\ref{ch63-thm-universal}, and explain why the dual optimal
+solution is a stress certificate when the network is globally rigid.
+\end{enumerate}
+
+\section{References}
+\label{ch63-references}
+
+\begin{enumerate}
+\item A.~Hendrickson. Conditions for unique graph realizations.
+\emph{SIAM Journal on Computing}, 1992.
+\item R.~Connelly. Rigidity. In \emph{Handbook of Convex Geometry},
+North-Holland, 1993.
+\item B.~Jackson and T.~Jord\'an. Connected rigidity matroids and unique
+realizations of graphs. \emph{Journal of Combinatorial Theory, Series
+B}, 2005.
+\item S.~J.~Gortler, A.~D.~Healy, and D.~P.~Thurston. Characterizing
+generic global rigidity. \emph{American Journal of Mathematics}, 2010.
+\item S.~J.~Gortler and D.~P.~Thurston. Characterizing the universal
+rigidity of generic frameworks. \emph{Discrete \& Computational
+Geometry}, 2015.
+\item A.~Y.~Alfakih. Graph rigidity via Euclidean distance matrices.
+\emph{Linear Algebra and its Applications}, 2007.
+\item R.~Connelly, S.~J.~Gortler, and L.~Theran. Generically globally
+rigid graphs have generic globally rigid frameworks.
+\emph{Journal of Combinatorial Theory, Series B}, 2019.
+\item B.~Jackson, T.~Jord\'an, and Z.~Szabadka. Globally rigid pairs of
+graphs. \emph{Journal of Combinatorial Theory, Series B}, 2006.
+\item G.~M.~Crippen and T.~F.~Havel. \emph{Distance Geometry and
+Molecular Conformation}. Wiley, 1988.
+\item A.~M.-C.~So and Y.~Ye. Theory of semidefinite programming for
+sensor network localization. \emph{Mathematical Programming}, 2007.
+\item J.~E.~Graver, B.~Servatius, and H.~Servatius.
+\emph{Combinatorial Rigidity}. Graduate Studies in Mathematics,
+American Mathematical Society, 1993.
+\item I.~J.~Schoenberg. Remarks to Maurice Fr\'echet's article ``Sur la
+d\'efinition axiomatique d'une classe d'espaces distanci\'es
+vectoriellement applicable sur l'espace de Hilbert''. \emph{Annals of
+Mathematics}, 1935.
+\end{enumerate}

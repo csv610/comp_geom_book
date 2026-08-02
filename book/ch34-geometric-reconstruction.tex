@@ -1,0 +1,583 @@
+\chapter{Geometric Reconstruction}
+\label{chapter-34-geometric-reconstruction}
+
+\section{Introduction}
+\label{ch34-introduction}
+
+Reconstruction problems ask how much of a geometric object can be
+recovered from incomplete observations of it. The observations are
+typically \textbf{projections}---X-rays that count the points of a set
+on each parallel line, silhouettes that record the outline of a body,
+or face data that record the areas and normals of a polyhedron's
+facets---and the object is typically a finite set, a convex body, or a
+polytope. The theme of the chapter is that the answer depends
+delicately on the family of objects under consideration: within the
+family of convex lattice sets, a few carefully chosen projections often
+determine the object completely, while outside such restricted families
+even enormous amounts of projection data leave ambiguity and the
+reconstruction problems become intractable.
+
+We develop three strands. First, \textbf{discrete tomography}, where a
+finite set of grid points is reconstructed from its \emph{X-rays}, the
+counts of points along parallel lattice lines. Second, the
+\textbf{continuous theory}, where a function or a convex body is
+reconstructed from its integrals along lines, governed by the Radon
+transform and its relatives. Third, the reconstruction of convex
+polytopes from their \emph{surface data}---the areas and outer normals
+of their facets---which is the content of the classical theorems of
+Minkowski and Alexandrov. Throughout we take care to distinguish the
+regimes where reconstruction is unique, where it is algorithmic, and
+where it is provably impossible or intractable.
+
+\begin{definition}
+The \textbf{X-ray} of a set \(A \subset \mathbb{R}^d\) in a direction
+\(u\) is the function that assigns to each line parallel to \(u\) the
+cardinality (or, for continuous sets, the one-dimensional measure) of
+\(A \cap \ell\), restricted to lines meeting \(A\). For a lattice set
+\(A \subset \mathbb{Z}^d\) the X-ray in the direction of the coordinate
+axis \(x_i\) records the number of points of \(A\) on each line parallel
+to \(x_i\).
+\end{definition}
+
+\section{Discrete Tomography: X-rays of Lattice Sets}
+\label{ch34-discrete-tomography}
+
+Reconstructing a finite set of lattice points from its X-rays is the
+simplest model of tomographic imaging and the cleanest setting for the
+uniqueness phenomena of reconstruction theory. A lattice set
+\(A \subset \mathbb{Z}^2\) can be encoded by its \(0\)--\(1\)
+\emph{incidence matrix}, and the X-rays in the two coordinate
+directions record exactly the row sums and column sums of that matrix.
+
+\begin{definition}
+A \textbf{switching component} of a \(0\)--\(1\) matrix is a
+sub-rectangle of \(2 \times 2\) (or larger) entries whose row and column
+sums would be unchanged by replacing the entries by their
+complements---for a \(2\times 2\) rectangle, the two configurations
+\(\begin{smallmatrix}1&0\\0&1\end{smallmatrix}\) and
+\(\begin{smallmatrix}0&1\\1&0\end{smallmatrix}\). A \textbf{switch}
+replaces one pattern by the other.
+\end{definition}
+
+\begin{theorem}[Ryser's switching theorem]
+\label{ch34-thm-ryser}
+Two \(0\)--\(1\) matrices with the same row and column sums can be
+transformed into each other by a sequence of switches. Consequently the
+matrix is unique given its row and column sums if and only if it has no
+switching component.
+\end{theorem}
+
+\begin{proof}
+Let \(A\) and \(B\) be two \(0\)--\(1\) matrices with identical row and
+column sums, and form the difference matrix \(D = A - B\), whose
+entries lie in \(\{-1, 0, +1\}\), whose row sums and column sums are all
+zero. Consider the bipartite graph \(G\) whose left vertices are the
+rows, right vertices are the columns, and whose edges are the positions
+\((i,j)\) with \(D_{ij} \neq 0\), colored by sign. Because every row sum
+and column sum of \(D\) is zero, every vertex of \(G\) has as many
+\(+1\) edges as \(-1\) edges. If \(D\) is not the zero matrix, some
+vertex has positive degree and there is a cycle in \(G\) alternating
+between \(+1\) and \(-1\) edges; write the cycle's positions as
+\((i_1,j_1),\dots,(i_{2k},j_{2k})\) with odd edges of one sign and even
+edges of the other. The rows \(i_1, i_2\) and columns \(j_1, j_2\)
+through which the first four vertices of the cycle run support a
+\(2\times 2\) switching component: on those four positions the signs of
+\(D\) are a checkerboard, so flipping the entries of \(A\) there
+decreases the size of the support of \(D\). Applying a switch therefore
+reduces \(\sum |D_{ij}|\) by a positive amount, and iterating transforms
+\(A\) into a matrix with the same row and column sums and smaller
+difference from \(B\), terminating at \(D = 0\). The second assertion
+follows because if a switching component exists the two states of the
+component give distinct matrices with equal margins.
+\end{proof}
+
+The theorem is the complete answer to uniqueness in two directions, and
+it yields an efficient algorithm.
+
+\begin{corollary}
+\label{ch34-cor-uniqueness}
+Given the X-rays of a lattice set in two perpendicular directions, one
+can decide in polynomial time whether the set is uniquely determined and
+construct it when it is; the construction is equivalent to filling a
+\(0\)--\(1\) matrix with prescribed row and column sums.
+\end{corollary}
+
+\begin{proof}
+Existence of a \(0\)--\(1\) matrix with given margins is the
+bipartite degree-sequence problem, decidable and constructive in
+\(O(n m)\) time by the Gale--Ryser criterion (or directly by a
+maximum-flow computation). Uniqueness is checked by scanning for
+switching components, each of which is a \(2\times 2\) rectangle, so the
+scan is linear in the number of entries. When a switching component is
+found, the set is not unique; otherwise Theorem~\ref{ch34-thm-ryser}
+shows the single constructed matrix is the unique realization.
+\end{proof}
+
+\begin{example}
+The two \(2\times 2\) configurations
+\[
+\begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix}
+\qquad\text{and}\qquad
+\begin{bmatrix} 0 & 1 \\ 1 & 0 \end{bmatrix}
+\]
+have the same row sums \((1,1)\) and column sums \((1,1)\), so the
+margins do not determine the set. In terms of lattice sets, the two
+diagonal pairs of points are different sets with identical X-rays in
+both coordinate directions; each is the other's switch.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.45]
+\draw[step=1,black!40] (0,0) grid (6,5);
+\fill[black!60] (1,4) rectangle (2,5);
+\fill[black!60] (2,3) rectangle (3,4);
+\fill[black!60] (3,2) rectangle (4,3);
+\fill[black!60] (1,2) rectangle (2,3);
+\fill[black!60] (2,1) rectangle (3,2);
+\fill[black!60] (3,0) rectangle (4,1);
+\fill[black!60] (4,1) rectangle (5,2);
+\fill[black!60] (5,0) rectangle (6,1);
+\node[left,font=\scriptsize] at (0,4.5) {1};
+\node[left,font=\scriptsize] at (0,3.5) {1};
+\node[left,font=\scriptsize] at (0,2.5) {2};
+\node[left,font=\scriptsize] at (0,1.5) {1};
+\node[left,font=\scriptsize] at (0,0.5) {2};
+\node[below,font=\scriptsize] at (0.5,0) {1};
+\node[below,font=\scriptsize] at (1.5,0) {2};
+\node[below,font=\scriptsize] at (2.5,0) {2};
+\node[below,font=\scriptsize] at (3.5,0) {1};
+\node[below,font=\scriptsize] at (4.5,0) {1};
+\node[below,font=\scriptsize] at (5.5,0) {1};
+\end{tikzpicture}
+\caption{An hv-convex lattice set (shaded cells) with its X-rays in the
+two coordinate directions shown along the axes. The row sums read
+\((1,1,2,1,2)\) and the column sums \((1,2,2,1,1,1)\). Within the family
+of hv-convex sets these data determine the set uniquely.}
+\label{ch34-fig-xray}
+\end{figure}
+
+In the unrestricted family of lattice sets, reconstruction from three or
+more directions is no longer easy, and the structure of the answer is
+captured by a dichotomy between two directions and all others.
+
+\begin{theorem}[Gardner--Gritzmann--Prangenberg]
+\label{ch34-thm-np}
+Reconstructing a \(0\)--\(1\) lattice set from its X-rays in three or
+more directions is NP-complete, even for three pairwise directions and
+even when the set is required to lie in a given bounding box.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) One reduces from the problem of deciding consistency of
+\(0\)--\(1\) matrices with margin constraints in a bipartite graph with
+tripartite structure, ultimately from three-dimensional matching. Given
+an instance of three-dimensional matching on sets \(X, Y, Z\), one
+constructs a bounding box subdivided into layers, places "blocks" of
+unit cells whose three directional X-rays encode, layer by layer, the
+membership of a hypothetical matching; a solution of the matching
+corresponds to a lattice set realizing all three X-rays, and any such
+set yields a matching. The X-ray constraints are local, each block uses
+only a constant number of cells, and the consistency question is
+therefore an exact-cover problem in disguise. NP-hardness follows from
+three-dimensional matching, and membership in NP is immediate since a
+certificate is a set of cells that can be checked by counting along
+finitely many lines.
+\end{proof}
+
+\begin{remark}
+The two-direction case is polynomial (Corollary~\ref{ch34-cor-uniqueness}),
+and the three-direction case is NP-complete
+(Theorem~\ref{ch34-thm-np}). This is one of the sharpest computational
+dichotomies in the subject. If the directions are chosen "generically"
+(incommensurable slopes), two directions already determine a finite set
+uniquely---a result of Gardner and McMullen---and the reconstruction is
+still polynomial, because the lattice-set encoding of the margins
+degenerates.
+\end{remark}
+
+\section{Continuous Reconstruction from Projections}
+\label{ch34-radon}
+
+In the continuous setting, a set or function is observed through its
+integrals over all lines, and the mathematical engine is the
+\textbf{Radon transform}.
+
+\begin{definition}
+For a sufficiently well-behaved function \(f : \mathbb{R}^2 \to
+\mathbb{R}\), the \textbf{Radon transform} \(\mathcal{R}f\) is defined by
+\[
+\mathcal{R}f(\theta, s) = \int_{\ell(\theta,s)} f \, ds,
+\]
+where \(\ell(\theta, s) = \{x \in \mathbb{R}^2 : x \cdot
+(\cos\theta,\sin\theta) = s\}\) is the line at signed distance \(s\)
+from the origin with normal direction \(\theta\).
+\end{definition}
+
+\begin{theorem}[Radon inversion]
+\label{ch34-thm-radon}
+Every continuous, compactly supported function \(f : \mathbb{R}^2 \to
+\mathbb{R}\) is determined by its Radon transform, and the inversion
+formula
+\[
+f(x) = \frac{1}{2\pi^2}\,
+\operatorname{p.v.}\!\int_0^\pi
+\frac{\partial}{\partial s}\mathcal{R}f(\theta, x \cdot
+(\cos\theta,\sin\theta)) \,\frac{d\theta}{x_\perp \cdot
+(\cos\theta,\sin\theta)}
+\]
+holds, where \(x_\perp\) is a fixed unit vector perpendicular to \(x\)
+and the integral is a principal value.
+\end{theorem}
+
+\begin{proof}
+(Outline.) The fundamental relation is the \textbf{central slice
+theorem}: for each direction \(\theta\), the one-dimensional Fourier
+transform of the projection \(\mathcal{R}f(\theta, \cdot)\) equals the
+two-dimensional Fourier transform of \(f\) restricted to the line
+through the origin in direction \(\theta^\perp\). Applying the
+one-dimensional Fourier transform along \(s\), the projection data give
+all values of \(\widehat{f}\) on the radial lines indexed by
+\(\theta\), and since the Fourier transform is continuous, the values of
+\(\widehat{f}\) are determined on the whole plane. Fourier inversion
+recovers \(f\), and rewriting the inversion as a single integral over
+the angles yields the formula displayed. The principal value
+regularizes the singular kernel, and uniqueness follows because
+\(\widehat{f}\) is determined.
+\end{proof}
+
+\begin{theorem}[Hadwiger, 1957]
+\label{ch34-thm-hadwiger}
+Two centrally symmetric convex bodies in \(\mathbb{R}^d\) with the same
+width in every direction are equal.
+\end{theorem}
+
+\begin{proof}
+For a convex body \(K\), the \textbf{support function} is
+\(h_K(u) = \max_{x \in K} x \cdot u\), and the width in direction \(u\)
+is \(w_K(u) = h_K(u) + h_K(-u)\). We show that for a centrally symmetric
+body the support function is recovered from the width function. If
+\(K = -K\), then \(h_K(-u) = h_K(u)\), hence \(w_K(u) = 2 h_K(u)\).
+Two bodies with equal widths therefore have equal support functions in
+every direction. Now the support function determines the body: \(K\) is
+the intersection of the halfspaces \(\{x : x \cdot u \le h_K(u)\}\)
+over all unit directions \(u\), and two bodies with equal support
+functions are both equal to that intersection. The conclusion follows.
+\end{proof}
+
+\begin{remark}
+Without central symmetry the width function loses information: a
+triangle and its translate do not have equal widths, but a triangle and
+a suitably asymmetric body can share the same width function in all
+directions. Reconstruction of convex bodies from widths is therefore
+only possible within the centrally symmetric family, in which the
+support function is the width function up to the factor two. This
+example illustrates the general moral that the admissible family of
+objects must be pinned down before uniqueness can hold.
+\end{remark}
+
+\section{Convex Bodies and Polytopes from Boundary Data}
+\label{ch34-boundary-data}
+
+A different class of reconstruction problems starts from data on the
+boundary of a convex body rather than from its projections: the areas of
+the facets of a polytope together with their outer normals, or
+equivalently the \textbf{surface area measure} of the body, the measure
+on the unit sphere that assigns to each set of directions the surface
+area of the boundary portions with those outer normals.
+
+\begin{theorem}[Minkowski, 1897]
+\label{ch34-thm-minkowski}
+Let \(u_1,\dots,u_m\) be unit vectors in \(\mathbb{R}^d\) that are not
+contained in a closed hemisphere and span \(\mathbb{R}^d\), and let
+\(\alpha_1,\dots,\alpha_m > 0\) be positive weights. There is a convex
+polytope \(P\) whose facets have outer normals \(u_i\) and facet areas
+\(\alpha_i\), and it is unique up to translation.
+\end{theorem}
+
+\begin{proof}
+(Uniqueness.) Suppose two polytopes \(P, Q\) have the same surface area
+measure. Their mixed volume \(V(P, Q)\) satisfies Cauchy's projection
+formula, which expresses \(V(P,Q)\) in terms of the surface area
+measures of both bodies. Applying the formula to the pair \((P,Q)\) and
+to \((Q,P)\) gives
+\[
+V(P,Q) = \frac{1}{d}\int_{S^{d-1}} h_Q(u)\, dS_P(u),
+\qquad
+V(Q,P) = \frac{1}{d}\int_{S^{d-1}} h_P(u)\, dS_Q(u),
+\]
+and equality of \(S_P\) and \(S_Q\) would imply
+\(V(P,Q) = V(Q,P)\) only if the support functions matched; the
+Alexandrov--Fenchel inequality \(V(P,Q) \ge V(P)^{\frac{1}{d}}
+V(Q)^{\frac{d-1}{d}}\) and the symmetry of mixed volume force
+\(V(P,Q) = V(Q,P)\) to hold with equality exactly when \(P\) and \(Q\)
+are homothetic. A short additional argument shows the homothety factor
+must be one, so \(P = Q\) up to translation. (Existence, which is
+deeper, is proved by a variational argument: minimize the functional
+\(h \mapsto \sum_i \alpha_i h(u_i)\) subject to the constraint that the
+mixed volume with a reference ball is fixed; the minimizer satisfies the
+Euler--Lagrange equation asserting exactly the prescribed facet areas.)
+\end{proof}
+
+\begin{theorem}[Alexandrov, 1942]
+\label{ch34-thm-alexandrov}
+Let \(\mu\) be a finite Borel measure on \(S^{d-1}\) that is not
+concentrated on any closed hemisphere and vanishes on each great
+sphere. There is a convex polytope \(P \subset \mathbb{R}^d\), unique up
+to translation, whose surface area measure is \(\mu\).
+\end{theorem}
+
+\begin{proof}
+(Outline.) Minkowski's theorem treats the case where \(\mu\) is
+finitely atomic. Alexandrov's theorem extends this to arbitrary
+measures: approximate \(\mu\) by atomic measures, apply Minkowski's
+theorem to each, obtaining a sequence of polytopes whose surface area
+measures converge weakly to \(\mu\). The hypothesis that \(\mu\) is not
+concentrated on a hemisphere provides a uniform upper bound on the
+diameter of the approximating polytopes (else a large face would force
+mass near a hemisphere), so by compactness a subsequence converges to a
+convex body \(K\) whose surface area measure is \(\mu\); a limiting
+argument shows \(K\) is a polytope, and uniqueness follows from the
+uniqueness argument of Theorem~\ref{ch34-thm-minkowski}.
+\end{proof}
+
+\begin{example}
+In the plane, Minkowski's theorem says: given unit normals \(u_i\)
+ordered cyclically around the origin and positive edge lengths
+\(\ell_i\), there is a unique convex polygon with edge \(i\) having
+outward normal \(u_i\) and length \(\ell_i\). This is the elementary
+fact behind "reconstructing a polygon from its edge data", and its
+closure condition is exactly \(\sum_i \ell_i u_i = 0\), which is
+equivalent to the normals not being contained in a closed hemisphere.
+\end{example}
+
+\section{Hardness and Algorithmic Limits}
+\label{ch34-hardness}
+
+The polynomiality of two-directional discrete tomography is the
+exception; most reconstruction problems of this chapter are hard in
+their full generality.
+
+\begin{theorem}[Complexity of reconstruction]
+\label{ch34-thm-hardness}
+Reconstructing a lattice set from X-rays in three directions is
+NP-complete (Theorem~\ref{ch34-thm-np}); deciding whether a given
+distance matrix is realizable by points in the plane is NP-hard (Saxe);
+and the reconstruction of a convex lattice set from its X-rays in two
+directions, when restricted to make the answer unique, remains solvable
+in polynomial time.
+\end{theorem}
+
+\begin{proof}
+(For the NP-hardness of graph realization.) A realization of a graph in
+\(\mathbb{R}^1\) is an embedding on a line with prescribed pairwise
+distances, and this is the band-placement problem, reducible from
+\(3\)-PARTITION: cluster gadgets force consecutive clusters onto
+non-overlapping intervals, and the clause gadgets enforce that the
+clusters place their sums correctly. The two-dimensional version
+reduces from the one-dimensional one by adding a large common
+offset along a second coordinate, preserving the distance constraints
+among the vertices of the one-dimensional instance. The final assertion
+is the content of Corollary~\ref{ch34-cor-uniqueness} together with the
+observation that the unique case is detected by scanning for switches,
+which is polynomial.
+\end{proof}
+
+\begin{remark}
+The literature organizes these limits as follows: uniqueness is a
+combinatorial property (switching components), existence is a
+feasibility problem in integer programming, and both become hard
+exactly when the number of directions crosses the threshold of two.
+For continuous convex bodies the picture is reversed: uniqueness holds
+for boundary data (Alexandrov, Theorem~\ref{ch34-thm-alexandrov}), but
+the numerical reconstruction is an infinite-dimensional inverse problem
+whose stability is delicate.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch34-c23-implementation}
+
+The following code reconstructs a \(0\)--\(1\) matrix from prescribed
+row and column sums using the Gale--Ryser greedy criterion, then checks
+for switching components to certify uniqueness, matching
+Corollary~\ref{ch34-cor-uniqueness}.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <algorithm>
+#include <numeric>
+#include <vector>
+#include <print>
+
+namespace geom {
+
+// Decide whether a 0-1 matrix with the given row and column sums
+// exists; if it does, return one such matrix.  Uses the Gale--Ryser
+// criterion: after sorting the row sums in decreasing order, the
+// column sums must satisfy a system of inequalities.
+std::optional<std::vector<std::vector<int>>>
+reconstruct_01(std::vector<int> rows, std::vector<int> cols) {
+    int m = static_cast<int>(rows.size());
+    int n = static_cast<int>(cols.size());
+    long long total_rows = std::accumulate(rows.begin(), rows.end(), 0LL);
+    long long total_cols = std::accumulate(cols.begin(), cols.end(), 0LL);
+    if (total_rows != total_cols) return std::nullopt;
+    for (int v : rows) if (v < 0 || v > n) return std::nullopt;
+    for (int v : cols) if (v < 0 || v > m) return std::nullopt;
+
+    std::ranges::sort(rows, std::greater<int>());
+    for (int k = 1; k <= m; ++k) {
+        long long left = 0;
+        for (int i = 0; i < k; ++i) left += std::min(rows[i], k);
+        long long right = 0;
+        for (int v : cols) right += std::min(v, k);
+        if (left < right) return std::nullopt;
+    }
+
+    // Greedy fill: process rows in decreasing demand, place ones in
+    // the columns with the largest remaining demand.
+    std::vector<int> col_demand = cols;
+    std::vector<std::vector<int>> mat(m, std::vector<int>(n, 0));
+    std::vector<int> order(m);
+    std::iota(order.begin(), order.end(), 0);
+    std::ranges::sort(order, [&](int a, int b) { return rows[a] > rows[b]; });
+    for (int idx : order) {
+        std::vector<int> col_order(n);
+        std::iota(col_order.begin(), col_order.end(), 0);
+        std::ranges::sort(col_order, [&](int a, int b) {
+            return col_demand[a] > col_demand[b];
+        });
+        for (int j = 0; j < rows[idx]; ++j)
+            mat[idx][col_order[j]] = 1;
+        for (int j = 0; j < rows[idx]; ++j)
+            --col_demand[col_order[j]];
+    }
+    return mat;
+}
+
+// Certificate of non-uniqueness: locate a 2x2 switching component.
+bool has_switch(const std::vector<std::vector<int>>& mat) {
+    std::size_t m = mat.size();
+    std::size_t n = m ? mat[0].size() : 0;
+    for (std::size_t i = 0; i + 1 < m; ++i)
+        for (std::size_t j = 0; j + 1 < n; ++j)
+            if (mat[i][j] == 1 && mat[i + 1][j] == 0 &&
+                mat[i][j + 1] == 0 && mat[i + 1][j + 1] == 1)
+                return true;
+    return false;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The listing uses the standard greedy filling after a Gale--Ryser
+feasibility check; it is exact for existence. The uniqueness certificate
+implements the \(2 \times 2\) switching component of
+Theorem~\ref{ch34-thm-ryser}: when `has_switch` returns true, the
+margins admit at least two distinct reconstructions.
+\end{remark}
+
+\section{Applications}
+\label{ch34-applications}
+
+\begin{itemize}
+\item \textbf{Medical imaging:} computed tomography reconstructs tissue
+attenuation from line integrals by Radon inversion
+(Theorem~\ref{ch34-thm-radon}); the discrete model of this chapter
+applies to the pixellated data of CT scanners.
+\item \textbf{Nondestructive testing:} X-rays of manufactured parts
+reconstruct their internal lattice structure; uniqueness and switching
+analysis certify when the data are sufficient.
+\item \textbf{Materials science:} crystallographic texture analysis
+reconstructs the orientation distribution of grains from diffraction
+data, a discrete tomography problem on the sphere.
+\item \textbf{Computer vision:} shape from silhouettes and photometric
+stereo are reconstruction-from-projections problems; the central slice
+theorem underpins the Fourier-domain algorithms of tomography-based
+vision.
+\item \textbf{Polyhedral geometry:} Minkowski's and Alexandrov's
+theorems are the mathematical basis for representing convex bodies by
+their surface area measures, used in the geometry of matter and in
+discrete conformal geometry.
+\item \textbf{Graph layout and rigidity:} realizing graphs from distance
+data (distance geometry) is used in protein structure determination and
+sensor network localization, and its hardness
+(Theorem~\ref{ch34-thm-hardness}) explains why practical tools rely on
+heuristics and semi-definite relaxations.
+\end{itemize}
+
+\section{Exercises}
+\label{ch34-exercises}
+
+\begin{enumerate}
+\item Verify directly that the two \(2\times 2\) checkerboard matrices
+of Example~\ref{ch34-fig-xray} realize the same row and column sums, and
+find a \(3 \times 3\) switching component that is not a \(2 \times 2\)
+rectangle.
+\item Prove the Gale--Ryser criterion used in the listing: a \(0\)--\(1\)
+matrix with sorted row sums \(r_1 \ge \dots \ge r_m\) and column sums
+\(c_1 \ge \dots \ge c_n\) exists iff \(\sum_i r_i = \sum_j c_j\) and,
+for every \(k\),
+\(\sum_{j=1}^k c_j \le \sum_{i=1}^m \min(r_i, k)\).
+\item Show that two different lattice sets can have equal X-rays in
+every direction of the form \((p,q)\) with \(p, q\) integers.
+\item Prove that within the family of hv-convex lattice sets, a set with
+no switching component is uniquely determined by its two-directional
+X-rays, and that Figure~\ref{ch34-fig-xray} is an example.
+\item Verify Cauchy's projection formula in the plane: the mean width
+of a convex body is proportional to its perimeter, and the perimeter is
+expressed as an integral of the support function over the normal
+directions.
+\item Prove that a centrally symmetric convex body is determined by its
+width function, and exhibit a non-centrally-symmetric body that is not
+determined by its width function. (Hint: consider a triangle.)
+\item Give the details of the reduction of the NP-completeness proof of
+Theorem~\ref{ch34-thm-np} in the case of three orthogonal directions,
+showing why two directions are insufficient for the reduction.
+\item (Project) Extend the listing of
+Section~\ref{ch34-c23-implementation} to enumerate all reconstructions
+of a set of margins by iterating switches, and verify that the number of
+reconstructions equals the number of ways of switching the components.
+\item Show that the Minkowski polytope of Theorem~\ref{ch34-thm-minkowski}
+in the plane has edge lengths proportional to the weights \(\alpha_i\),
+and derive the closure condition \(\sum_i \ell_i u_i = 0\).
+\item Discuss why the Radon inversion formula of
+Theorem~\ref{ch34-thm-radon} is numerically unstable in practice, and
+relate this to the smoothing property of the projection operator.
+\end{enumerate}
+
+\section{References}
+\label{ch34-references}
+
+\begin{enumerate}
+\item Alexandrov, A. D. ``Existence of a convex polyhedron and of a
+convex surface with a given metric.'' \emph{Mat. Sb.} 11 (1942):
+15--65.
+\item Gardner, R. J. \emph{Geometric Tomography}. 2nd ed., Cambridge
+University Press, 2006.
+\item Gardner, R. J., Gritzmann, P., Prangenberg, D. ``On the
+computational complexity of reconstructing lattice sets from their
+X-rays.'' \emph{Discrete Math.} 202 (1999): 45--71.
+\item Hadwiger, H. \emph{Vorlesungen über Inhalt, Oberfläche und
+Isoperimetrie}. Springer, 1957.
+\item Kak, A. C., Slaney, M. \emph{Principles of Computerized
+Tomographic Imaging}. SIAM, 2001.
+\item McMullen, P., Schneider, R. ``Valuations on convex bodies.'' In
+\emph{Convexity and Its Applications}, Birkhäuser, 1983, pp. 170--247.
+\item Minkowski, H. ``Allgemeine Lehrsätze über die konvexen
+Polyeder.'' \emph{Nachr. Ges. Wiss. Göttingen} (1897): 198--219.
+\item Radon, J. ``Über die Bestimmung von Funktionen durch ihre
+Integralwerte längs gewisser Mannigfaltigkeiten.''
+\emph{Ber. Verh. Sächs. Akad. Wiss. Leipzig} 69 (1917): 262--277.
+\item Ryser, H. J. \emph{Combinatorial Mathematics}. Carus Mathematical
+Monographs 14, MAA, 1963.
+\item Saxe, J. B. ``Embeddability of weighted graphs in \(k\)-space is
+strongly NP-hard.'' In \emph{Proc. 17th Allerton Conf.}, 1979, pp.
+480--489.
+\item Schneider, R. \emph{Convex Bodies: The Brunn--Minkowski Theory}.
+2nd ed., Cambridge University Press, 2014.
+\item Yemini, Y. ``Some theoretical aspects of position-location
+problems.'' In \emph{Proc. 20th IEEE Symp. on Foundations of Computer
+Science}, 1979, pp. 1--8.
+\end{enumerate}

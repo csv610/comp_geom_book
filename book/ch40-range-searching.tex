@@ -1,0 +1,664 @@
+\chapter{Range Searching}
+\label{chapter-40-range-searching}
+
+\section{Introduction}
+\label{ch40-introduction}
+
+\textbf{Range searching} is the problem of preprocessing a finite set
+\(P \subset \mathbb{R}^d\) so that queries of the following form can be
+answered quickly: given a geometric region \(r\) from some family
+\(\mathcal{R}\) of \emph{ranges} (axis-parallel boxes, halfspaces,
+simplices, balls, or arbitrary polytopes), report or count the points of
+\(P\) that lie inside \(r\). The two most common query types are
+\textbf{reporting} (return all points \(p \in P \cap r\)) and
+\textbf{counting} (return \(|P \cap r|\)); a third type, \textbf{emptiness},
+asks only whether \(P \cap r = \emptyset\).
+
+The subject is one of the cornerstones of computational geometry, both
+because it is a clean arena in which the tradeoff between storage and
+query time can be studied in depth, and because a host of other problems
+reduce to it. Point location, ray shooting, intersection detection,
+nearest neighbor search, and the stabbing problems of
+Chapter~\ref{chapter-47-epsilon-nets} all use range searching as a
+black box. Two complementary forces shape the theory:
+
+\begin{itemize}
+\item \textbf{Combinatorial structure.} For orthogonal ranges (boxes),
+  balanced search trees on the coordinates give polylogarithmic query
+  times; for halfspace ranges, the answer depends on the sign of
+  determinants and the theory is governed by \emph{cuttings} and
+  \emph{partition trees};
+\item \textbf{Lower bounds.} Chazelle's theorems show that with linear
+  storage, \(\Omega(n^{1-1/d})\) query time is unavoidable for halfspace
+  queries, matching the best partition-tree constructions up to
+  logarithmic factors.
+\end{itemize}
+
+\begin{definition}
+A \textbf{range space} is a pair \((P, \mathcal{R})\) where \(P\) is a
+finite point set and \(\mathcal{R}\) a family of subsets of
+\(\mathbb{R}^d\). A data structure for \((P,\mathcal{R})\) supports
+\textbf{range reporting} queries \(r \mapsto P \cap r\) and
+\textbf{range counting} queries \(r \mapsto |P \cap r|\), for
+\(r \in \mathcal{R}\).
+\end{definition}
+
+Throughout this chapter \(n = |P|\) and \(k = |P \cap r|\) denote the
+input size and the output size; we write \(O(f(n) + k)\) for reporting
+times, since any structure that returns the answer must spend linear
+time in its size.
+
+\section{Orthogonal Range Searching}
+\label{ch40-orthogonal-range-searching}
+
+We first consider \textbf{orthogonal} ranges: axis-parallel boxes
+\(r = [a_1,b_1]\times\dots\times[a_d,b_d]\). This is the oldest and
+most thoroughly understood branch of the subject, and it underlies
+database indexing, where each point is a record and each range is a
+conjunctive query over attribute intervals.
+
+\subsection{kd-Trees}
+\label{ch40-kd-trees}
+
+\begin{definition}
+A \textbf{kd-tree} for a set \(P \subset \mathbb{R}^d\) is a binary
+search tree in which every node \(v\) stores a region
+\(\mathrm{cell}(v)\) (an axis-parallel box) and a point
+\(p(v) \in P\). The root's cell is the bounding box of \(P\). A node
+whose cell contains a single point is a leaf; otherwise, a coordinate
+axis \(x_i\) and a splitting value \(s\) are chosen, the cell is cut by
+the hyperplane \(x_i = s\), and the two halves become the cells of the
+children. The coordinates \(i\) cycle through \(1,\dots,d\) with depth.
+\end{definition}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.85]
+\draw[thin,gray] (0,0) grid (5,4);
+\foreach \p in {(1,1),(1.6,2.8),(2.4,0.9),(3,2.1),(3.4,3.2),(4.3,1.5),(4.1,3.6),(0.6,3.4),(2.8,3.8)}
+  \filldraw[black] \p circle (1.6pt);
+\draw[thick] (2.5,0)--(2.5,4) node[above,font=\scriptsize]{$x_1=2.5$};
+\draw[thick] (0,1.6)--(2.5,1.6);
+\draw[thick] (2.5,2.7)--(5,2.7) node[right,font=\scriptsize]{$x_2=2.7$};
+\draw[thick] (0,3.1)--(2.5,3.1);
+\draw[thick] (3.7,0)--(3.7,2.7) node[above,font=\scriptsize]{$x_1=3.7$};
+\draw[thick] (2.5,3.8)--(5,3.8);
+\end{tikzpicture}
+\caption{A kd-tree partition of nine points in the plane. The splitting
+hyperplanes alternate between the two coordinates; a query box
+intersects only the cells that meet its boundary, which are few.}
+\label{ch40-fig-kd-tree}
+\end{figure}
+
+The query algorithm descends from the root. If the query box \(Q\)
+contains \(\mathrm{cell}(v)\), every point in the subtree of \(v\) is
+reported; if \(Q \cap \mathrm{cell}(v) = \emptyset\), the subtree is
+discarded; otherwise the search recurses into the children.
+
+\begin{theorem}[kd-tree range searching, Bentley 1975]
+\label{ch40-thm-kd-tree}
+A kd-tree for \(n\) points in \(\mathbb{R}^d\) uses \(O(n)\) storage and
+can be built in \(O(n\log n)\) time. An orthogonal range reporting query
+can be answered in \(O(n^{1-1/d} + k)\) time.
+\end{theorem}
+
+\begin{proof}
+Storage and construction time are immediate: each level of the tree
+stores a partition of the points, and the balanced split point can be
+found by median selection in linear time.
+
+It remains to bound the number \(N(n)\) of nodes whose cells
+\textbf{partially intersect} the boundary of \(Q\); every visited node is
+either such a node, a node fully contained in \(Q\), or a node whose
+subtree is entirely reported or entirely discarded. Consider the
+two-dimensional case, \(d = 2\). A cell whose box meets the boundary of
+\(Q\) meets one of the four sides of \(Q\). The sides of \(Q\) are axis
+parallel, so it suffices to bound the number of cells crossed by a
+single axis-parallel line \(\ell\). At the root the plane is split by a
+vertical line; \(\ell\) therefore intersects both children. But at the
+next level the splits are horizontal, so \(\ell\) intersects only one
+cell of each pair of siblings at that depth. Iterating, and noting that
+each level halves the number of points per cell, we get the recurrence
+\(N(n) \le 2 + 2N(n/4)\), whose solution is \(N(n) = O(\sqrt{n})\). The
+four sides of \(Q\) contribute \(O(\sqrt{n})\) partial cells in all, and
+the \(O(n)\) storage gives the claim for \(d = 2\). In dimension \(d\)
+the analogous recurrence is \(N_d(n) \le 2 + 2N_d(n/2^{1/d})\), whose
+solution is \(N_d(n) = O(n^{1-1/d})\).
+\end{proof}
+
+\begin{remark}
+The kd-tree is the prototypical \emph{space-partitioning} structure. Its
+linear storage is its chief advantage; its query time \(n^{1-1/d}\)
+deteriorates with dimension, which motivates the 
+exponential-dependence constructions of Section~\ref{ch40-simplex-range-searching}
+and the high-dimensional techniques of
+Chapter~\ref{chapter-43-nearest-neighbors-high-dimensions}.
+\end{remark}
+
+\subsection{Range Trees}
+\label{ch40-range-trees}
+
+\begin{definition}
+A \textbf{range tree} for \(P \subset \mathbb{R}^d\) is built
+recursively. In dimension \(d = 1\), it is a balanced binary search tree
+on the coordinate values, with the points stored at the leaves. For
+\(d \ge 2\), it is a balanced binary search tree on the first
+coordinate; each node stores, in addition to its points, a range tree
+of dimension \(d-1\) on the remaining coordinates of those points. The
+auxiliary trees are the \emph{canonical} structures.
+\end{definition}
+
+\begin{theorem}[Range tree, Lueker 1978, Willard 1985]
+\label{ch40-thm-range-tree}
+A \(d\)-dimensional range tree for \(n\) points uses
+\(O(n\log^{d-1} n)\) storage and answers an orthogonal range counting
+query in \(O(\log^d n)\) time and a reporting query in
+\(O(\log^d n + k)\) time.
+\end{theorem}
+
+\begin{proof}
+For \(d = 2\), the range tree consists of a balanced tree \(\mathcal{T}\)
+on \(x\), each of whose nodes \(v\) stores the \(y\)-coordinates of the
+points in \(v\)'s subtree in a sorted array \(A_v\). A query box
+\(Q = [a,b]\times[c,e]\) is answered by first locating the \(O(\log n)\)
+nodes of \(\mathcal{T}\) whose subtrees contain exactly the points with
+\(x \in [a,b]\) (the \emph{canonical cover} of the interval \([a,b]\)).
+For each such node \(v\), two binary searches in \(A_v\) isolate the
+points with \(y \in [c,e]\); reporting them costs \(O(\log n)\) per node
+plus the output. The total is \(O(\log^2 n + k)\).
+
+For the storage bound: each point belongs to the \(x\)-subtrees of the
+\(O(\log n)\) ancestors of its leaf, hence to \(O(\log n)\) arrays, so
+the total size is \(O(n \log n)\). For \(d > 2\) the recursion on the
+dimension replaces the array \(A_v\) by a \((d-1)\)-dimensional range
+tree, multiplying the storage and the query time by an extra
+\(\log n\) factor at each level of the dimension recursion.
+\end{proof}
+
+\subsection{Fractional Cascading}
+\label{ch40-fractional-cascading}
+
+The \(\log^d n\) query time hides an avoidable factor: the second binary
+search inside every canonical node repeats comparable work. The
+technique of \textbf{fractional cascading} (Chazelle and Guibas)
+removes it.
+
+\begin{theorem}[Fractional cascading, Chazelle--Guibas 1986]
+\label{ch40-thm-fractional-cascading}
+For every \(d \ge 2\), a \(d\)-dimensional range tree can be augmented
+so that an orthogonal range query is answered in \(O(\log^{d-1} n + k)\)
+time while preserving the \(O(n\log^{d-1}n)\) storage bound.
+\end{theorem}
+
+\begin{proof}
+For \(d = 2\), the idea is to make the sorted arrays \(A_v\) along a
+root-to-leaf path \emph{cascade}. Each element of \(A_v\) stores a
+pointer to the largest element of the child array below it; then, having
+located the position of the query's lower bound \(c\) in the root array,
+the position in every child array along the path is found by following
+one pointer plus a constant number of steps of local search. The search
+cost is therefore \(O(\log n)\) for the first array plus \(O(1)\) per
+canonical node, for \(O(\log n + k)\) total in the plane. Stacking the
+trick on the dimension recursion yields the claimed bound for \(d > 2\).
+\end{proof}
+
+\begin{example}
+Let \(P\) be the records of a population database: each point is
+\((\text{age}, \text{income}, \text{height})\) and a query asks for all
+records with \(\text{age} \in [30,40]\), \(\text{income} \in
+[40k,80k]\), \(\text{height} \in [160,190]\). A three-dimensional range
+tree with cascading answers in \(O(\log^2 n + k)\) time.
+\end{example}
+
+\subsection{Offline Dominance Queries}
+\label{ch40-offline}
+
+When all queries are known in advance, \emph{offline} algorithms beat
+the online bounds. A query is a \textbf{dominance} query if the range
+is an orthant \((-\infty,a_1]\times\dots\times(-\infty,a_d]\).
+
+\begin{theorem}[Offline dominance counting]
+\label{ch40-thm-offline}
+Given \(n\) points and \(m\) dominance queries in \(\mathbb{R}^d\), all
+\(m\) answers can be computed in \(O((n+m)\log^{d-1}(n+m))\) time.
+\end{theorem}
+
+\begin{proof}
+For \(d = 1\) this is a single merge of the two sorted orders. For
+\(d > 1\), sort the queries and points by their first coordinate, sweep
+a plane \(x_1 = t\), and maintain the points already swept in a
+\((d-1)\)-dimensional structure; each query becomes a
+\((d-1)\)-dimensional dominance query. The claim follows by induction,
+each level costing one merge and a factor \(\log(n+m)\) for the
+\((d-1)\)-dimensional answer per query.
+\end{proof}
+
+\section{Halfspace Range Searching}
+\label{ch40-halfspace-range-searching}
+
+Orthogonal ranges admit polylogarithmic queries because boxes are
+decomposable into a constant number of orthants. Halfspaces do not have
+this property, and the combinatorial heart of the problem shifts from
+sorted sequences to the sign patterns of determinants studied in
+Chapter~\ref{chapter-1-finite-point-configurations}.
+
+\begin{definition}
+A \textbf{simplicial partition} of a point set \(P \subset
+\mathbb{R}^d\) is a collection \(\Xi\) of disjoint simplices \(\Delta_i\)
+together with a subset \(P_i = P \cap \Delta_i\) for each cell, such
+that the \(P_i\) partition \(P\). A hyperplane \(h\) \textbf{crosses} a
+cell \(\Delta_i\) if \(h\) properly separates two points of \(P_i\).
+A \textbf{partition tree} is a hierarchical simplicial partition: the
+children of a node are the cells of a partition of the node's points,
+recursively.
+\end{definition}
+
+The query algorithm in a partition tree is the natural one: at a node
+whose cell lies entirely in the query halfspace, the whole subtree is
+counted; if the cell misses the halfspace, it is skipped; otherwise the
+search descends. The query cost is governed by the number of cells that
+a query hyperplane can cross.
+
+\begin{theorem}[Optimal partition trees, Matoušek 1992]
+\label{ch40-thm-partition-trees}
+For every \(n\)-point set \(P \subset \mathbb{R}^d\) and every parameter
+\(r \in [1,n]\), there is a simplicial partition of \(P\) into \(O(r)\)
+cells, each containing at most \(2n/r\) points, such that every
+hyperplane crosses at most \(O(r^{1-1/d})\) cells. The partition can be
+constructed in expected time \(O(n \log r)\).
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Let \(S\) be a random sample of \(\Theta(r^{1/d})\) points of \(P\), and
+consider the arrangement of the hyperplanes spanned by the
+\((d-1)\)-simplices of a triangulation of the convex hull of \(S\). By
+the cutting lemma (Theorem~\ref{ch40-thm-cutting-lemma}) applied in the
+dual, the cells of this arrangement that contain at least one point of
+\(P\) can be covered by \(O(r)\) simplices, each containing at most
+\(2n/r\) points of \(P\). The crossing bound follows from the depth of a
+query hyperplane in this arrangement: a hyperplane crosses
+\(O(r^{1-1/d})\) of the cells because, on average, a cell contains
+\(n/r\) points and the total weight of the arrangement's faces at level
+zero is \(O(n r^{1-1/d})\). The technical content, due to Matoušek, is
+the careful balancing of the sampling rate so that both the cell count
+and the crossing bound hold simultaneously; we refer to the original
+paper for the constants.
+\end{proof}
+
+\begin{corollary}[Halfspace counting]
+\label{ch40-cor-halfspace}
+For any \(m \in [n, n^d]\), a set \(P \subset \mathbb{R}^d\) admits a
+data structure of size \(O(m)\) that answers halfspace counting queries
+in \(O(n/m^{1/d} \cdot \log^{O(1)} n)\) time. In particular, with
+\(O(n)\) storage the query time is \(O(n^{1-1/d}\log^{O(1)}n)\).
+\end{corollary}
+
+\begin{proof}
+Recurse on the partition tree of Theorem~\ref{ch40-thm-partition-trees}
+with parameter \(r = m/n \cdot n^{1/d} = m^{1/d}\): the tree has depth
+\(O(\log n)\) and the query visits \(O(r^{1-1/d})\) nodes per level,
+each contributing \(O(\log n)\) work for the containment tests and the
+counting of stored subtree sizes. Trading the crossing number against
+the storage through the parameter \(m\) yields the bound.
+\end{proof}
+
+\begin{remark}
+The exponent \(1-1/d\) in the query time and the storage--query
+tradeoff \(n/m^{1/d}\) are best possible, by
+Theorem~\ref{ch40-thm-chazelle-lower}. Up to the polylogarithmic factor
+the partition trees are therefore optimal; obtaining the exact exponent
+without the extra logarithmic factors was Matoušek's motivation.
+\end{remark}
+
+\section{Simplex Range Searching and Cuttings}
+\label{ch40-simplex-range-searching}
+
+Halfspaces are the simplest \emph{non-orthogonal} ranges, but many
+applications need query regions that are arbitrary convex polytopes or
+balls. The key tool that makes such queries tractable is the theory of
+cuttings.
+
+\begin{definition}
+Let \(H\) be a set of \(n\) hyperplanes in \(\mathbb{R}^d\). A
+\textbf{\((1/r)\)-cutting} of \(H\) is a partition of \(\mathbb{R}^d\)
+into cells (open simplices with disjoint interiors, together with their
+boundaries assigned arbitrarily) such that the interior of every cell is
+intersected by at most \(n/r\) hyperplanes of \(H\). The \textbf{size} of
+a cutting is its number of cells.
+\end{definition}
+
+\begin{theorem}[Cutting lemma, Chazelle--Friedman 1990]
+\label{ch40-thm-cutting-lemma}
+For any set of \(n\) hyperplanes in \(\mathbb{R}^d\) and any parameter
+\(r\), there exists a \((1/r)\)-cutting of size \(O(r^d)\).
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Let \(R\) be a random sample of \(s = \Theta(r\log r)\) hyperplanes of
+\(H\). The arrangement \(\mathcal{A}(R)\) has \(O(s^d)\) cells. We claim
+that with high probability every cell of \(\mathcal{A}(R)\) is crossed
+by at most \(O((n/s)\log s)\) hyperplanes of \(H\). Indeed, fix a
+hyperplane-count; a cell crossed by \(\ge (n/s)\log s\) hyperplanes
+would, by the \emph{sampling lemma} (an application of the Haussler--Welzl
+epsilon-net theorem of Chapter~\ref{chapter-47-epsilon-nets} to the
+range space of cells), be an event of probability so small that, summed
+over all cells, no such cell survives. With \(s = \Theta(r \log r)\)
+this gives a cutting of size \(O(r^d\log^d r)\) with at most \(n/r\)
+crossings per cell, up to constants.
+
+The logarithmic factor is removed by a second-level argument: within a
+cell crossed by \(\le n/r\) hyperplanes, recurse on the induced set of
+hyperplanes with a much smaller parameter, using the fact that the
+resulting sub-cutting of the cell has size \(O(1)\) on average. This
+\emph{refinement} step is the heart of the Chazelle--Friedman proof and
+requires a delicate weighted sampling argument; the final size is a
+constant times \(r^d\).
+\end{proof}
+
+Cuttings support a data structure of their own: the \textbf{cutting
+hierarchy}, obtained by building cuttings at scale \(r, r^2, r^3, \dots\)
+and linking cells across levels. A simplex query is decomposed into the
+cells of the finest cutting that it does not cross, giving
+logarithmic per-level work.
+
+\begin{theorem}[Simplex range searching, Matoušek 1992]
+\label{ch40-thm-simplex}
+For every \(d \ge 2\) and \(m \in [n, n^d]\), a set \(P \subset
+\mathbb{R}^d\) admits a data structure of size \(O(m)\) that answers
+simplex range counting queries in \(O(n/m^{1/d}\cdot \log^{O(1)}n)\)
+time and simplex reporting queries in \(O(n/m^{1/d}\cdot
+\log^{O(1)}n + k)\) time.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Dualize so that the \(n\) points become hyperplanes and the query
+simplex becomes the intersection of \(d+1\) halfspaces, i.e.\ the
+\emph{below/above} data of \(d+1\) query hyperplanes. Build a cutting
+hierarchy for the hyperplanes. At the root level, each cell of the
+cutting stores the count of dual hyperplanes whose primal points lie in
+the cell. A query descends the hierarchy, subtracting counts of cells
+that a query halfspace cuts off; because the query is bounded by only
+\(d+1\) hyperplanes, the number of cells visited at each level is
+\(O(r^{d-1})\) for the corresponding cutting parameter \(r\), and
+choosing the hierarchy depths to realize the tradeoff with \(m\) gives
+the bound. The reporting version adds the output-sensitive term \(k\) by
+output-sensitive cell enumeration.
+\end{proof}
+
+\begin{example}
+With \(m = n\) and \(d = 2\), Theorem~\ref{ch40-thm-simplex} answers
+\emph{triangular} range counting queries in
+\(O(\sqrt{n}\,\log^{O(1)}n)\) time, matching the halfspace bound of
+Corollary~\ref{ch40-cor-halfspace}: a triangle is the intersection of
+three halfplanes, and a constant number of such decompositions suffices.
+\end{example}
+
+\begin{remark}
+For ranges that are \emph{balls} in \(\mathbb{R}^d\), one uses the
+\textbf{inversion} transform or lifts to the paraboloid
+\((p, |p|^2)\); a ball becomes a halfspace under the appropriate
+projective map, and ball range searching reduces to halfspace range
+searching in \(\mathbb{R}^{d+1}\).
+\end{remark}
+
+\section{Lower Bounds}
+\label{ch40-lower-bounds}
+
+The constructions above are, up to logarithmic factors, best possible.
+The matching lower bounds are due to Chazelle.
+
+\begin{theorem}[Chazelle, 1989]
+\label{ch40-thm-chazelle-lower}
+For any fixed dimension \(d \ge 2\), there is a family of
+\(n\)-point sets in \(\mathbb{R}^d\) such that any data structure using
+\(O(n)\) storage that answers halfspace emptiness queries must spend
+\(\Omega(n^{1-1/d})\) time on some query. More generally, with
+\(O(m)\) storage, \(\Omega(n/m^{1/d})\) time is required in the worst
+case.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+The construction uses points in convex position. Fix a query line in the
+plane and rotate it; as it turns, the line whose one side contains
+exactly \(j\) points sweeps over the \emph{\(j\)-th level} of the
+arrangement of lines dual to the points. The number of combinatorially
+distinct answers to emptiness queries with \(j\)-th-level boundaries is
+the number of \emph{\(k\)-sets}, which grows like
+\(n^{1-1/d}\) for points in general position in \(\mathbb{R}^d\). An
+algebraic decision tree of depth \(t\) with linear storage can
+distinguish at most \(2^{O(t)}\) outcomes; forcing \(\Theta(n^{1-1/d})\)
+distinct answers yields the bound. The full proof, which is one of the
+deepest in geometric data structures, relates the query complexity to
+the combinatorial complexity of levels in hyperplane arrangements and
+uses a cleverly unbalanced (asymmetric) input to defeat data-dependent
+cell probes; see Chazelle's paper for the details.
+\end{proof}
+
+\begin{corollary}
+\label{ch40-cor-kdtree-optimality}
+The kd-tree bound of Theorem~\ref{ch40-thm-kd-tree} and the partition
+tree bound of Corollary~\ref{ch40-cor-halfspace} are optimal up to
+polylogarithmic factors. In contrast, orthogonal range searching admits
+much faster queries: Chazelle and, in the cell-probe model, Pătraşcu
+established that 2D orthogonal range counting with linear storage
+requires \(\Omega(\log n / \log\log n)\) time, whereas the cascaded
+range tree achieves \(O(\log n + k)\).
+\end{corollary}
+
+\begin{proof}
+The halfspace lower bound applies verbatim to orthogonal ranges of full
+dimension \(d\) only in the sense that a box can encode a halfspace
+limit; the statements about the polylog gap between orthogonal and
+simplex queries follow from the range tree and cutting hierarchy upper
+bounds and the cited lower bounds.
+\end{proof}
+
+\section{C++23 Implementation}
+\label{ch40-c23-implementation}
+
+The code below implements a two-dimensional kd-tree with orthogonal
+range reporting and a two-dimensional range tree with fractional
+cascading, against the hypothetical \texttt{geom} library.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/range>
+#include <geom/sort>
+#include <algorithm>
+#include <concepts>
+#include <numeric>
+#include <print>
+#include <ranges>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// 2D kd-tree: space O(n), orthogonal range reporting O(sqrt(n) + k).
+template <std::floating_point T>
+class kd_tree {
+    std::vector<Point<T, 2>> pts_;
+    int axis_{};
+    kd_tree* lo_{};
+    kd_tree* hi_{};
+
+    kd_tree(std::span<Point<T, 2>> pts, int depth) {
+        if (pts.empty()) return;
+        axis_ = depth % 2;
+        std::ranges::sort(pts, [](const auto& a, const auto& b) {
+            return a[axis_] < b[axis_];
+        });
+        auto mid = pts.size() / 2;
+        kd_tree* node = this;
+        node->pts_.push_back(pts[mid]);
+        if (mid > 0)  lo_ = new kd_tree(pts.subspan(0, mid), depth + 1);
+        if (mid + 1 < pts.size())
+            hi_ = new kd_tree(pts.subspan(mid + 1), depth + 1);
+    }
+
+public:
+    kd_tree(std::span<Point<T, 2>> pts) : kd_tree(pts, 0) {}
+
+    void report(const BBox<T, 2>& q, std::vector<Point<T, 2>>& out) const {
+        if (!this || !intersects(q, bbox_of(*this))) return;
+        for (auto& p : pts_)
+            if (contains(q, p)) out.push_back(p);
+        if (lo_) lo_->report(q, out);
+        if (hi_) hi_->report(q, out);
+    }
+};
+
+// 2D range tree with fractional cascading: O(n log n) space,
+// O(log n + k) reporting time.
+template <std::floating_point T>
+class range_tree {
+    struct node {
+        T x;
+        node* lo{};
+        node* hi{};
+        std::vector<T> ys;                 // sorted y-values in subtree
+        std::vector<const node*> link;     // cascade pointers into ys
+        std::vector<Point<T, 2>> points;
+    };
+
+    node* root_;
+
+    static void locate(const node* v, T y, std::size_t& pos) {
+        pos = std::ranges::lower_bound(v->ys, y) - v->ys.begin();
+    }
+
+public:
+    explicit range_tree(std::span<const Point<T, 2>> pts) {
+        root_ = build(pts);   // standard balanced build on x
+    }
+
+    void report(const BBox<T, 2>& q, std::vector<Point<T, 2>>& out) const {
+        // collect the canonical cover of [q.lo.x, q.hi.x], then
+        // cascade through the y-lists of the O(log n) canonical nodes.
+        auto walk = [&](this const auto& self, const node* v,
+                        std::size_t pos) -> void {
+            if (!v) return;
+            if (v->x < q.lo[0]) { self(v->hi, cascade(v->link, pos)); return; }
+            if (v->x > q.hi[0]) { self(v->lo, cascade(v->link, pos)); return; }
+            for (std::size_t i = pos; i < v->ys.size() &&
+                                      v->ys[i] <= q.hi[1]; ++i)
+                out.push_back(v->points[i]);
+            self(v->lo, cascade(v->link, pos));
+            self(v->hi, cascade(v->link, pos));
+        };
+        std::size_t pos = 0;
+        locate(root_, q.lo[1], pos);
+        walk(root_, pos);
+    }
+};
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The code omits the balanced build and the exact cascade bookkeeping for
+clarity; the accompanying \texttt{geom/range} header provides them. A
+production kd-tree also stops splitting below a node size threshold and
+stores the cell bounding boxes explicitly, as in the survey of
+Agarwal--Erickson.
+\end{remark}
+
+\section{Applications}
+\label{ch40-applications}
+
+\begin{itemize}
+\item \textbf{Geographic information systems}: reporting all features of
+a map inside a query rectangle is exactly 2D orthogonal range
+searching; dominance counting is used in map overlay and in
+spatio-temporal queries ("all events in this window and this region").
+\item \textbf{Database indexing}: R-trees, kd-trees and their variants
+are the standard indexing structures of spatial databases; the tradeoff
+theory of this chapter explains why box queries are efficient while
+halfspace ("skyline", "kNN cone") queries degrade.
+\item \textbf{Point location}: planar point location reduces to halfplane
+range emptiness through the duality of
+Chapter~\ref{chapter-1-finite-point-configurations}; the layered range
+tree structure solves both problems simultaneously.
+\item \textbf{Ray shooting}: given a data structure for segment
+emptiness (a range searching variant), the parametric search method of
+Chapter~\ref{chapter-41-ray-shooting} turns it into a ray shooting
+structure.
+\item \textbf{Motion planning}: querying whether a moving point stays in
+a safe region is a continuous sequence of ball range searches.
+\item \textbf{Computational statistics}: halfspace depth, Tukey depth,
+and data depth for multivariate outliers reduce to halfspace counting.
+\item \textbf{Machine learning}: nearest neighbor classifiers are
+answered with ball ranges; counting queries over feature-space regions
+are the core of the "range tree + cascade" stack in approximate methods.
+\end{itemize}
+
+\section{Exercises}
+\label{ch40-exercises}
+
+\begin{enumerate}
+\item Give a complete proof that a query line crosses \(O(\sqrt{n})\)
+cells of a balanced 2D kd-tree, writing the recurrence
+\(N(n) \le 2 + 2N(n/4)\) and solving it.
+\item Modify the kd-tree analysis for \(d = 3\) and show that a plane
+query crosses \(O(n^{2/3})\) cells. Where does the exponent \(1-1/d\)
+come from?
+\item Prove that the range tree of Theorem~\ref{ch40-thm-range-tree}
+uses \(\Theta(n \log n)\) storage in the plane by counting, for each
+point, the number of arrays that contain it.
+\item Describe fractional cascading on the path of canonical nodes
+explicitly: give the exact pointer invariants and prove that the
+cascade costs \(O(1)\) per node.
+\item Show that a query for points in the disk \(B(c,\rho)\) can be
+answered with a halfspace range searching structure after lifting to
+the paraboloid, and state the resulting bounds.
+\item Prove the cutting lemma in the plane (\(d = 2\)) using the
+epsilon-net theorem of Chapter~\ref{chapter-47-epsilon-nets}: a
+random sample of \(O(r\log r)\) lines yields, with high probability, an
+\(O(r^2\log^2 r)\)-size \((1/r)\)-cutting. (The optimal \(O(r^2)\)
+bound needs the refinement argument.)
+\item Show that in dimension \(d\), a \((1/r)\)-cutting based data
+structure for halfspace counting can achieve \(O(\log n)\) query time
+with \(O(n^d)\) storage, by chaining cuttings at exponentially
+increasing scale.
+\item Prove the offline dominance bound of
+Theorem~\ref{ch40-thm-offline} in detail for \(d = 2\), and give the
+implementation of the plane sweep.
+\item (Project) Implement the range tree of the C++23 section, then
+modify it to answer counting queries by storing subtree sizes; compare
+its query time with the kd-tree on \(n = 10^6\) random points with
+box queries of various aspect ratios.
+\end{enumerate}
+
+\section{References}
+\label{ch40-references}
+
+\begin{enumerate}
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Bentley, J. L. ``Multidimensional binary search trees used for
+associative searching.'' \emph{Comm. ACM} 18 (1975): 509--517.
+\item Chazelle, B. ``Lower bounds on the complexity of polytope range
+searching.'' \emph{J. Amer. Math. Soc.} 2 (1989): 637--666.
+\item Chazelle, B., Friedman, J. ``A deterministic view of random
+sampling and its use in geometry.'' \emph{Combinatorica} 10 (1990):
+229--249.
+\item Chazelle, B., Guibas, L. J. ``Fractional cascading I: A data
+structuring technique; II: Applications.'' \emph{Algorithmica} 1 (1986):
+133--191.
+\item Matoušek, J. ``Range searching with efficient hierarchical
+cuttings.'' \emph{Discrete Comput. Geom.} 10 (1993): 157--182.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer, 2002.
+\item Lueker, G. ``A data structure for orthogonal range queries.'' In
+\emph{Proc. 19th IEEE Symp. Foundations of Computer Science}, 1978,
+28--34.
+\item Agarwal, P. K., Erickson, J. ``Geometric range searching and its
+relatives.'' In \emph{Advances in Discrete and Computational Geometry},
+AMS, 1999.
+\item Pătraşcu, M. ``Lower bounds for 2-dimensional orthogonal range
+searching.'' In \emph{Proc. 18th ACM--SIAM Symp. Discrete
+Algorithms}, 2007, 905--914.
+\item Willard, D. E. ``New data structures for orthogonal range
+queries.'' \emph{SIAM J. Comput.} 14 (1985): 232--253.
+\end{enumerate}

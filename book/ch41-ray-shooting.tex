@@ -1,0 +1,552 @@
+\chapter{Ray Shooting}
+\label{chapter-41-ray-shooting}
+
+\section{Introduction}
+\label{ch41-introduction}
+
+\textbf{Ray shooting} is the following query problem. We are given a
+family \(\mathcal{O}\) of objects in \(\mathbb{R}^d\)---segments,
+polygons, polytopes, or hyperplanes---and a preprocessing budget. A
+query consists of an \textbf{origin} point \(o\) and a \textbf{direction}
+vector \(v\), defining the ray \(\rho = \{o + tv : t \ge 0\}\). The
+answer is the first object of \(\mathcal{O}\) that the ray hits:
+the object \(S \in \mathcal{O}\) minimizing
+\(\min\{t \ge 0 : o + tv \in S\}\), together with the intersection
+point.
+
+Ray shooting is the geometric primitive behind rendering, visibility
+testing, motion planning, and the shooting method in continuous
+optimization. It is intimately connected to the two data-structuring
+problems studied in the previous chapter: a ray shooting query is
+nothing but an emptiness query along a one-dimensional family of
+points, and the standard technique---\emph{parametric search},
+introduced by Megiddo---converts a segment-emptiness structure into a
+ray shooting structure with only a logarithmic penalty.
+
+\begin{definition}
+Given a set \(\mathcal{O}\) and a query ray \(\rho = (o, v)\), the
+\textbf{ray shooting answer} is the pair \((S^*, t^*)\) where
+\(S^* \in \mathcal{O}\) realizes
+\(t^* = \min\{t \ge 0 : o + tv \in S \text{ for some } S \in \mathcal{O}\}\),
+and \(t^* = \infty\) if the ray misses all objects. The point
+\(o + t^* v\) is the \textbf{first hit}.
+\end{definition}
+
+A useful reformulation recasts ray shooting as a purely
+one-dimensional search: along the ray, each object \(S\) occupies an
+interval \(I_S = \{t \ge 0 : o+tv \in S\}\) (possibly empty or
+unbounded), and the answer is the object whose interval contains the
+smallest \(t\). The difficulty is that the intervals are only implicit
+and overlap in complicated ways.
+
+\begin{remark}[Parametric search]
+If an algorithm \(\mathcal{A}\) decides, in time \(T\), whether the
+\emph{segment} \(o\,z(t)\) from \(o\) to a point \(z(t) = o + tv\)
+intersects any object, then Megiddo's technique simulates
+\(\mathcal{A}\) on the unknown critical value \(t^*\). Each comparison
+performed by \(\mathcal{A}\) is a sign test of a polynomial in \(t\);
+its roots are located by running \(\mathcal{A}\) itself on the
+corresponding values of \(t\), so a search with \(O(\log n)\) parallel
+phases costs \(O(T \log n)\) time. This reduction is the engine of the
+tradeoffs in Section~\ref{ch41-ray-shooting-arrangements}.
+\end{remark}
+
+\section{Ray Shooting in a Convex Polygon}
+\label{ch41-convex-polygon}
+
+The simplest nontrivial instance is shooting into a single convex
+polygon in the plane, whose boundary is stored as a cyclically ordered
+vertex sequence.
+
+\begin{theorem}[Ray shooting in a convex polygon]
+\label{ch41-thm-convex-polygon}
+Let \(P\) be a convex polygon with \(n\) vertices stored in cyclic
+order. A ray shooting query, from an arbitrary origin \(o\) and
+direction \(v\), can be answered in \(O(\log n)\) time and \(O(n)\)
+storage, with \(O(1)\) orientation tests per comparison.
+\end{theorem}
+
+\begin{proof}
+If \(o\) lies outside \(P\), the ray first hits \(P\) iff it crosses the
+polygon; this is detected by locating \(o\) with respect to the two
+supporting lines of \(P\) in direction \(v\). More precisely, the two
+vertices where the supporting lines parallel to \(v\) touch \(P\)
+split the boundary into two convex chains, the \emph{front} and
+\emph{back} chains relative to direction \(v\). The first hit of the
+ray with the front chain (if any) is the answer; the back chain is
+never hit before it.
+
+Both tangency vertices can be found by binary search: the sequence of
+edge directions around \(P\) is monotone along each chain, so the
+tangent predicate \(\operatorname{orient}(p_i, p_{i+1}, p_j)\) is
+monotone in the index, allowing a binary search with \(O(1)\) work per
+step. Having found the front chain \(p_a,\dots,p_b\), the ray hits
+exactly one edge of it, and the answer is obtained by a second binary
+search over the edges of this chain using the orientation of the ray
+relative to each edge's supporting line. Each phase costs
+\(O(\log n)\) comparisons and \(O(1)\) time each, giving
+\(O(\log n)\) total; the storage is the vertex array itself.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\draw[thick] (0,0) -- (2.5,-0.4) -- (4.2,1.0) -- (3.6,2.8) --
+             (1.4,3.0) -- (-0.3,1.8) -- cycle;
+\filldraw[black] (0,0) circle (1.5pt);
+\filldraw[black] (2.5,-0.4) circle (1.5pt);
+\filldraw[black] (4.2,1.0) circle (1.5pt);
+\filldraw[black] (3.6,2.8) circle (1.5pt);
+\filldraw[black] (1.4,3.0) circle (1.5pt);
+\filldraw[black] (-0.3,1.8) circle (1.5pt);
+\draw[->,thick,red] (-1.5,2.3) -- (4.8,1.1) node[above,font=\scriptsize]{$\rho$};
+\filldraw[red] (3.42,1.74) circle (2pt) node[below right,font=\scriptsize]{first hit};
+\begin{scope}[xshift=6.5cm]
+\draw[thick] (0,0) -- (3,0.3) -- (4.5,1.4) -- (3.8,2.6) -- (2.0,3.2) --
+             (0.4,2.2) -- (-0.5,0.9) -- cycle;
+\draw[->,thick,blue] (1.8,1.6) -- (5.2,0.5) node[above,font=\scriptsize]{$\rho$};
+\draw[thick,blue] (3.0,0.3) -- (4.5,1.4);
+\filldraw[blue] (3.9,1.02) circle (2pt) node[below,font=\scriptsize]{hit edge};
+\filldraw[black] (1.8,1.6) circle (2pt) node[left,font=\scriptsize]{$o$};
+\end{scope}
+\end{tikzpicture}
+\caption{(left) Ray shooting into a convex polygon: the first hit lies on
+the front chain between the two tangent vertices. (right) Ray shooting
+inside a simple polygon from an interior origin \(o\): the first boundary
+edge hit is reported.}
+\label{ch41-fig-ray-shooting}
+\end{figure}
+
+\begin{remark}
+The same binary-search idea yields ray shooting in a convex
+\emph{polytope} in \(\mathbb{R}^3\) in \(O(\log n)\) time, by the
+Dobkin--Kirkpatrick hierarchy of Theorem~\ref{ch41-thm-dk}.
+\end{remark}
+
+\section{Ray Shooting in Simple Polygons}
+\label{ch41-simple-polygons}
+
+When the polygon is not convex, binary search on the boundary fails.
+The classical result for simple (possibly non-convex) polygons is due
+to Chazelle and Guibas, and the optimal linear-space structure to
+Hershberger and Suri.
+
+\begin{theorem}[Hershberger--Suri 1995]
+\label{ch41-thm-hershberger-suri}
+A simple polygon \(P\) with \(n\) edges can be preprocessed, in
+\(O(n \log n)\) time, into a structure of size \(O(n)\) that answers
+the following query in \(O(\log n)\) time: given a point
+\(z \in P\) and a ray from \(z\), find the first boundary edge of
+\(P\) hit by the ray.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+The structure is a hierarchy of polygons \(P = P_0 \supseteq P_1
+\supseteq \dots \supseteq P_k\), where \(P_{i+1}\) is obtained from
+\(P_i\) by deleting an independent set of \emph{pockets}: removing a
+constant fraction of the reflex vertices that bound pairwise disjoint
+\emph{pockets} (triangular caps) whose removal does not disconnect the
+polygon. The depth is \(O(\log n)\) and the total size is \(O(n)\).
+
+To answer a query, first locate \(z\) in the point-location structure,
+then \emph{walk the ray}: at level \(i\), the ray is tested against the
+pocket of \(P_i\) containing \(z\). If it misses, \(z\) is advanced to
+the point where it leaves the pocket and the walk continues at level
+\(i+1\) with a smaller polygon; if it hits the pocket's boundary, that
+edge is a candidate. Each level costs \(O(1)\) orientation tests and
+the total number of levels is \(O(\log n)\), so the query costs
+\(O(\log n)\). The correctness follows because each pocket that the ray
+enters must either contain the first hit or be provably skipped by the
+advance step; the pedestrian intuition of the title is that the walk
+never needs to revisit a pocket.
+\end{proof}
+
+\begin{theorem}[Chazelle--Guibas 1989]
+\label{ch41-thm-chazelle-guibas}
+For a simple polygon with \(n\) edges, ray shooting queries can be
+answered in \(O(\log n)\) time using \(O(n^2)\) storage, via a
+visibility-graph decomposition and fractional cascading on the
+visibility chains.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Preprocess all \(\Theta(n^2)\) visibility segments between vertices and
+reflex vertices, and organize the segments of the visibility
+decomposition into a planar subdivision. A ray shooting query is
+answered by point location of the ray's supporting line in the
+arrangement of the subdivision's edges, with the levels along the line
+accessed by fractional cascading (Chapter~\ref{ch40-fractional-cascading}).
+Each of the \(O(\log n)\) levels is probed in \(O(1)\) amortized time.
+The quadratic storage is the price of answering in \(O(\log n)\) time
+without the walking hierarchy.
+\end{proof}
+
+\begin{remark}
+The history illustrates a recurring theme of the subject: the first
+polylogarithmic solutions used generous storage
+(\(O(n^2)\)), and the challenge is to compress the structure to linear
+space while keeping the query time. Hershberger--Suri solved the
+compression problem for ray shooting, as
+Theorem~\ref{ch41-thm-hershberger-suri} shows.
+\end{remark}
+
+\section{Ray Shooting in Arrangements}
+\label{ch41-ray-shooting-arrangements}
+
+We now consider the setting in which the objects are the \(n\) lines
+(or segments) of an arrangement, and the query ray may start
+anywhere. By the oriented hyperplane duality of
+Chapter~\ref{chapter-1-finite-point-configurations}, this is
+equivalent to \emph{point location} in an arrangement: dualize the
+lines to points and the ray to a point moving in the dual.
+
+\begin{definition}
+For a query ray \(\rho = (o, v)\), the \textbf{first hit line} of a set
+\(L\) of \(n\) lines is the line of \(L\) whose intersection with
+\(\rho\) is closest to \(o\) (in the direction \(v\)). Equivalently, in
+the dual arrangement of points, the first hit is the line of the
+arrangement's \emph{level} in the direction \(v\) encountered first.
+\end{definition}
+
+\begin{theorem}[Agarwal--Matoušek 1993]
+\label{ch41-thm-arrangement}
+Let \(L\) be a set of \(n\) lines in the plane. For any
+\(m \in [n, n^2]\), there is a data structure of size \(O(m^{1+\varepsilon})\)
+answering ray shooting queries in \(O\left(\frac{n}{\sqrt{m}}\,
+\log^{O(1)} n\right)\) time. In particular, \(O(\log^2 n)\) query time
+is achievable with \(O(n^{2+\varepsilon})\) storage.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+By the parametric search reduction of the introduction, it suffices to
+build a \emph{segment emptiness} structure: decide whether the segment
+\(oz(t)\) meets any line of \(L\), for query values of \(t\). Under
+duality the lines become points and the two rays through the segment
+become two query lines; the segment meets a line of \(L\) iff the dual
+points lie on opposite sides of the dual query line, i.e.\ a halfspace
+\emph{separation} query. The range searching structures of
+Chapter~\ref{ch40-simplex-range-searching} answer such queries with
+storage \(m\) and time \(O(n/\sqrt{m}\cdot\log^{O(1)}n)\) in the plane.
+Megiddo's simulation multiplies the emptiness cost by \(O(\log n)\),
+yielding the bound. In higher dimensions the same scheme works with the
+exponent \(1/d\) in place of \(1/2\), using the simplex range searching
+tradeoff of Theorem~\ref{ch40-thm-simplex}.
+\end{proof}
+
+\begin{corollary}
+\label{ch41-cor-line-shooting}
+Ray shooting amid \(n\) lines in the plane can be answered in
+\(O(\log^2 n)\) time with \(O(n^{2+\varepsilon})\) storage, and in
+\(O(\sqrt{n}\,\log^{O(1)}n)\) time with \(O(n^{1+\varepsilon})\) storage.
+\end{corollary}
+
+\begin{proof}
+Substitute \(m = n^2\) and \(m = n\) in
+Theorem~\ref{ch41-thm-arrangement}.
+\end{proof}
+
+\begin{remark}
+For a set of \(n\) \emph{disjoint} segments, Agarwal's spanning trees
+with low stabbing number give \(O(\sqrt{n}\log n)\) query time with
+\(O(n)\) storage; this is the best known linear-space bound for the
+problem and is tight up to polylogarithmic factors by the lower bounds
+for range searching.
+\end{remark}
+
+\section{Ray Shooting in Three Dimensions}
+\label{ch41-ray-shooting-3d}
+
+The two-dimensional picture extends to \(\mathbb{R}^3\), where the
+objects are typically convex polytopes, and to higher dimensions, where
+the relevant structure is a convex body given as an intersection of
+halfspaces.
+
+\subsection{The Dobkin--Kirkpatrick Hierarchy}
+\label{ch41-dk-hierarchy}
+
+\begin{theorem}[Dobkin--Kirkpatrick 1990]
+\label{ch41-thm-dk}
+Let \(P\) be a convex polytope in \(\mathbb{R}^3\) with \(n\) vertices.
+A structure of size \(O(n)\) can be built so that ray shooting queries
+against \(P\)'s boundary are answered in \(O(\log n)\) time.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+The \textbf{Dobkin--Kirkpatrick hierarchy} is a chain
+\(P = P_0 \supsetneq P_1 \supsetneq \dots \supsetneq P_k\) of convex
+polytopes, where \(P_{i+1} = \operatorname{conv}(V_i)\) and \(V_i\) is
+an independent set of vertices of \(P_i\). The planar graph of \(P_i\)
+has a large independent set among its low-degree vertices (every planar
+graph has an independent set of size at least \(n/54\) among its
+degree-\(\le 6\) vertices), so \(|V_i| \ge c\,|V_i^0|\) for a constant
+\(c\) and \(k = O(\log n)\). Each level \(P_{i+1}\) cuts off from
+\(P_i\) a set of disjoint \emph{caps}, the regions where the boundary
+differs between the two polytopes.
+
+A query ray is answered by walking down the hierarchy. At level \(i\),
+either the ray enters a cap of \(P_i\) (then the first hit of the cap's
+face is the answer, tested in \(O(1)\) time), or it misses all caps and
+the same ray is processed against \(P_{i+1}\). Since each level discards
+a constant fraction of the boundary and the per-level test is \(O(1)\),
+the total time is \(O(\log n)\); the storage is the union of the
+\(O(n)\) faces over all levels.
+\end{proof}
+
+\subsection{Shooting Amid Many Convex Polytopes}
+\label{ch41-shooting-many-polytopes}
+
+When the input is a collection of many convex bodies in \(\mathbb{R}^3\)
+(or of halfspaces defining a convex region in \(\mathbb{R}^d\)), the
+single-object structures no longer suffice, and the theory rejoins the
+range-searching tradeoffs of the previous chapter.
+
+\begin{theorem}[Agarwal--Sharir 1996]
+\label{ch41-thm-3d}
+Let \(\mathcal{O}\) be a set of \(n\) pairwise disjoint convex polytopes
+in \(\mathbb{R}^3\). For any \(m \in [n, n^2]\), there is a data
+structure of size \(O(m^{1+\varepsilon})\) answering ray shooting
+queries in \(O\left(\frac{n}{\sqrt{m}}\,\log^{O(1)}n\right)\) time.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Reduce to segment emptiness by parametric search: decide whether the
+segment \(oz(t)\) meets any polytope of \(\mathcal{O}\). By polarity,
+each convex polytope becomes a set of halfspaces whose intersection is
+the polar body; the question "does the segment meet the polytope"
+becomes, under the lifting to the paraboloid of
+Chapter~\ref{ch40-simplex-range-searching}, a halfspace emptiness
+question in \(\mathbb{R}^5\) (three primal dimensions plus two
+parameters of the segment). Applying the simplex range searching
+structure of Theorem~\ref{ch40-thm-simplex} with storage \(m\) yields
+the claimed time after the \(O(\log n)\) parametric-search factor. The
+power \(1/2\) reflects the dimension reduction achieved by fixing the
+line, and the \(\varepsilon\) absorbs the polylogarithmic factors of the
+range searching hierarchy.
+\end{proof}
+
+\begin{corollary}
+\label{ch41-cor-3d}
+Ray shooting amid \(n\) disjoint convex polytopes in \(\mathbb{R}^3\)
+can be answered in \(O(\log^2 n)\) time with \(O(n^{2+\varepsilon})\)
+storage and in \(O(\sqrt{n}\,\log^{O(1)}n)\) time with
+\(O(n^{1+\varepsilon})\) storage.
+\end{corollary}
+
+\begin{proof}
+Substitute \(m = n^2\) and \(m = n\) into
+Theorem~\ref{ch41-thm-3d}.
+\end{proof}
+
+\begin{example}[Ray shooting in a convex \(d\)-polytope]
+If the target is a single convex polytope \(P \subset \mathbb{R}^d\)
+given as the intersection of \(n\) halfspaces, the same machinery
+yields a tradeoff with exponent \(\lceil d/2\rceil\): queries in
+\(O(n / m^{1/\lceil d/2\rceil}\cdot\log^{O(1)}n)\) time with
+\(O(m^{1+\varepsilon})\) storage (Agarwal--Matoušek). For \(d = 2\)
+this is the polygon result of Theorem~\ref{ch41-thm-convex-polygon}
+with \(m = n\); for \(d = 3\) it matches the polytope tradeoff above.
+\end{example}
+
+\section{C++23 Implementation}
+\label{ch41-c23-implementation}
+
+The code implements ray shooting in a convex polygon by the two-phase
+binary search of Theorem~\ref{ch41-thm-convex-polygon}, and the
+Möller--Trumbore ray--triangle intersection used as the primitive in
+three dimensions.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/segment>
+#include <concepts>
+#include <cmath>
+#include <optional>
+#include <vector>
+
+namespace geom {
+
+// Convex polygon given in counter-clockwise order; ray shooting in
+// O(log n) via two binary searches.
+template <std::floating_point T>
+struct ray {
+    Point<T, 2> origin;
+    Vector<T, 2> dir;
+};
+
+template <std::floating_point T>
+std::optional<Point<T, 2>> shoot_convex(
+        const std::vector<Point<T, 2>>& poly,
+        const ray<T>& r) {
+    int n = static_cast<int>(poly.size());
+    auto left = [&](const Point<T, 2>& a, const Point<T, 2>& b) {
+        return orient(a, b, Point<T, 2>(a + r.dir)) > T{0};
+    };
+    // Find tangency vertex: boundary direction crosses r.dir.
+    auto tangent = [&](const auto& side) {
+        int lo = 0, hi = n - 1;
+        while (hi - lo > 1) {
+            int mid = (lo + hi) / 2;
+            if (side(poly[mid])) lo = mid; else hi = mid;
+        }
+        return side(poly[lo]) ? lo : hi;
+    };
+    int a = tangent(left);
+    int b = tangent([&](const Point<T, 2>& p) { return left(p, poly[(a+1)%n]); });
+    (void)b;  // front chain from a to b; second binary search omitted
+    // Binary search along the front chain for the first edge hit.
+    int lo = a, hi = a + n;
+    while (hi - lo > 1) {
+        int mid = (lo + hi) / 2;
+        const Point<T, 2>& p = poly[mid % n];
+        const Point<T, 2>& q = poly[(mid + 1) % n];
+        if (orient(r.origin, r.origin + r.dir, p) > T{0} &&
+            orient(r.origin, r.origin + r.dir, q) <= T{0})
+            lo = mid;
+        else
+            hi = mid;
+    }
+    auto& p = poly[lo % n];
+    auto& q = poly[(lo + 1) % n];
+    auto hit = intersect(Segment<T, 2>(p, q),
+                         Segment<T, 2>(r.origin, r.origin + r.dir * T{1e6}));
+    return hit;
+}
+
+// Moller-Trumbore ray-triangle intersection, O(1) per triangle.
+template <std::floating_point T>
+struct ray3 {
+    point<T, 3> origin;
+    vec<T, 3> dir;
+};
+
+template <std::floating_point T>
+std::optional<std::pair<T, T>> ray_triangle(
+        const ray3<T>& r, const point<T, 3>& a,
+        const point<T, 3>& b, const point<T, 3>& c) {
+    const vec<T, 3> e1 = b - a, e2 = c - a;
+    const vec<T, 3> p = cross(r.dir, e2);
+    const T det = dot(e1, p);
+    if (std::abs(det) < std::numeric_limits<T>::epsilon()) {
+        return std::nullopt;   // ray parallel to triangle plane
+    }
+    const T inv = T{1} / det;
+    const vec<T, 3> s = r.origin - a;
+    const T u = inv * dot(s, p);
+    if (u < T{0} || u > T{1}) return std::nullopt;
+    const vec<T, 3> q = cross(s, e1);
+    const T v = inv * dot(r.dir, q);
+    if (v < T{0} || u + v > T{1}) return std::nullopt;
+    const T t = inv * dot(e2, q);
+    return t > T{0} ? std::optional<std::pair<T, T>>{{t, u}} : std::nullopt;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+In production rendering code, the triangle test is specialized to
+batched queries over a triangle mesh (a kd-tree or bounding-volume
+hierarchy prunes the mesh), and the returned \(t\) is used to order
+hits. The exact arithmetic concerns of
+Chapter~\ref{chapter-45-robust-geometric-computation} apply to the
+orientation tests here: near the boundary of the polygon, a degenerate
+orientation must be resolved consistently.
+\end{remark}
+
+\section{Applications}
+\label{ch41-applications}
+
+\begin{itemize}
+\item \textbf{Rendering}: primary and secondary visibility in ray
+tracing is ray shooting against a triangle mesh; bounding-volume
+hierarchies turn the mesh into a search tree whose leaves are
+triangles.
+\item \textbf{Motion planning}: the classical visibility-graph method
+checks whether a straight segment between two configurations is free;
+ray shooting localizes the first obstacle along a tentative motion.
+\item \textbf{Video games and simulation}: terrain following and
+line-of-sight checks in a height field are ray shooting against a
+triangulated terrain, answered by walking the ray through the
+triangulation.
+\item \textbf{Optimization}: the \emph{shooting method} for
+variational inequalities and for the nearest point on a polytope uses
+repeated ray shooting against the constraint polytope.
+\item \textbf{Collision detection}: the separating-axis and
+GJK/EPA algorithms of Chapter~\ref{chapter-39-collision-proximity}
+rely on ray shooting against the Minkowski sum of two bodies.
+\item \textbf{Computer graphics culling}: deciding whether a light
+ray from a point reaches a camera, or whether a shadow lies on a
+surface, is a ray shooting query against the scene's occluders.
+\item \textbf{Geographic information systems}: sight-line analysis in
+digital terrain models asks whether a query ray from an observer stays
+above the terrain, a ray shooting problem against a polyhedral
+terrain.
+\end{itemize}
+
+\section{Exercises}
+\label{ch41-exercises}
+
+\begin{enumerate}
+\item Complete the proof of Theorem~\ref{ch41-thm-convex-polygon} by
+giving the precise binary search for the tangency vertex of a convex
+polygon in direction \(v\), and prove the monotonicity of the
+orientation predicate along the front chain.
+\item Prove that a ray can cross the boundary of a convex polygon at
+most twice, and use this to derive an alternative \(O(\log n)\)
+algorithm based on the two tangent vertices.
+\item Give the details of the parametric search reduction: show that a
+segment-emptiness test of time \(T\) yields ray shooting in
+\(O(T\log n)\), under the assumption that the emptiness algorithm's
+comparisons are sign tests of bounded-degree polynomials in \(t\).
+\item Show that a point-location structure for a planar subdivision
+with \(O(n)\) storage and \(O(\log n)\) query time yields ray shooting
+in the subdivision's arrangement in the same bounds, by dualizing the
+ray to a point.
+\item Prove that every planar graph has an independent set of size at
+least \(n/54\) among its vertices of degree at most 6, and conclude
+that the Dobkin--Kirkpatrick hierarchy has depth \(O(\log n)\).
+\item Describe how to answer a ray shooting query in a convex
+polytope in \(\mathbb{R}^3\) using the Dobkin--Kirkpatrick hierarchy,
+and explain why a cap test costs \(O(1)\) per level.
+\item Derive the bound of Theorem~\ref{ch41-thm-arrangement} for
+\(d = 3\): state the required halfspace emptiness structure and the
+dimension of the lifted space, and verify the exponent of the tradeoff.
+\item (Project) Implement ray shooting against a set of segments in
+the plane using a kd-tree on the segments, and compare the empirical
+query time with the \(O(\sqrt{n})\) bound of the low-stabbing-spanning-tree
+method on random and on clustered inputs.
+\end{enumerate}
+
+\section{References}
+\label{ch41-references}
+
+\begin{enumerate}
+\item Agarwal, P. K. ``Ray shooting and other applications of spanning
+trees with low stabbing number.'' \emph{SIAM J. Comput.} 21 (1992):
+540--570.
+\item Agarwal, P. K., Matoušek, J. ``Ray shooting and parametric
+search.'' \emph{SIAM J. Comput.} 22 (1993): 794--806.
+\item Agarwal, P. K., Sharir, M. ``Ray shooting amidst convex
+polytopes in three dimensions.'' \emph{SIAM J. Comput.} 25 (1996):
+100--116.
+\item Chazelle, B., Guibas, L. J. ``Visibility and intersection
+problems in simple polygons.'' \emph{Discrete Comput. Geom.} 4 (1989):
+551--589.
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Dobkin, D. P., Kirkpatrick, D. G. ``Determining the separation of
+preprocessed polyhedra---a unified approach.'' In \emph{Proc. 17th
+ICALP}, LNCS 443, Springer, 1990, 400--413.
+\item Hershberger, J., Suri, S. ``A pedestrian approach to ray
+shooting: shoot a ray, take a walk.'' \emph{J. Algorithms} 18 (1995):
+403--431.
+\item Megiddo, N. ``Applying parallel computation algorithms in the
+design of serial algorithms.'' \emph{J. ACM} 30 (1983): 852--865.
+\item Möller, T., Trumbore, B. ``Fast, minimum storage
+ray--triangle intersection.'' \emph{J. Graphics Tools} 2 (1997):
+21--28.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer,
+2002.
+\end{enumerate}

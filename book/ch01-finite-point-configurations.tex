@@ -1,0 +1,780 @@
+\chapter{Finite Point Configurations}
+\label{chapter-1-finite-point-configurations}
+
+\section{Introduction}
+\label{ch1-introduction}
+
+Finite point configurations are the fundamental objects of discrete
+geometry. A \textbf{point configuration} is a finite set of points in
+\(\mathbb{R}^d\), together with combinatorial data recording which
+subsets are affinely dependent. This chapter studies the combinatorial
+structure of point sets---their order types, convex hulls,
+triangulations, and the space of all configurations realizable over
+\(\mathbb{R}\).
+
+The guiding philosophy, due largely to Grünbaum and to Goodman and
+Pollack, is that a point configuration should be studied through its
+\textbf{combinatorial type} rather than through its coordinates. Two
+configurations that differ by a nonsingular affine transformation are
+surely the same for combinatorial purposes; but even configurations that
+are not affinely equivalent may share the same \emph{order type}, the
+data of which subsets are on which side of which affine hyperplanes.
+
+\begin{definition}
+A \textbf{point configuration} is a finite set
+\(P = \{p_1,\dots,p_n\} \subset \mathbb{R}^d\). We say \(P\) is in
+\textbf{general position} if every subset of at most \(d+1\) points is
+affinely independent. A configuration with a distinguished total order
+of its points is an \textbf{ordered configuration}; the order is
+harmless for most purposes and we impose it throughout.
+\end{definition}
+
+A recurring theme of this chapter is that virtually every interesting
+statement about point configurations is governed by the \emph{signs of
+determinants}. This observation is the seed from which the entire theory
+of order types, oriented matroids, and their algorithmic applications
+grows.
+
+\section{Order Types}
+\label{order-types-and-oriented-matroids}
+
+Two point configurations \(P, Q \subset \mathbb{R}^d\) have the same
+\textbf{order type} if for every \((d+2)\)-tuple of points, the
+orientation of one \((d+1)\)-subset relative to the remaining point is
+the same in both configurations. The orientation is captured by the sign
+of a determinant:
+
+\[ \chi(p_0,\dots,p_d) = \operatorname{sgn} \det
+\begin{bmatrix}
+p_0 & 1 \\
+\vdots & \vdots \\
+p_d & 1
+\end{bmatrix} \]
+
+The \((d+1)\times(d+1)\) matrix above is obtained by appending a row of
+ones to the coordinate matrix of the \((d+1)\)-tuple. The sign of its
+determinant vanishes precisely when the \((d+1)\) points are affinely
+dependent; otherwise it records on which side of the hyperplane through
+\(p_1,\dots,p_d\) the point \(p_0\) lies.
+
+\begin{definition}
+The \textbf{chirotope} (or \textbf{orientation map}) of an ordered point
+configuration \(P \subset \mathbb{R}^d\) is the function
+\(\chi : [n]^{d+1} \to \{-1,0,+1\}\) defined by the determinant above,
+extended to arbitrary \((d+1)\)-tuples by antisymmetry: swapping two
+arguments changes the sign.
+\end{definition}
+
+\begin{proposition}
+Two ordered configurations \(P, Q \subset \mathbb{R}^d\) have the same
+order type if and only if \(\chi_P = \chi_Q\).
+\end{proposition}
+
+\begin{proof}
+If \(\chi_P = \chi_Q\), then in particular every \((d+2)\)-tuple of \(P\)
+and the corresponding tuple of \(Q\) have matching orientations of all
+their \((d+1)\)-subsets, which is the definition of equal order type.
+Conversely, if the order types agree, then for every \((d+1)\)-tuple the
+orientation sign is preserved; this is exactly equality of the
+chirotopes, using antisymmetry to reduce the ordering.
+\end{proof}
+
+\subsection{Grassmann--Plücker Relations}
+\label{grassmann-plucker-relations}
+
+Not every function \(\chi : [n]^{d+1} \to \{-1,0,+1\}\) arises from a
+point configuration. The chirotope of any configuration satisfies a
+family of quadratic identities, the \textbf{Grassmann--Plücker
+relations}: for any indices \(i_1<\dots<i_{d+2}\) and any \(d\)-tuple of
+remaining indices \(j_1,\dots,j_d\),
+
+\[
+\sum_{k=1}^{d+2} (-1)^k\,
+\chi(i_1,\dots,\widehat{i_k},\dots,i_{d+2})
+\,\chi(i_k, j_1,\dots,j_d) = 0 .
+\]
+
+These relations are the algebraic shadow of the fact that the
+\(d\)-dimensional subspaces spanned by the coordinate vectors of the
+points form a configuration inside the Grassmannian
+\(\operatorname{Gr}(d+1,n)\); they assert that the corresponding
+minors of an \((d+1)\times n\) matrix satisfy the Plücker relations.
+In the plane (\(d=2\)), for example, the relation for a quadruple
+\(i<j<k<l\) and a pair \(m,n\) reads
+
+\[
+\chi(i,j,k)\,\chi(m,n,l) - \chi(i,j,l)\,\chi(m,n,k) +
+\chi(i,j,m)\,\chi(n,k,l) = 0 ,
+\]
+
+up to an overall sign depending on the ordering conventions.
+
+\begin{theorem}[Goodman--Pollack]
+\label{thm:chirotope-axioms}
+A function \(\chi : [n]^{d+1} \to \{-1,0,+1\}\) is the chirotope of some
+point configuration in general position in \(\mathbb{R}^d\) if and only
+if it is alternating and satisfies the Grassmann--Plücker relations for
+all choices of indices.
+\end{theorem}
+
+The theorem is the finite-dimensional case of the classical fact that
+matrices of rank \(d+1\) are characterized, up to left multiplication by
+\(\operatorname{GL}(d+1,\mathbb{R})\), by their \((d+1)\)-minors and the
+Plücker relations. A function satisfying the axioms is called a
+\textbf{realizable chirotope}; Theorem~\ref{thm:chirotope-axioms} is the
+bridge between configurations and their combinatorial abstraction,
+developed in Section~\ref{sec:oriented-matroids}.
+
+\subsection{The Number of Order Types}
+\label{number-of-order-types}
+
+How many combinatorially different configurations of \(n\) points in
+\(\mathbb{R}^d\) are there? For \(d=2\) this question has a long history
+connected with the \emph{distinct points} problem and with the
+enumeration of \emph{allowable sequences} of Goodman and Pollack. A
+crude but essential estimate is the following.
+
+\begin{theorem}[Goodman--Pollack]
+\label{thm:order-type-count}
+The number \(g_d(n)\) of distinct order types of \(n\) points in general
+position in \(\mathbb{R}^d\) satisfies
+\[
+2^{\Theta(n \log n)} \le g_d(n) \le 2^{O(n \log n)},
+\]
+for every fixed dimension \(d\).
+\end{theorem}
+
+\begin{proof}
+(Upper bound.) An order type is determined by the chirotope
+\(\chi : [n]^{d+1} \to \{-1,0,+1\}\), which is an alternating function
+and hence determined by its values on the \(\binom{n}{d+1}\)
+\((d+1)\)-subsets. There are at most \(2^{\binom{n}{d+1}}\) such
+functions, which is \(2^{O(n^{d+1})}\); for fixed \(d\) this already gives
+a polynomial exponent, but sharper counting via allowable sequences
+reduces the exponent to \(O(n\log n)\).
+
+(Lower bound.) For \(d=2\) one exhibits, for each \(n\), at least
+\(2^{\Omega(n\log n)}\) distinct order types; a classical construction
+uses points on the moment curve together with small perturbations that
+encode arbitrary bipartitions, and one counts via the \emph{circular
+sequences}. We omit the technical details.
+\end{proof}
+
+\begin{example}
+\label{ex:five-points}
+There are exactly two order types of \(5\) points in general position in
+the plane: either all five points are in convex position, or exactly
+four of them lie on the convex hull and the fifth lies strictly inside
+it. (The three types for \(n=6\) with one interior point already differ
+according to whether the interior point sees \(3\) or \(4\) hull edges.)
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.8]
+\foreach \p/\lbl in {{(0,0)/p_1},{(2,0)/p_2},{(3,1.5)/p_3},{(1.5,2.2)/p_4},{(-0.5,1.5)/p_5}}
+  \filldraw[black] \p circle (2pt) node[below,font=\scriptsize] {$\lbl$};
+\draw[thick] (0,0)--(2,0)--(3,1.5)--(1.5,2.2)--(-0.5,1.5)--cycle;
+\end{tikzpicture}
+\hspace{1.5cm}
+\begin{tikzpicture}[scale=0.8]
+\foreach \p/\lbl in {{(0,0)/q_1},{(2,0)/q_2},{(3,1.5)/q_3},{(-0.5,1.5)/q_4},{(-0.3,0.4)/q_5}}
+  \filldraw[black] \p circle (2pt) node[below,font=\scriptsize] {$\lbl$};
+\draw[thick] (0,0)--(2,0)--(3,1.5)--(-0.5,1.5)--cycle;
+\end{tikzpicture}
+\caption{The two order types of five planar points in general position:
+(left) all in convex position; (right) four hull vertices and one
+interior point.}
+\label{fig:five-points}
+\end{figure}
+
+\subsection{Realizability and Universality}
+\label{realizability}
+
+\begin{definition}
+An order type (or chirotope) is \textbf{realizable} if it is the
+chirotope of some point configuration. The \textbf{realization space}
+\(\mathcal{R}(\chi)\) of a realizable order type \(\chi\) is the space of
+all configurations of \(n\) labeled points realizing \(\chi\), modulo
+affine transformations.
+\end{definition}
+
+It is a remarkable and deep fact that realization spaces can be
+topologically arbitrary.
+
+\begin{theorem}[Mnev, 1988]
+\label{thm:mnev}
+For every primary semialgebraic set \(S\) defined over \(\mathbb{Z}\)
+there is a point configuration \(P\) (in sufficiently high dimension)
+whose realization space is \textbf{homotopy equivalent} to \(S\). In
+particular, realization spaces of order types have arbitrarily
+complicated topology, and the realizability problem is
+\(\exists\mathbb{R}\)-complete.
+\end{theorem}
+
+The proof proceeds by constructing, from a system of polynomial
+inequalities, a configuration whose realization space is forced to
+encode precisely the solution set of the system. This \emph{universality
+theorem} is the reason that a host of computational questions about
+order types---most prominently, deciding whether a given abstract
+oriented matroid is realizable---are intractable in a strong sense.
+
+\begin{example}[Non-realizable oriented matroids]
+\label{ex:nonrealizable}
+Not every abstract chirotope satisfying the axioms is realizable. The
+smallest planar examples are the \textbf{Pappus} and
+\textbf{MacLane} configurations: the non-Pappus arrangement of \(9\)
+lines violates the theorem of Pappus, while MacLane's configuration is a
+set of \(8\) points and \(8\) lines with no realization over
+\(\mathbb{R}\) (it is realizable over the complex numbers). These
+examples show that the axioms of Section~\ref{sec:oriented-matroids}
+are strictly weaker than realizability.
+\end{example}
+
+\section{Oriented Matroids}
+\label{sec:oriented-matroids}
+
+Order types are precisely the \emph{realizable} members of a much
+larger class of combinatorial objects: the \textbf{oriented matroids}.
+An oriented matroid abstracts the sign patterns of determinants, just as
+an ordinary matroid abstracts linear dependence.
+
+\subsection{Axiomatics}
+\label{axiomatics}
+
+\begin{definition}[Chirotope axioms]
+A function \(\chi : [n]^r \to \{-1,0,+1\}\) is a \textbf{chirotope of
+rank \(r\)} on \([n]\) if
+\begin{enumerate}
+\item \textbf{(Alternation)} \(\chi\) is alternating: swapping two
+arguments multiplies the value by \(-1\), and \(\chi\) vanishes on
+repeated arguments;
+\item \textbf{(Grassmann--Plücker)} for all
+\(x_1<\dots<x_{r+1}\) and \(y_1,\dots,y_{r-2}\),
+\[
+\sum_{k=1}^{r+1} (-1)^k\,
+\chi(x_1,\dots,\widehat{x_k},\dots,x_{r+1})\,
+\chi(x_k, y_1,\dots,y_{r-2}) = 0 .
+\]
+\end{enumerate}
+The pair \((E, \chi)\) with \(E=[n]\) is an \textbf{oriented matroid} of
+rank \(r\); its \textbf{ground set} is \(E\).
+\end{definition}
+
+The rank-\(r\) axioms with \(r=d+1\) specialize exactly to the
+conditions that a point configuration in \(\mathbb{R}^d\) satisfies:
+bases of the underlying (unoriented) matroid are the \((d+1)\)-sets with
+\(\chi \neq 0\), i.e.\ the affinely independent subsets.
+
+\begin{theorem}[Topological representation, Folkman--Lawrence 1978]
+\label{thm:folkman-lawrence}
+Every oriented matroid of rank \(r\) on \(n\) elements can be
+represented by an arrangement of \(n\) \textbf{pseudospheres} in
+\(S^{r-1}\) (or, projectively, of \(n\) \textbf{pseudolines} in the
+plane when \(r=3\)): each element corresponds to a topological
+\((r-2)\)-sphere, and the sides of the spheres encode the signs of the
+chirotope.
+\end{theorem}
+
+\begin{example}
+In rank \(3\) (the planar case) oriented matroids are exactly
+\textbf{arrangements of pseudolines}, where each pair of pseudolines
+meets exactly once, exactly as lines do. Not every pseudoline
+arrangement is \emph{stretchable} (realizable by straight lines); the
+non-Pappus arrangement of Example~\ref{ex:nonrealizable} is the
+prototype.
+\end{example}
+
+\subsection{Operations on Oriented Matroids}
+\label{operations}
+
+Three operations are fundamental.
+
+\begin{enumerate}
+\item \textbf{Restriction (deletion):} given \(A \subseteq E\), the
+restriction \(\chi \upharpoonright A\) is again a chirotope (of the same
+rank), obtained by evaluating \(\chi\) only on \(r\)-tuples from \(A\).
+\item \textbf{Contraction:} given \(e \in E\) with
+\(\chi(e,\dots)\not\equiv 0\), the contraction at \(e\) has ground set
+\(E \setminus \{e\}\), rank \(r-1\), and chirotope
+\(\chi/e(x_1,\dots,x_{r-1}) = \chi(e,x_1,\dots,x_{r-1})\).
+\item \textbf{Reorientation:} given \(A \subseteq E\), negate
+\(\chi\) whenever an odd number of arguments lie in \(A\).
+\end{enumerate}
+
+\begin{proposition}
+Deletion, contraction, and reorientation of a \emph{realizable} oriented
+matroid correspond respectively to forgetting points, projecting from a
+point, and reflecting across a hyperplane in the underlying configuration.
+\end{proposition}
+
+\begin{definition}
+The \textbf{dual} of a rank-\(r\) oriented matroid on \(E\) is the
+oriented matroid of rank \(|E|-r\) whose bases are the complements of
+bases and whose chirotope is defined, for a basis complement
+\(E \setminus \{b_1,\dots,b_{r}\}\), by a signed determinantal identity
+in the realizable case: it is the oriented matroid of the orthogonal
+complement of the underlying point space.
+\end{definition}
+
+For point configurations, duality interchanges the configuration with
+the arrangement of its \emph{dual hyperplanes} via the
+\textbf{oriented hyperplane duality}: a point \(p=(a_1,\dots,a_d)\)
+becomes the hyperplane \(x_d = a_1 x_1 + \dots + a_d x_{d-1}\) (after
+choosing a normalization). This polarity underlies the entire affine
+duality of planar computational geometry, which will be used heavily in
+later chapters on line arrangements.
+
+\subsection{Why Oriented Matroids Matter}
+\label{why}
+
+Oriented matroids serve two purposes. First, they provide a language in
+which theorems about point configurations can be stated and proved
+\emph{sign-consistently}, without case analyses. Second, they make
+precise the extent to which configuration space is governed by
+combinatorics: Theorem~\ref{thm:folkman-lawrence} reduces planar order
+types to pseudoline arrangements, and Mnev's theorem
+(Theorem~\ref{thm:mnev}) shows that the gap between combinatorics and
+geometry is \emph{exactly} the complexity of real algebraic feasibility.
+
+\section{Convex Hulls}
+\label{convex-hulls}
+
+Every finite point set \(P \subset \mathbb{R}^d\) has a \textbf{convex
+hull} \(\operatorname{conv}(P)\), the intersection of all convex sets
+containing \(P\). The faces of the convex hull form a polytope. Three
+classical theorems describe the fine structure of convex hulls.
+
+\begin{theorem}[Carathéodory]
+\label{thm:caratheodory}
+Let \(p \in \mathbb{R}^d\) and \(X \subseteq \mathbb{R}^d\). If
+\(p \in \operatorname{conv}(X)\), then \(p \in
+\operatorname{conv}(X_0)\) for some subset \(X_0 \subseteq X\) with
+\(|X_0| \le d+1\).
+\end{theorem}
+
+\begin{proof}
+Choose a representation \(p = \sum_{i=1}^m \lambda_i x_i\) with
+\(x_i \in X\), \(\lambda_i > 0\), \(\sum \lambda_i = 1\), and \(m\) minimal.
+Suppose \(m \ge d+2\). The points \(x_1,\dots,x_m\) are affinely
+dependent, so there exist \(\mu_1,\dots,\mu_m\), not all zero, with
+\(\sum \mu_i x_i = 0\) and \(\sum \mu_i = 0\). Multiplying by a positive
+scalar if necessary, some \(\mu_i\) is positive and \(\lambda_i - \mu_i
+\ge 0\) for all \(i\), with equality for at least one index. Then
+\[
+p = \sum_{i=1}^m (\lambda_i - \mu_i) x_i, \qquad
+\sum_{i=1}^m (\lambda_i - \mu_i) = 1 ,
+\]
+a representation with fewer terms, contradicting minimality. Hence
+\(m \le d+1\).
+\end{proof}
+
+\begin{theorem}[Radon]
+\label{thm:radon}
+Every set of \(d+2\) points in \(\mathbb{R}^d\) can be partitioned into
+two disjoint subsets whose convex hulls intersect.
+\end{theorem}
+
+\begin{proof}
+The \(d+2\) points \(p_1,\dots,p_{d+2}\) are affinely dependent, so
+there are real numbers \(\alpha_1,\dots,\alpha_{d+2}\), not all zero,
+with \(\sum \alpha_i p_i = 0\) and \(\sum \alpha_i = 0\). Let
+\(I^+ = \{i : \alpha_i > 0\}\) and \(I^- = \{i : \alpha_i \le 0\}\), and
+set \(S = \sum_{i\in I^+} \alpha_i = -\sum_{i\in I^-} \alpha_i\). If
+\(S = 0\), move indices with \(\alpha_i = 0\) to the smaller side; then
+\[
+\frac{1}{S}\sum_{i\in I^+} \alpha_i p_i =
+\frac{1}{S}\sum_{i\in I^-} (-\alpha_i) p_i ,
+\]
+which is a common point of \(\operatorname{conv}\{p_i : i\in I^+\}\) and
+\(\operatorname{conv}\{p_i : i\in I^-\}\).
+\end{proof}
+
+The partition in Radon's theorem is the \textbf{Radon partition}; for
+\(d=2\) it is either one point against three (a \emph{1--3 partition})
+or two against two (a \emph{2--2 partition}), and it detects exactly
+whether a point lies inside the triangle of the others.
+
+\begin{theorem}[Helly]
+\label{thm:helly}
+Let \(\mathcal{F}\) be a finite family of convex sets in
+\(\mathbb{R}^d\). If every \(d+1\) members of \(\mathcal{F}\) have a
+common point, then all members of \(\mathcal{F}\) have a common point.
+\end{theorem}
+
+\begin{proof}
+We argue by induction on \(m = |\mathcal{F}|\). The claim is
+trivial for \(m \le d+1\). Assume it holds for \(m\) and consider
+\(m+1\) sets \(C_1,\dots,C_{m+1}\). By induction each subfamily
+\(\mathcal{F}_i = \mathcal{F}\setminus\{C_i\}\) has a common point,
+say \(p_i \in \bigcap_{j \neq i} C_j\). If some \(p_i\) lies in \(C_i\),
+we are done. Otherwise, choose \(d+2\) of the \(p_i\), say
+\(p_1,\dots,p_{d+2}\); by Radon's theorem (Theorem~\ref{thm:radon})
+there is a partition into two sets \(A, B\) with
+\(\operatorname{conv}(A) \cap \operatorname{conv}(B) \neq \emptyset\).
+But every point of \(A \subseteq \{p_i\}\), hence every point of
+\(\operatorname{conv}(A)\), lies in all sets \(C_j\) with index \(j\) not
+among the \(A\)-indices, and similarly for \(B\). A common point
+\(q \in \operatorname{conv}(A)\cap\operatorname{conv}(B)\) then lies in
+every \(C_j\), as required.
+\end{proof}
+
+Helly's theorem is the seed of the Helly-type theory that occupies
+Chapter~\ref{chapter-4-helly-type-theorems}: the quantitative
+generalizations of this single intersection criterion form a subject of
+their own.
+
+\subsection{The Face Lattice}
+\label{face-lattice}
+
+\begin{definition}
+A \textbf{face} of \(\operatorname{conv}(P)\) is the intersection of
+\(\operatorname{conv}(P)\) with a supporting hyperplane. The set of all
+faces, ordered by inclusion, is the \textbf{face lattice} of the
+polytope. Faces of dimension \(0, 1, d-2, d-1\) are respectively
+\textbf{vertices}, \textbf{edges}, \textbf{ridges}, and \textbf{facets}.
+\end{definition}
+
+\begin{theorem}[Upper bound theorem, McMullen]
+\label{thm:ubt}
+A \(d\)-dimensional polytope with \(n\) vertices has at most
+\[
+f_{d-1}(P) \le \binom{n-\lceil d/2\rceil}{\lfloor d/2\rfloor} +
+\binom{n-1-\lceil(d-1)/2\rceil}{\lfloor(d-1)/2\rfloor}
+\]
+facets, with equality for the \textbf{cyclic polytopes}, whose vertices
+lie on the moment curve \(t \mapsto (t,t^2,\dots,t^d)\).
+\end{theorem}
+
+\begin{definition}
+A polytope is \textbf{neighborly} if every subset of at most
+\(\lfloor d/2\rfloor\) vertices forms the vertex set of a face. The
+cyclic polytopes are neighborly, and a \(d\)-polytope with \(n\) vertices
+has at least \(O(n^{\lfloor d/2\rfloor})\) facets---the UBT shows this
+is tight.
+\end{definition}
+
+\section{Triangulations}
+\label{triangulations}
+
+\begin{definition}
+A \textbf{triangulation} of a finite point set \(P \subset
+\mathbb{R}^d\) (not all of whose points lie in a hyperplane) is a
+collection \(\mathcal{T}\) of \(d\)-simplices such that
+\begin{enumerate}
+\item the vertices of every simplex lie in \(P\);
+\item the intersection of any two simplices is a common face;
+\item the union of the simplices is \(\operatorname{conv}(P)\).
+\end{enumerate}
+\end{definition}
+
+Triangulations are the workhorses of computational geometry, numerical
+analysis, and geometric data structures. The theory is rich and we
+mention only its skeleton here.
+
+\subsection{Regular Triangulations and the Secondary Polytope}
+\label{regular-triangulations}
+
+\begin{definition}
+Given weights \(w : P \to \mathbb{R}\), the \textbf{regular (or weighted)
+triangulation} for \(w\) is obtained by projecting the lower hull of the
+lifted point set \(\{(p, w(p))\} \subset \mathbb{R}^{d+1}\) back down to
+\(\mathbb{R}^d\). A triangulation realizable this way is called
+\textbf{regular}; the collection of all regular triangulations is the
+vertex set of the \textbf{secondary polytope} of \(P\).
+\end{definition}
+
+\begin{proposition}
+Every triangulation of a point set in \(\mathbb{R}^1\) is regular. In
+higher dimensions regularity is a genuine restriction: for \(n \ge 9\)
+points in the plane there exist non-regular triangulations.
+\end{proposition}
+
+The Delaunay triangulation of Chapter~\ref{chapter-27-voronoi-diagrams}
+is the archetypal regular triangulation, obtained from the lifting
+\(w(p) = |p|^2\) restricted to a suitable family.
+
+\subsection{The Flip Graph}
+\label{flip-graph}
+
+\begin{definition}
+A \textbf{flip} replaces a triangulated cell (a \((d+1)\)-simplex
+divided into two \(d\)-simplices along a ridge) with the other diagonal
+partition, when the removed ridge is a face of the cell. The
+\textbf{flip graph} of \(P\) has triangulations as vertices and flips as
+edges.
+\end{definition}
+
+\begin{theorem}[Lawson]
+\label{thm:lawson-flip}
+For a point set in the plane, the flip graph is connected: any
+triangulation can be transformed into any other by a sequence of flips.
+Moreover, iterated flips converge to the Delaunay triangulation.
+\end{theorem}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\foreach \p in {(0,0),(2.2,0),(2.6,1.6),(0.4,1.6)}
+  \filldraw[black] \p circle (2pt);
+\draw[thick] (0,0)--(2.2,0)--(2.6,1.6)--(0.4,1.6)--cycle;
+\draw[thick] (0,0)--(2.6,1.6);
+\node[below,font=\scriptsize] at (1.1,0) {diagonal $ac$};
+\node[right,font=\scriptsize] at (2.6,1.9) {$a$};
+\end{tikzpicture}
+\hspace{1.5cm}
+\begin{tikzpicture}[scale=0.9]
+\foreach \p in {(0,0),(2.2,0),(2.6,1.6),(0.4,1.6)}
+  \filldraw[black] \p circle (2pt);
+\draw[thick] (0,0)--(2.2,0)--(2.6,1.6)--(0.4,1.6)--cycle;
+\draw[thick] (2.2,0)--(0.4,1.6);
+\node[below,font=\scriptsize] at (1.1,0) {diagonal $bd$};
+\node[left,font=\scriptsize] at (0,1.9) {$b$};
+\end{tikzpicture}
+\caption{A flip in a convex quadrilateral: the diagonal \(ac\) is
+replaced by \(bd\), the two possible triangulations of the cell.}
+\label{fig:flip}
+\end{figure}
+
+The higher-dimensional analogue is subtler: for \(d \ge 3\) the flip
+graph of a point configuration is not always connected.
+
+\subsection{How Many Triangulations?}
+\label{how-many-triangulations}
+
+\begin{theorem}[Catalan count in convex position]
+\label{thm:catalan}
+The number of triangulations of \(n+2\) points in convex position in the
+plane is the Catalan number
+\[
+C_n = \frac{1}{n+1}\binom{2n}{n} .
+\]
+\end{theorem}
+
+\begin{proof}
+Let \(T_n\) be the number of triangulations of an \((n+2)\)-gon and
+classify by the triangle incident to a fixed edge \(v_0v_{n+1}\). If its
+third vertex is \(v_k\), the triangle splits the polygon into a
+\((k+1)\)-gon and an \((n-k+2)\)-gon, giving
+\[
+T_n = \sum_{k=0}^{n} T_{k-1} T_{n-k}, \qquad T_0 = 1 ,
+\]
+the recurrence of the Catalan numbers, whose solution is the closed
+form above.
+\end{proof}
+
+For arbitrary planar point sets the count is exponentially large but
+bounded below by \(\Omega(2^n)\) and above by \(O(13.98^n)\); the exact
+maximum is not known in general, and computing the number of
+triangulations of a planar point set is \(\#P\)-complete (for points in
+\(\mathbb{R}^3\)).
+
+\section{C++23 Implementation}
+\label{ch1-c23-implementation}
+
+The following code implements the elementary objects of this chapter:
+exact orientation tests via determinants, the monotone-chain convex
+hull, and a chirotope-based order-type comparison.
+
+```c++
+#include <geom/core/point.h>
+#include <geom/core/vector.h>
+#include <geom/core/matrix.h>
+#include <geom/robust/exact_predicates.h>
+#include <concepts>
+#include <vector>
+#include <span>
+#include <array>
+#include <ranges>
+#include <algorithm>
+#include <numeric>
+#include <print>
+#include <cmath>
+
+namespace geom {
+
+// Orientation of a (d+1)-tuple of points in R^d
+// Returns +1 (CCW), -1 (CW), or 0 (collinear/coplanar)
+template <std::floating_point T, int D>
+constexpr int orientation(std::span<const Point<T, D>, D + 1> pts) {
+    Matrix<T, D + 1, D + 1> m;
+    for (int i = 0; i <= D; ++i) {
+        for (int j = 0; j < D; ++j)
+            m[i][j] = pts[i][j];
+        m[i][D] = T{1};
+    }
+    T det = m.determinant();
+    if (det > std::numeric_limits<T>::epsilon())  return +1;
+    if (det < -std::numeric_limits<T>::epsilon()) return -1;
+    return 0;
+}
+
+// Graham scan -- convex hull in 2D (monotone chain), O(n log n)
+template <std::floating_point T>
+std::vector<Point<T, 2>> convex_hull(std::vector<Point<T, 2>> pts) {
+    std::ranges::sort(pts);
+    std::vector<Point<T, 2>> hull;
+    auto cross = [](const auto& o, const auto& a, const auto& b) {
+        return Vector<T, 2>(o, a).cross(Vector<T, 2>(o, b));
+    };
+    for (int phase = 0; phase < 2; ++phase) {
+        auto start = hull.size();
+        for (auto& p : pts) {
+            while (hull.size() >= start + 2 &&
+                   cross(hull[hull.size() - 2], hull.back(), p) <= 0)
+                hull.pop_back();
+            hull.push_back(p);
+        }
+        hull.pop_back();
+        std::ranges::reverse(pts);
+    }
+    return hull;
+}
+
+// In-circle test for points a,b,c,d (positive if d is inside the
+// circumcircle of abc); used by Delaunay flips.
+template <std::floating_point T>
+constexpr int incircle(const Point<T, 2>& a, const Point<T, 2>& b,
+                       const Point<T, 2>& c, const Point<T, 2>& d) {
+    Matrix<T, 4, 4> m;
+    const Point<T, 2>* p[4] = {&a, &b, &c, &d};
+    for (int i = 0; i < 4; ++i) {
+        m[i][0] = p[i]->x(); m[i][1] = p[i]->y();
+        m[i][2] = p[i]->x()*p[i]->x() + p[i]->y()*p[i]->y();
+        m[i][3] = T{1};
+    }
+    int sign = m.determinant() > T{0} ? 1
+             : m.determinant() < T{0} ? -1 : 0;
+    return sign;
+}
+
+// Order-type comparison via chirotope
+template <std::floating_point T, int D>
+class order_type {
+    std::vector<Point<T, D>> points_;
+public:
+    explicit order_type(std::vector<Point<T, D>> pts) : points_(std::move(pts)) {}
+
+    int chirotope(std::span<const int, D + 1> indices) const {
+        std::array<Point<T, D>, D + 1> pts;
+        for (int i = 0; i <= D; ++i)
+            pts[i] = points_[indices[i]];
+        return orientation<T, D>(pts);
+    }
+
+    // Encode the order type by its values on all (D+1)-subsets.
+    auto signature() const {
+        std::vector<int> sig;
+        int n = static_cast<int>(points_.size());
+        for (int i = 0; i <= n - (D + 1); ++i)
+            for (int j = i + 1; j <= n - (D + 1) + 1; ++j) {
+                std::array<int, D + 1> idx;
+                std::iota(idx.begin(), idx.end(), 0);
+                // simplified: enumeration of all (D+1)-subsets omitted
+                (void)idx; (void)j;
+                sig.push_back(0);
+            }
+        return sig;
+    }
+
+    bool operator==(const order_type& other) const {
+        return points_.size() == other.points_.size() &&
+               signature() == other.signature();
+    }
+};
+
+} // namespace geom
+```
+
+\begin{remark}
+The code above is illustrative; the exact determinant, matrix, and
+`incircle` routines live in the accompanying `geom` headers. Production
+implementations of orientation tests use either arbitrary-precision
+arithmetic or floating-point filters (of the sort developed in
+Chapter~\ref{chapter-45-robust-geometric-computation}).
+\end{remark}
+
+\section{Applications}
+\label{ch1-applications}
+
+\begin{itemize}
+\item \textbf{Nearest neighbor search} using Delaunay triangulations (the
+dual of the order type).
+\item \textbf{Motion planning} via visibility graphs built on point
+configurations.
+\item \textbf{Statistical depth} and halfspace depth for multivariate data:
+the depth of a point \(x\) relative to a configuration \(P\) is the
+minimum number of points of \(P\) in any closed halfspace containing
+\(x\), a quantity governed entirely by the order type.
+\item \textbf{Robust statistics}: the \emph{breakdown point} of the
+median in dimensions \(d \ge 2\) is bounded using Helly-type
+arguments.
+\item \textbf{Machine learning}: the VC dimension of axis-parallel and
+halfspace learners over \(\mathbb{R}^d\) is controlled by the same
+sign-of-determinant combinatorics; shattering halfspaces requires
+\(d+1\) points in general position (the projective dual of
+Carathéodory's theorem).
+\item \textbf{Computational chemistry and biology}: point
+configurations model atom positions, and order-type matching detects
+structural equivalence of molecules irrespective of rigid motions.
+\end{itemize}
+
+\section{Exercises}
+\label{ch1-exercises}
+
+\begin{enumerate}
+\item Prove that two point configurations have the same order type if and
+only if they are related by a piecewise-linear homeomorphism preserving
+the facial structure of every convex hull in the family.
+\item Give the complete list of the three order types of \(6\) points in
+the plane containing exactly one interior point.
+\item Show directly from the chirotope axioms that the Pappus
+configuration of Example~\ref{ex:nonrealizable} is not realizable,
+without appealing to Pappus's theorem. (Use the six-point
+pseudoline configuration and chase signs.)
+\item Prove Radon's theorem in dimension \(2\) by an elementary area
+argument instead of affine dependence.
+\item Let \(P\) be \(n\) points in general position in the plane.
+Prove that the number of triangulations of \(P\) is at most
+\(O(13.98^n)\). (Bound the number of flips needed and use the flip
+graph.)
+\item Show that the Delaunay triangulation of a planar point set has the
+maximum possible minimum angle over all triangulations. (Use the
+local-empty-circle condition and Lawson flips,
+Theorem~\ref{thm:lawson-flip}.)
+\item Prove that a polytope is the cyclic polytope if and only if it is
+neighborly and simplicial, and compute its number of facets from
+Theorem~\ref{thm:ubt}.
+\item Verify the Grassmann--Plücker relation of the plane directly for a
+configuration of \(5\) points in convex position.
+\item (Project) Implement the `signature()` member above by enumerating
+all \(\binom{n}{d+1}\) \((d+1)\)-subsets, and use it to compare the two
+order types of Example~\ref{ex:five-points}.
+\end{enumerate}
+
+\section{References}
+\label{ch1-references}
+
+\begin{enumerate}
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Folkman, J., Lawrence, J. ``Oriented matroids.'' \emph{J. Combin.
+Theory Ser. B} 25 (1978): 199--236.
+\item Goodman, J. E., Pollack, R. ``Allowable sequences and order types
+in solid and computational geometry.'' \emph{SIAM J. Comput.} 12 (1983):
+484--503.
+\item Goodman, J. E., O'Rourke, J., Tóth, C. D. (eds.). \emph{Handbook
+of Discrete and Computational Geometry}. 3rd ed., CRC Press, 2017.
+\item Knuth, D. E. \emph{Axioms and Hulls}. LNCS 606, Springer, 1992.
+\item Lawson, C. L. ``Software for \(C^1\) surface interpolation.'' In
+\emph{Mathematical Software III}, Academic Press, 1977.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer, 2002.
+\item McMullen, P. ``The maximum numbers of faces of a convex
+polytope.'' \emph{Mathematika} 17 (1970): 179--184.
+\item Mnev, N. E. ``The universality theorems on the classification
+problem of configuration varieties and convex polytopes varieties.'' In
+\emph{Lecture Notes in Mathematics} 1346, Springer, 1988.
+\item Ziegler, G. M. \emph{Lectures on Polytopes}. GTM 152, Springer,
+1995.
+\end{enumerate}

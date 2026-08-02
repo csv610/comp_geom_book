@@ -1,0 +1,746 @@
+\chapter{Euclidean Ramsey Theory}
+\label{chapter-11-euclidean-ramsey-theory}
+
+\section{Introduction}
+\label{ch11-introduction}
+
+Ramsey theory asks how much structure is forced by a finite coloring
+of a large object. In its most classical form, van der Waerden's
+theorem asserts that any finite coloring of the integers contains long
+monochromatic arithmetic progressions; Ramsey's theorem asserts that
+any finite coloring of the edges of a large complete graph contains a
+large monochromatic complete subgraph. \textbf{Euclidean Ramsey theory}
+poses the same questions for geometric configurations in
+\(\mathbb{R}^d\): given a finite set \(S\), must every coloring of
+\(\mathbb{R}^d\) with \(k\) colors contain a monochromatic \emph{congruent}
+copy of \(S\)?
+
+The subject begins with a question that looks deceptively easy: how
+many colors are needed to color the plane so that no two points at
+distance \(1\) share a color? This is the \textbf{Hadwiger--Nelson
+problem}, and its answer---the \emph{chromatic number of the
+plane}---is known only to lie between \(5\) and \(7\), one of the most
+embarrassing open problems in mathematics. The purpose of this chapter
+is to develop the tools that surround this problem: the finite
+unit-distance graphs that give the lower bounds (the Moser spindle, the
+graphs of de Grey), the tiling constructions that give the upper bound,
+Gallai's theorem on homothetic copies, and the Ramsey-type theorems for
+specific configurations such as triangles and regular polygons.
+
+We follow the treatment of Soifer's \emph{The Mathematical Coloring
+Book}, the classical papers of Erd\H{o}s, Graham, Montgomery,
+Rothschild, Spencer, and Straus, and the survey of Croft, Falconer, and
+Guy.
+
+\section{Ramsey Sets and the Chromatic Number of the Plane}
+\label{ch11-ramsey-sets}
+
+\begin{definition}
+A finite set \(S \subset \mathbb{R}^d\) is \textbf{\(k\)-Ramsey} (for
+\(\mathbb{R}^d\)) if every coloring of \(\mathbb{R}^d\) with \(k\)
+colors contains a monochromatic congruent copy of \(S\), i.e.\ there is
+a set \(T = gS + t\) with \(g \in O(d)\), \(t \in \mathbb{R}^d\), all of
+whose points share one color. A set that is \(k\)-Ramsey for every
+\(k\) is \textbf{Ramsey}.
+\end{definition}
+
+The chromatic number of the plane is the parameter governing whether
+the simplest nontrivial set, the \emph{unit segment} (two points at
+distance \(1\)), is \(k\)-Ramsey: the unit segment is \(k\)-Ramsey if
+and only if the plane cannot be \(k\)-colored without a monochromatic
+unit-distance pair, i.e.\ if and only if \(\chi(\mathbb{R}^2) > k\).
+Here \(\chi(\mathbb{R}^d)\) denotes the chromatic number of the graph
+whose vertices are the points of \(\mathbb{R}^d\) and whose edges join
+points at distance \(1\).
+
+\begin{theorem}[Unit segment is 2-Ramsey]
+\label{ch11-thm-two-color}
+Every \(2\)-coloring of the plane contains two monochromatic points at
+distance exactly \(1\).
+\end{theorem}
+
+\begin{proof}
+Consider any equilateral triangle of side \(1\). Its three vertices
+have pairwise distance \(1\), so by the pigeonhole principle two of
+them share a color; those two form a monochromatic pair at distance
+\(1\).
+\end{proof}
+
+The argument is essentially that the unit-distance graph of the plane
+contains triangles, hence is not bipartite. The question of which
+\(k\) admit a coloring with no monochromatic unit segment is exactly
+the chromatic number problem.
+
+\begin{theorem}[Hadwiger--Nelson bounds]
+\label{ch11-thm-hadwiger-nelson}
+The chromatic number of the plane satisfies
+\[
+5 \le \chi(\mathbb{R}^2) \le 7 .
+\]
+\end{theorem}
+
+\begin{proof}
+For the upper bound, tile the plane by a regular hexagonal tiling in
+which each hexagon has diameter slightly less than \(1\). Color the
+hexagons periodically with \(7\) colors, choosing the color classes as
+follows: a centrally symmetric coloring in which the seven hexagons
+adjacent to any hexagon all receive different colors. Then two points
+at distance \(1\) can never lie in the same or in adjacent hexagons of
+the same color, because a color appears only on hexagons whose centers
+are at mutual distance strictly more than \(1\). By shrinking each
+hexagon slightly and coloring the tiny boundary gaps with an eighth
+careful assignment (or by using a limiting argument with a fixed
+coloring of a slightly dilated tiling), one obtains a genuine coloring
+of all of \(\mathbb{R}^2\) with \(7\) colors and no monochromatic pair
+at distance \(1\). This is the classical hexagonal construction of
+Hadwiger.
+
+The lower bound \(\chi \ge 5\) is the content of
+Section~\ref{ch11-moser-spindle} and the remarks following it: Moser
+and Moser exhibited a \(4\)-chromatic unit-distance graph, and in 2018
+de Grey exhibited a \(5\)-chromatic one.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\filldraw[black] (0,0) circle (2pt) (2,0) circle (2pt) (1,1.732) circle (2pt);
+\draw[thick] (0,0)--(2,0)--(1,1.732)--cycle;
+\node[below,font=\scriptsize] at (1,-0.2) {side 1};
+\foreach \x/\y in {0/1,1/2,2/3}
+  \node[font=\scriptsize] at (\x,0) {};
+\node[font=\scriptsize] at (1.0,1.9) {$c$};
+\node[font=\scriptsize] at (-0.15,-0.15) {$a$};
+\node[font=\scriptsize] at (2.15,-0.15) {$b$};
+\end{tikzpicture}
+\hspace{1.5cm}
+\begin{tikzpicture}[scale=0.9]
+\foreach \p in {(0,0),(1,0),(2,0),(3,0),(0,1),(1,1),(2,1),(3,1),(0,2),(1,2),(2,2),(3,2),(0,3),(1,3),(2,3),(3,3)}
+  \filldraw[black] \p circle (1.5pt);
+\draw[thick,red] (1,0)--(2,1)--(1,2)--(0,1)--cycle;
+\node[font=\scriptsize] at (1.5,-0.35) {unit square};
+\end{tikzpicture}
+\caption{Left: the equilateral triangle of side \(1\) used in the proof
+of Theorem~\ref{ch11-thm-two-color}. Right: a unit square in the
+integer grid; a classical theorem of Erd\H{o}s et al.\ asserts that
+every \(2\)-coloring of the plane contains a monochromatic square of
+every size.}
+\label{ch11-fig-triangle-square}
+\end{figure}
+
+\begin{example}
+\label{ch11-ex-three-coloring}
+The unit segment is not \(2\)-Ramsey for \(\mathbb{R}^1\): color
+\(\mathbb{R}\) alternately on intervals \([2i, 2i+1)\) red and
+\([2i+1, 2i+2)\) blue; then no two same-colored points are at odd
+distance, but a monochromatic pair at distance \(1\) would be. In
+\(\mathbb{R}^2\), however, the equilateral triangle obstruction of
+Theorem~\ref{ch11-thm-two-color} is robust: no stripe coloring can
+avoid unit distances, because the plane contains triangles in every
+orientation.
+\end{example}
+
+\section{The Moser Spindle and Lower Bounds}
+\label{ch11-moser-spindle}
+
+The lower bound \(\chi(\mathbb{R}^2) \ge 4\) was established by William
+and Leo Moser in 1961 using a \(7\)-vertex unit-distance graph now
+called the \textbf{Moser spindle}.
+
+\begin{definition}
+A \textbf{diamond} is the unit-distance graph obtained from two
+equilateral triangles of side \(1\) sharing an edge: its four vertices
+form a rhombus of side \(1\) with acute angles \(60^\circ\), and the
+two vertices of the obtuse angles are at distance \(\sqrt{3}\), so they
+are not adjacent. The \textbf{Moser spindle} is the unit-distance graph
+built from two diamonds that share a single vertex and are rotated so
+that a vertex of one diamond's obtuse pair lies at distance \(1\) from
+a vertex of the other diamond's obtuse pair.
+\end{definition}
+
+\begin{theorem}[Moser--Moser, 1961]
+\label{ch11-thm-moser}
+The Moser spindle has chromatic number \(4\). Consequently
+\(\chi(\mathbb{R}^2) \ge 4\).
+\end{theorem}
+
+\begin{proof}
+The spindle has \(7\) vertices and \(11\) edges (Figure~\ref{ch11-fig-moser}),
+and a direct construction exhibits a proper \(4\)-coloring, so
+\(\chi \le 4\). For the lower bound, we show that no proper
+\(3\)-coloring exists. In any proper coloring of a diamond, the two
+obtuse vertices must receive the same color: the two equilateral
+triangles sharing the diagonal force their third vertices to avoid the
+two colors used on the shared edge. In the spindle, the two diamonds
+are arranged so that their obtuse pairs are forced to receive two
+distinct colors (one pair lies at unit distance from the other pair
+through the connecting edge), while the two shared-edge vertices are
+both adjacent to both obtuse pairs. A short case analysis over the
+color of the shared vertex then shows that every assignment either
+forces two adjacent obtuse vertices to coincide in color or exhausts
+the palette; the details are the classical verification depicted in
+Moser's papers and reproduced in Soifer's book.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.1]
+\filldraw[black] (0,0) circle (2pt) node[left,font=\scriptsize]{$a$};
+\filldraw[black] (1,0) circle (2pt) node[right,font=\scriptsize]{$b$};
+\filldraw[black] (0.5,0.866) circle (2pt) node[above,font=\scriptsize]{$c$};
+\filldraw[black] (0.5,-0.866) circle (2pt) node[below,font=\scriptsize]{$d$};
+\draw[thick] (0,0)--(1,0)--(0.5,0.866)--(0,0);
+\draw[thick] (0,0)--(1,0)--(0.5,-0.866)--(0,0);
+\node[font=\scriptsize] at (1.9,0.1) {diamond $abcd$};
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=1.0]
+\filldraw[black] (0,0) circle (2pt) node[below,font=\scriptsize]{$a$};
+\filldraw[black] (2.6,0) circle (2pt) node[below,font=\scriptsize]{$e$};
+\filldraw[black] (1.3,0.7) circle (2pt) node[above,font=\scriptsize]{$c$};
+\filldraw[black] (1.3,-0.7) circle (2pt) node[below,font=\scriptsize]{$d$};
+\filldraw[black] (3.9,0.7) circle (2pt) node[above,font=\scriptsize]{$f$};
+\filldraw[black] (3.9,-0.7) circle (2pt) node[below,font=\scriptsize]{$g$};
+\draw[thick] (0,0)--(2.6,0) (0,0)--(1.3,0.7) (2.6,0)--(1.3,0.7) (0,0)--(1.3,-0.7) (2.6,0)--(1.3,-0.7);
+\draw[thick] (2.6,0)--(3.9,0.7) (2.6,0)--(3.9,-0.7) (3.9,0.7)--(3.9,-0.7);
+\draw[thick,red] (1.3,0.7)--(3.9,-0.7);
+\node[font=\scriptsize] at (2.6,1.25) {Moser spindle};
+\end{tikzpicture}
+\caption{Left: a diamond, two equilateral triangles sharing an edge;
+the two obtuse vertices must receive the same color in any proper
+\(3\)-coloring. Right: the Moser spindle (schematic), two diamonds
+sharing vertex \(e\) joined by the edge \(cf\), all edges drawn unit.
+The spindle has chromatic number \(4\).}
+\label{ch11-fig-moser}
+\end{figure}
+
+\begin{remark}
+For over fifty years \(\chi(\mathbb{R}^2) \ge 4\) was the best known
+lower bound. In April 2018, de Grey constructed a unit-distance graph
+with chromatic number \(5\) by combining Moser-spindle-like gadgets;
+the original graph had 1581 vertices, subsequently reduced to 553
+vertices (Heule, 2018) and then to 509 vertices. The inequality
+\(5 \le \chi(\mathbb{R}^2) \le 7\) remains the state of the art. The
+closely related problem of the chromatic number of the plane with
+\emph{forbidden sets} other than the unit segment is treated in
+Section~\ref{ch11-euclidean-ramsey-theorems}.
+\end{remark}
+
+\section{Gallai's Theorem and Homothetic Copies}
+\label{ch11-gallai}
+
+Unit distances are replaced by homothetic copies in one of the
+deepest theorems of the subject: any finite configuration, however
+large, appears monochromatically at some scale.
+
+\begin{theorem}[Gallai--Witt]
+\label{ch11-thm-gallai}
+Let \(S \subset \mathbb{Z}^n\) be finite and let
+\(\mathbb{Z}^n = C_1 \cup \dots \cup C_k\) be a finite coloring. Then
+there exist an integer \(a \ge 1\) and a vector \(t \in \mathbb{Z}^n\)
+such that \(aS + t\) is monochromatic.
+\end{theorem}
+
+\begin{proof}
+We prove the case \(n = 1\) first and then induct on \(n\). For
+\(n = 1\), the theorem is a direct consequence of van der Waerden's
+theorem: write \(S = \{s_1 < \dots < s_m\}\); a monochromatic
+arithmetic progression \(p, p+D, \dots, p + (s_m - s_1)D\) yields the
+homothetic copy \(\{p + D s_i\} = D S + p\), which is monochromatic.
+
+For the induction step, fix \(S \subset \mathbb{Z}^n\) and write
+\(\pi : \mathbb{Z}^n \to \mathbb{Z}^{n-1}\) for the projection onto the
+first \(n-1\) coordinates. For each \(j\) with \(\pi(S)\) meeting the
+fiber \(j \in \mathbb{Z}\), we will need a \emph{monochromatic}
+homothetic copy of \(\pi(S) \times \{0\}\) in the ground coloring
+restricted to the fiber. The standard trick: by Gallai's theorem in
+\(\mathbb{Z}^{n-1}\) applied to \(\pi(S)\) and to the coloring obtained
+from a suitable ``fiber-aggregating'' coloring of
+\(\mathbb{Z}^{n-1}\) (color \(\pi(x)\) by the color pattern of the
+fiber above it), one finds \(a' \pi(S) + t'\) whose fibers over all
+elements carry the \emph{same pattern of colors} across a long range.
+van der Waerden's theorem, applied along the last coordinate over that
+range, then finds the homothetic copy in the last coordinate. This
+fiber-by-fiber argument is the classical proof of Gallai--Witt; the
+details are in Graham, Rothschild, and Spencer's book.
+\end{proof}
+
+\begin{corollary}[Gallai's theorem for Euclidean space]
+\label{ch11-cor-gallai-r}
+Let \(S \subset \mathbb{R}^d\) be finite and let
+\(\mathbb{R}^d = C_1 \cup \dots \cup C_k\) be any finite coloring. Then
+there is a monochromatic homothetic copy of \(S\): there exist
+\(a > 0\) and \(t \in \mathbb{R}^d\) with \(aS + t\) monochromatic.
+\end{corollary}
+
+\begin{proof}
+Scale \(S\) by a rational factor so that it lies in \(\mathbb{Q}^d\),
+then clear denominators: \(S' = M S \subset \mathbb{Z}^d\). Extend the
+coloring of \(\mathbb{R}^d\) to a coloring of \(\mathbb{Z}^d\). By the
+Gallai--Witt theorem, some homothetic copy \(a S' + t\) is
+monochromatic; scaling back by \(1/M\) gives a homothetic copy of the
+original \(S\). Since \(a\) and \(t\) are integers and \(1/M\) is
+positive rational, the copy is of the form \(aS + t''\) with \(a > 0\).
+\end{proof}
+
+\begin{theorem}[van der Waerden]
+\label{ch11-thm-vdw}
+For all \(k, r \ge 1\) there is a number \(W(k,r)\) such that every
+coloring of \(\{1,\dots,W(k,r)\}\) with \(r\) colors contains a
+monochromatic arithmetic progression of length \(k\).
+\end{theorem}
+
+\begin{proof}
+We outline the induction on \(k\). The statement is trivial for
+\(k = 1, 2\). Assume it holds for \(k-1\) and all numbers of colors.
+To force a \(k\)-progression, one works with \emph{blocks}: consider a
+long interval divided into consecutive blocks of length
+\(W(k-1, r)\); each block is monochromatically patterned by induction
+on \(k-1\). The color pattern of a block is one of finitely many
+sequences, so two blocks at suitable offsets share a pattern by the
+pigeonhole principle, and the induction hypothesis applied inside the
+blocks produces either the desired \(k\)-progression or a configuration
+that can be shifted to one. The classical two-induction argument (of
+van der Waerden, as simplified by Berlekamp) formalizes this; the
+proof is presented in full in Graham--Rothschild--Spencer.
+\end{proof}
+
+\begin{example}
+\label{ch11-ex-gallai-plane}
+Take \(S\) to be the vertices of any nondegenerate triangle, any
+parallelogram, or the corners of a cube: Gallai's theorem
+(Corollary~\ref{ch11-cor-gallai-r}) guarantees that in every finite
+coloring of the plane (or of \(\mathbb{R}^d\)), a scaled translated
+copy appears monochromatically. The scale is not controlled: it can be
+enormous, and no polynomial bound is known in the dimension of the
+configuration. This is in sharp contrast with the congruence results
+of the next section, where the scale is fixed but only few colors are
+allowed.
+\end{example}
+
+\begin{remark}
+Gallai's theorem for \(\mathbb{R}^d\) does \emph{not} give
+\emph{congruent} copies: homothetic copies may be arbitrarily scaled.
+This is why the two strands of Euclidean Ramsey theory---homothetic
+copies (Gallai) and congruent copies (Erd\H{o}s et al.)---are
+complementary, and why the chromatic-number questions of
+Section~\ref{ch11-ramsey-sets} are genuinely about the rigidity of the
+unit distance.
+\end{remark}
+
+\section{Euclidean Ramsey Theorems}
+\label{ch11-euclidean-ramsey-theorems}
+
+The systematic study of \emph{congruent} copies of a fixed set was
+initiated by Erd\H{o}s, Graham, Montgomery, Rothschild, Spencer, and
+Straus in a series of four papers on ``Euclidean Ramsey theorems.''
+Their central positive result concerns triangles.
+
+\begin{theorem}[EGMRSS, 1973]
+\label{ch11-thm-triangle}
+The vertices of any nondegenerate triangle form a \(2\)-Ramsey set for
+the plane: in every \(2\)-coloring of \(\mathbb{R}^2\) there is a
+monochromatic congruent copy of any prescribed triangle.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The argument builds a finite configuration of congruent
+copies of the triangle whose ``witness'' points force the conclusion by
+the pigeonhole principle, in the same way that a single triangle forces
+a monochromatic unit segment in Theorem~\ref{ch11-thm-two-color}. For
+an isosceles triangle one assembles a ring of copies around a common
+vertex; tracking the colors of the outer rim and applying the
+two-color pigeonhole to the rim vertices yields a monochromatic copy.
+For a general triangle, the ring construction is replaced by a careful
+lattice of copies of the three edges, exploiting the fact that three
+copies of the triangle arranged around each vertex generate a
+triangular grid. The proof is a finite but intricate case check; the
+cleanest modern exposition is in the survey of Croft--Falconer--Guy.
+\end{proof}
+
+\begin{corollary}
+\label{ch11-cor-equilateral}
+Every \(2\)-coloring of the plane contains a monochromatic equilateral
+triangle of every side length, and a monochromatic square of every
+side length.
+\end{corollary}
+
+\begin{proof}
+Both statements are special cases of
+Theorem~\ref{ch11-thm-triangle}: take the triangle to be equilateral,
+or take a right isosceles triangle and complete the square. Since the
+theorem applies to every prescribed triangle, it applies at every
+scale.
+\end{proof}
+
+Not every finite set is \(2\)-Ramsey, and determining which sets are is
+a central open problem of the subject.
+
+\begin{theorem}[EGMRSS; Schmidt]
+\label{ch11-thm-nonramsey}
+There exist finite sets \(S \subset \mathbb{R}^2\) that are not
+\(2\)-Ramsey: in particular, the set consisting of the vertices of a
+regular polygon together with its center is not \(2\)-Ramsey for
+sufficiently many vertices.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) One constructs a \(2\)-coloring of the plane that avoids a
+given configuration by the method of \emph{interval colorings}: color
+\(\mathbb{R}^2\) in horizontal stripes of suitable widths, and then
+perturb by a checkerboard so that the configuration's vertices cannot
+all fall in one color class. For a regular polygon with its center, a
+geometric analysis of the possible positions of such a configuration
+relative to a grid shows that a stripe-coloring with carefully chosen
+width avoids it entirely. The details and the history (including
+Schmidt's construction of colorings avoiding the vertices of the
+regular pentagon with its center) are in the papers of Erd\H{o}s et
+al.\ and in Soifer's book.
+\end{proof}
+
+\begin{example}
+\label{ch11-ex-open-ramsey}
+The simplest configurations whose Ramsey status is unknown are striking:
+it is not known whether the vertices of a regular pentagon are
+\(2\)-Ramsey in the plane, and no \(3\)-point set is known to be
+\(3\)-Ramsey. Even the question whether \emph{some} finite set with
+more than two points is \(3\)-Ramsey is open. The two-point set (the
+unit segment) is \(k\)-Ramsey exactly when the chromatic number of the
+plane exceeds \(k\), connecting these open problems directly to
+Section~\ref{ch11-moser-spindle}.
+\end{example}
+
+\begin{remark}
+Rado's theorem supplies the integer analogue of these questions: for a
+linear equation \(\sum_{i=1}^n a_i x_i = 0\) with integer
+coefficients, every finite coloring of \(\mathbb{Z}\) contains a
+monochromatic solution if and only if the coefficients satisfy Rado's
+columns condition (some nonempty subfamily of columns sums to a
+zero vector). Partition regularity of systems of equations is a large
+subject of its own; the Euclidean case is the subject of ongoing
+research.
+\end{remark}
+
+\section{Chromatic Numbers of Higher-Dimensional Spaces}
+\label{ch11-higher-dimensions}
+
+The chromatic number \(\chi(\mathbb{R}^d)\) of the unit-distance graph
+of \(d\)-dimensional space grows exponentially, and its growth rate is
+known only up to a constant factor in the exponent.
+
+\begin{theorem}[Frankl--Wilson, 1981]
+\label{ch11-thm-frankl-wilson}
+There is a constant \(c > 1\) such that
+\[
+\chi(\mathbb{R}^d) \ge c^d
+\]
+for all sufficiently large \(d\). In particular, the chromatic number
+of \(\mathbb{R}^d\) grows exponentially.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The proof works with the subgraph of the unit-distance graph
+induced on the vertices of a small discrete grid, namely the set
+\(\{0,1\}^m \subset \mathbb{R}^m\) for \(m\) proportional to \(d\). Two
+vertices at Hamming distance \(\delta\) lie at Euclidean distance
+\(\sqrt{\delta}\), so coloring \(\mathbb{R}^d\) with few colors colors
+this Hamming graph with few colors as well. The Frankl--Wilson
+intersection theorem bounds the size of a set of \(0/1\)-vectors with
+pairwise inner products avoiding a congruence class modulo a prime:
+by choosing a prime \(p\) and a parameter, one shows that any
+\emph{same-color} class in the Hamming graph can contain at most a
+fraction \(c^{-m}\) of the vectors, forcing the number of colors to be
+exponential. The constant \(c = (1.2\ldots)\) is obtained from the
+optimization over the prime and the inner-product thresholds.
+\end{proof}
+
+\begin{theorem}[Larman--Rogers; Frankl--Wilson upper bounds]
+\label{ch11-thm-chi-upper}
+The chromatic number of \(\mathbb{R}^d\) satisfies
+\[
+\chi(\mathbb{R}^d) \le (3 + o(1))^d .
+\]
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Tile \(\mathbb{R}^d\) by a regular lattice of cubes of side
+slightly less than \(1/\sqrt{d}\), so that no two points in the same
+cube are at distance \(1\). To color all of \(\mathbb{R}^d\), one colors
+each cube by a vector of a small number of ``shifts'': the standard
+construction partitions space into cubes and colors them periodically
+with \((3^d)\) colors by assigning each cube a color from the ternary
+expansion of its position, ensuring that cubes at unit distance always
+differ. The \(3 + o(1)\) base reflects the dimension-by-dimension
+ternary covering; the sharpest constants are due to Larman and Rogers.
+\end{proof}
+
+\begin{corollary}
+\label{ch11-cor-chi-bounds}
+The chromatic number of \(\mathbb{R}^d\) satisfies
+\(c^d \le \chi(\mathbb{R}^d) \le (3+o(1))^d\), and for the plane
+specifically \(5 \le \chi(\mathbb{R}^2) \le 7\). The exponential
+gap remains unresolved in every dimension \(d \ge 2\).
+\end{corollary}
+
+\begin{proof}
+Combine Theorem~\ref{ch11-thm-frankl-wilson} and
+Theorem~\ref{ch11-thm-chi-upper}; the planar bounds are
+Theorem~\ref{ch11-thm-hadwiger-nelson}.
+\end{proof}
+
+\begin{example}
+\label{ch11-ex-highdim}
+The unit-distance graph on the sphere \(S^{d-1} \subset \mathbb{R}^d\)
+already has exponentially large chromatic number: the Borsuk--Ulam
+theorem implies \(\chi(S^2) \ge 3\), and the Frankl--Wilson
+constructions apply verbatim on the sphere, giving the same
+exponential growth. The \emph{Borsuk problem}---partitioning a
+diameter-\(1\) set in \(\mathbb{R}^d\) into few sets of smaller
+diameter---has the same flavor; its answer in high dimensions is that
+exponentially many parts are needed.
+\end{example}
+
+\begin{remark}
+The gap between the exponential lower and upper bounds for
+\(\chi(\mathbb{R}^d)\) is one of the great open problems of
+combinatorial geometry; even the two-dimensional case is open. The
+lower-bound constructions of Frankl and Wilson and the recent
+improvements for \(\mathbb{R}^2\) (de Grey) share a common feature:
+they build \emph{finite} unit-distance graphs with large chromatic
+number, and the de Bruijn--Erd\H{o}s theorem guarantees that the
+chromatic number of the infinite graph is the supremum of the
+chromatic numbers of its finite subgraphs.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch11-c23-implementation}
+
+The following code implements the elementary computations behind this
+chapter: the exact unit-distance graph on a finite point set, a greedy
+and an exhaustive chromatic-number computation for small graphs, the
+Moser spindle as a concrete graph, and a search for monochromatic
+copies of a configuration in a sampled colored grid.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <concepts>
+#include <vector>
+#include <array>
+#include <cmath>
+#include <algorithm>
+#include <random>
+#include <print>
+
+namespace geom {
+namespace ramsey {
+
+// Exact unit-distance graph on a point set, with tolerance.
+template <std::floating_point T>
+std::vector<std::vector<int>> unit_distance_graph(
+    const std::vector<Point<T, 2>>& pts, T tol) {
+    const std::size_t n = pts.size();
+    std::vector<std::vector<int>> adj(n);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = i + 1; j < n; ++j)
+            if (std::abs((pts[i] - pts[j]).norm() - T{1}) < tol) {
+                adj[i].push_back(static_cast<int>(j));
+                adj[j].push_back(static_cast<int>(i));
+            }
+    return adj;
+}
+
+// Backtracking k-coloring of a graph; returns the first coloring
+// found, or an empty vector if none exists.
+template <std::floating_point T>
+std::vector<int> color_with(std::size_t k,
+                            const std::vector<std::vector<int>>& adj) {
+    const std::size_t n = adj.size();
+    std::vector<int> col(n, -1);
+    auto feasible = [&](std::size_t v, int c) {
+        for (int u : adj[v])
+            if (col[u] == c) return false;
+        return true;
+    };
+    auto search = [&](auto&& self, std::size_t v) -> bool {
+        if (v == n) return true;
+        for (int c = 0; c < static_cast<int>(k); ++c) {
+            if (!feasible(v, c)) continue;
+            col[v] = c;
+            if (self(self, v + 1)) return true;
+            col[v] = -1;
+        }
+        return false;
+    };
+    if (search(search, 0)) return col;
+    return {};
+}
+
+// Chromatic number of a small graph by exhaustive search.
+template <std::floating_point T>
+std::size_t chromatic_number(
+    const std::vector<std::vector<int>>& adj) {
+    for (std::size_t k = 1; k <= adj.size(); ++k)
+        if (!color_with<T>(k, adj).empty()) return k;
+    return adj.size();
+}
+
+// The Moser spindle as an abstract unit-distance graph.
+// Vertex order: a,b,c,d,e,f,g as in Figure ch11-fig-moser.
+std::vector<std::vector<int>> moser_spindle() {
+    std::vector<std::vector<int>> adj(7);
+    auto e = [&](int u, int v) {
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    };
+    e(0,1); e(0,2); e(1,2); e(0,3); e(1,3); // diamond abcd
+    e(1,4); e(1,5); e(4,5); e(5,6); e(4,6); // diamond efg
+    e(2,6);                                  // connector cf
+    return adj;
+}
+
+// Greedy two-color check that a sampled grid avoids a monochromatic
+// pair at distance one; returns true if the scan found none.
+template <std::floating_point T>
+bool avoids_unit_distance(std::size_t grid, std::uint64_t seed) {
+    std::mt19937_64 rng(seed);
+    std::vector<std::vector<int>> c(grid, std::vector<int>(grid));
+    std::uniform_int_distribution<int> coin(0, 1);
+    for (auto& row : c)
+        for (int& v : row) v = coin(rng);
+    const T step = T{1} / T(grid - 1);
+    for (std::size_t i = 0; i < grid; ++i)
+        for (std::size_t j = 0; j < grid; ++j)
+            for (std::size_t ii = i; ii < grid; ++ii)
+                for (std::size_t jj = 0; jj < grid; ++jj) {
+                    if (ii == i && jj <= j) continue;
+                    const T dx = T(ii - i) * step;
+                    const T dy = T(jj - j) * step;
+                    if (std::abs(dx * dx + dy * dy - T{1}) < T{1e-3}
+                        && c[i][j] == c[ii][jj])
+                        return false;
+                }
+    return true;
+}
+
+} // namespace ramsey
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The exhaustive `color_with` routine is exponential and suitable only
+for graphs of a few dozen vertices; the 509-vertex graphs used in the
+de Grey construction require SAT solvers. The greedy scan
+`avoids_unit_distance` illustrates why two-colorings of the plane
+cannot avoid unit distances: on any sufficiently fine grid a
+monochromatic unit pair is found, in agreement with
+Theorem~\ref{ch11-thm-two-color}.
+\end{remark}
+
+\section{Applications}
+\label{ch11-applications}
+
+\begin{itemize}
+\item \textbf{Wireless and sensor networks}: the chromatic number of
+the plane governs the frequency-assignment problem for transmitters
+with a forbidden interference distance; the hexagonal \(7\)-coloring of
+Theorem~\ref{ch11-thm-hadwiger-nelson} is the standard basis for
+cellular network planning.
+\item \textbf{Register allocation and scheduling}: the 
+de Bruijn--Erd\H{o}s theorem and finite-graph chromatic-number
+techniques transfer directly to conflict graphs arising in compiler
+design and timetabling.
+\item \textbf{Distributed computing and networks}: Gallai's theorem
+(Corollary~\ref{ch11-cor-gallai-r}) is used in distributed consensus
+algorithms to argue that certain geometric patterns must appear in the
+input configuration regardless of adversary choices.
+\item \textbf{Combinatorial geometry}: the Ramsey-type lower bounds
+for unit distances and for the chromatic number are the central tools
+in studying the \emph{frequency} of geometric configurations; the
+Frankl--Wilson theorem has become a standard ingredient in
+high-dimensional geometry and extremal set theory.
+\item \textbf{Image processing and pattern matching}: the question of
+which patterns are forced to appear monochromatically has a direct
+analogue in the analysis of quantization colorings for image
+compression.
+\item \textbf{Random graphs and probabilistic combinatorics}: the
+coloring constructions of this chapter are prototypes for
+\emph{conflict-free} and \emph{polychromatic} colorings used in the
+design of distributed algorithms on geometric networks.
+\end{itemize}
+
+\section{Exercises}
+\label{ch11-exercises}
+
+\begin{enumerate}
+\item Prove that every \(2\)-coloring of \(\mathbb{R}^2\) contains a
+monochromatic pair at distance \(\sqrt{3}\) as well as at distance
+\(1\). (Hint: use two equilateral triangles sharing a vertex.)
+\item Show that the unit-distance graph of the plane is not
+\(3\)-colorable by giving an elementary proof for the Moser spindle
+different from the case analysis of Theorem~\ref{ch11-thm-moser}.
+\item Prove that the graph of a regular hexagon together with its
+center is not \(3\)-Ramsey for the plane, by explicitly constructing a
+\(3\)-coloring that avoids it.
+\item Give a direct proof that any \(2\)-coloring of \(\mathbb{R}^2\)
+contains a monochromatic isosceles right triangle of every size, using
+the square construction of Figure~\ref{ch11-fig-triangle-square}.
+\item Verify that the hexagonal \(7\)-coloring of
+Theorem~\ref{ch11-thm-hadwiger-nelson} is valid: compute the distance
+between two points in hexagons of the same color and check that it
+exceeds \(1\).
+\item Deduce Gallai's theorem for \(\mathbb{R}^d\) from the
+Gallai--Witt theorem as in Corollary~\ref{ch11-cor-gallai-r}, and show
+that the homothety factor \(a\) can be chosen positive.
+\item Show that a set \(S \subset \mathbb{R}^d\) is \(k\)-Ramsey if and
+only if every translate of the unit-distance graph of the plane... no:
+show that the unit segment is \(k\)-Ramsey for \(\mathbb{R}^2\) exactly
+when \(\chi(\mathbb{R}^2) > k\), as asserted in
+Section~\ref{ch11-ramsey-sets}.
+\item Prove the de Bruijn--Erd\H{o}s theorem: an infinite graph is
+\(k\)-colorable if and only if every finite subgraph is \(k\)-colorable.
+(Deduce it from the compactness theorem, or from Tychonoff.)
+\item (Project) Use `moser_spindle` and `chromatic_number` from the
+listing to verify that the Moser spindle has chromatic number \(4\),
+and add the two 4-chromatic subgraphs to the unit-distance graph of a
+dense grid to search for smaller 4-chromatic unit-distance graphs.
+\item Show that for the plane, the existence of a \(5\)-coloring with
+no monochromatic unit segment is equivalent to the existence of a
+\(5\)-coloring avoiding every congruent copy of the vertices of the
+unit regular hexagon; use this to relate the open problem to the 
+Ramsey status of the hexagon.
+\end{enumerate}
+
+\section{References}
+\label{ch11-references}
+
+\begin{enumerate}
+\item Croft, H. T., Falconer, K. J., Guy, R. K. \emph{Unsolved Problems
+in Geometry}. Springer, 1991.
+\item de Grey, A. D. N. J. ``The chromatic number of the plane is at
+least \(5\).'' \emph{Geombinatorics} 28 (2018): 18--25.
+\item Erd\H{o}s, P., Graham, R. L., Montgomery, P., Rothschild, B. L.,
+Spencer, J., Straus, E. G. ``Euclidean Ramsey theorems I.''
+\emph{J. Combin. Theory Ser. A} 14 (1973): 341--363.
+\item Erd\H{o}s, P., Graham, R. L., Montgomery, P., Rothschild, B. L.,
+Spencer, J., Straus, E. G. ``Euclidean Ramsey theorems II.'' In
+\emph{Infinite and Finite Sets} (Colloq. Math. Soc. J\'anos Bolyai 10),
+1975: 529--557.
+\item Frankl, P., Wilson, R. M. ``Intersection theorems with geometric
+consequences.'' \emph{Combinatorica} 1 (1981): 357--368.
+\item Graham, R. L., Rothschild, B. L., Spencer, J. \emph{Ramsey
+Theory}. 2nd ed., Wiley, 1990.
+\item Hadwiger, H. ``Ungel\"oste Probleme Nr.\ 40.'' \emph{Elemente der
+Mathematik} 16 (1961): 103--104.
+\item Heule, M. J. H. ``Computing small unit-distance graphs with
+chromatic number 5.'' \emph{Geombinatorics} 28 (2018): 32--41.
+\item Moser, L., Moser, W. ``Solution to problem 10.'' \emph{Canad.
+Math. Bull.} 4 (1961): 187--189.
+\item Rado, R. ``Studien zur Kombinatorik.'' \emph{Math. Z.} 36 (1933):
+424--480.
+\item Soifer, A. \emph{The Mathematical Coloring Book}. Springer, 2009.
+\item van der Waerden, B. L. ``Beweis einer Baudetschen Vermutung.''
+\emph{Nieuw Arch. Wisk.} 15 (1927): 212--216.
+
+% End of the References list.
+\end{enumerate}

@@ -1,0 +1,590 @@
+\chapter{Nearest Neighbors in High Dimensions}
+\label{chapter-43-nearest-neighbors-high-dimensions}
+
+\section{Introduction}
+\label{ch43-introduction}
+
+The \textbf{nearest neighbor problem} asks for the closest point of a
+set \(P \subset \mathbb{R}^d\) to a query point \(q\). In fixed
+dimension the classical structures of this book--kd-trees, Voronoi
+diagrams, Delaunay triangulations--answer queries in logarithmic time
+with linear storage. In high dimension the situation changes
+dramatically. Two phenomena intervene:
+
+\begin{itemize}
+\item \textbf{The curse of dimensionality}: the volume of a ball grows
+exponentially in \(d\), Voronoi cells become exponentially small, and
+data-dependent decompositions degrade; exact queries require
+essentially a linear scan in the worst case.
+\item \textbf{Approximation rescues the theory}: if the query may
+return any point within distance \((1+\varepsilon)\) of the true
+nearest neighbor, sublinear and even polylogarithmic query times
+become possible, both in the fixed-dimension regime (via space
+partitioning) and in the high-dimensional regime (via
+\emph{locality-sensitive hashing}).
+\end{itemize}
+
+\begin{definition}
+Let \((P, \mathrm{dist})\) be a finite metric space and
+\(c \ge 1\). A point \(p \in P\) is a \textbf{\(c\)-approximate nearest
+neighbor} of \(q\) if
+\(\mathrm{dist}(q,p) \le c \cdot \min_{p' \in P}\mathrm{dist}(q,p')\).
+The \textbf{\((r,c)\)-near neighbor} problem asks: given \(q\), if
+there exists \(p \in P\) with \(\mathrm{dist}(q,p) \le r\), return a
+point of \(P\) within distance \(cr\); otherwise report failure.
+\end{definition}
+
+The \((r,c)\)-near neighbor problem is the standard formulation in the
+hashing literature, because it is scale-invariant and admits clean
+probabilistic analysis. A solution to the \((r,c)\)-near neighbor
+problem for all \(r\) yields a solution to the approximate nearest
+neighbor problem by geometrically increasing radius.
+
+\section{The Curse of Dimensionality}
+\label{ch43-curse-of-dimensionality}
+
+The failure of space partitioning in high dimensions is not merely a
+matter of constants.
+
+\begin{theorem}[Borodin--Ostrovsky--Rabani 1999]
+\label{ch43-thm-borodin}
+In the cell-probe model, any data structure solving the exact nearest
+neighbor problem for \(n\) points in \(\{0,1\}^d\) with
+\(d = \Omega(\log n)\) requires \(\Omega(n)\) cell probes on some
+query, even allowing polynomial storage.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+The argument uses a compression/counting argument. Fix the data
+structure; it must be able to distinguish, for a query point \(q\)
+drawn from a suitably spread set of \(\Theta(n)\) candidate queries,
+which of the \(n\) stored points is nearest. If some cell of the
+structure's memory is probed only \(o(n)\) times across all queries, an
+encoding of the data set of size \(o(n\log n)\) bits would exist,
+contradicting the fact that the input set carries \(\Theta(n\log n)\)
+bits of information (its unordered members). Balancing the encoding
+over the structure's cells forces some query to probe \(\Omega(n)\)
+cells. The full proof controls the error of the encoding argument,
+which is where the requirement \(d = \Omega(\log n)\) enters.
+\end{proof}
+
+\begin{remark}
+The theorem explains why all practical high-dimensional structures are
+either approximate or heuristic: for exact queries in dimension
+\(\Omega(\log n)\), linear scan is optimal in the worst case. The
+conclusion holds for Euclidean space as well by embedding the Hamming
+cube.
+\end{remark}
+
+\section{Approximate Nearest Neighbors in Fixed Dimension}
+\label{ch43-bbd}
+
+When the dimension is a fixed constant, approximate queries admit
+provably logarithmic time with linear storage, via \emph{balanced
+box-decomposition} (BBD) trees.
+
+\begin{theorem}[Arya--Mount--Netanyahu--Silverman--Wu 1998]
+\label{ch43-thm-aryamount}
+Let \(P \subset \mathbb{R}^d\) be a set of \(n\) points. For every
+\(\varepsilon > 0\) there is a data structure of size \(O(dn)\),
+built in \(O(dn\log n)\) time, that answers \((1+\varepsilon)\)-
+approximate nearest neighbor queries in time
+\(O\big(c_{d,\varepsilon}\,\log n\big)\), where
+\(c_{d,\varepsilon} = O\big(d^d \varepsilon^{-d}\log(1/\varepsilon)\big)\).
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+The structure is a \textbf{BBD tree}: a balanced binary tree whose
+leaves are axis-parallel boxes, obtained by alternating two kinds of
+operations---\emph{splits} that divide a box along a hyperplane through
+its middle, and \emph{shrinks} that cut off a box around a group of
+points. The invariants are that each box stores the points inside it
+and its bounding box, and that the tree has depth \(O(\log n)\).
+
+A query descends the tree maintaining a priority queue of cells keyed
+by their distance to the query point \(q\). The current best candidate
+\(p_b\) and its distance \(\delta\) are maintained; a cell is expanded
+only if its distance to \(q\) is at most \(\delta/(1+\varepsilon)\). The
+correctness is immediate: any point hidden in a discarded cell is at
+distance greater than \(\delta \ge \mathrm{dist}(q,p_b)\), so the final
+answer is within \((1+\varepsilon)\) of the optimum. For the time
+bound one argues that all visited cells have distance at most
+\((1+\varepsilon)\) times the answer distance and that, by the
+box-shrink invariant, their total number is bounded by
+\(c_{d,\varepsilon}\): each visited cell contains a point or has side
+length comparable to the answer radius, and a volume/packing argument
+over the \(d\)-dimensional space bounds the count by
+\(O(\varepsilon^{-d}\log(1/\varepsilon))\) times a dimension-dependent
+constant \(d^{O(d)}\).
+\end{proof}
+
+\begin{example}
+For \(d = 3\) and \(\varepsilon = 0.1\), the query constant
+\(c_{3,0.1}\) is a few hundred; for \(d = 30\) the constant
+\(30^{30}\) is astronomically large, which is precisely the curse of
+dimensionality in constant form.
+\end{example}
+
+\section{Locality-Sensitive Hashing}
+\label{ch43-lsh}
+
+For high dimension, the dominant technique is
+\textbf{locality-sensitive hashing} (LSH), introduced by Indyk and
+Motwani. Instead of partitioning space, it hashes points into buckets
+in such a way that near points collide with high probability and far
+points collide with low probability.
+
+\begin{definition}
+Let \(\mathcal{H}\) be a distribution over functions
+\(h : X \to \{0,1\}^k\). A family \(\mathcal{H}\) is
+\textbf{\((r, cr, p_1, p_2)\)-sensitive} if for all \(x, y \in X\),
+\[
+\Pr_{h \sim \mathcal{H}}[h(x) = h(y)] \ge p_1
+\quad \text{whenever } \mathrm{dist}(x,y) \le r,
+\]
+and
+\[
+\Pr_{h \sim \mathcal{H}}[h(x) = h(y)] \le p_2
+\quad \text{whenever } \mathrm{dist}(x,y) \ge cr .
+\]
+The quality of the family is measured by
+\(\rho = \ln(1/p_1)/\ln(1/p_2)\): smaller \(\rho\) means a better
+tradeoff.
+\end{definition}
+
+\begin{example}[Hamming space]
+On \(\{0,1\}^d\) with Hamming distance, take
+\(\mathcal{H} = \{h_i(x) = x_i : i \in [d]\}\). Then
+\(\Pr[h(x) = h(y)] = 1 - \mathrm{dist}(x,y)/d\), so for
+\((r, cr)\) the family is \((r, cr, 1 - r/d, 1 - cr/d)\)-sensitive and
+\(\rho = \ln(1/(1-r/d))/\ln(1/(1-cr/d)) \le 1/c\).
+\end{example}
+
+\begin{theorem}[Indyk--Motwani 1998]
+\label{ch43-thm-indyk-motwani}
+Let \(\mathcal{H}\) be an \((r, cr, p_1, p_2)\)-sensitive family on a
+metric space \(X\) with \(p_1 > p_2\). Then the \((r, cr)\)-near
+neighbor problem for \(n\) points admits a randomized data structure
+with query time \(O(d\, n^{\rho} \log_{1/p_2} n)\), storage
+\(O(d\, n^{1+\rho})\), and constant success probability, where
+\(\rho = \ln(1/p_1)/\ln(1/p_2)\) and \(d\) bounds the evaluation cost
+of one hash function.
+\end{theorem}
+
+\begin{proof}
+Let \(k = \log_{1/p_2} n\) and \(L = n^{\rho}\). Choose \(L\)
+functions \(g_1,\dots,g_L\), each \(g_i = (h_{i1},\dots,h_{ik})\) a
+concatenation of \(k\) independent samples from \(\mathcal{H}\). For
+each point \(p \in P\) and each \(i\), store \(p\) in the bucket
+indexed by \(g_i(p)\).
+
+A query \(q\) is answered by evaluating \(g_i(q)\) for \(i = 1,\dots,L\)
+and scanning the union of the corresponding buckets, maintaining the
+closest point found so far. The scan stops as soon as \(2L\) points
+have been examined, or when all buckets are exhausted; a point within
+distance \(cr\) is returned if found, and failure otherwise.
+
+\textbf{Collision analysis.} For a fixed near point \(p^*\) with
+\(\mathrm{dist}(q,p^*) \le r\), the collision probability under one
+\(g_i\) is at least \(p_1^k = n^{-\rho}\). Hence
+\[
+\Pr[\text{no } g_i \text{ collides } q \text{ with } p^*]
+\le (1 - n^{-\rho})^L \le e^{-1},
+\]
+so with probability at least \(1 - e^{-1}\) the query finds \(p^*\)
+in the scanned buckets. For a far point \(y\) with
+\(\mathrm{dist}(q,y) \ge cr\), the collision probability is at most
+\(p_2^k = 1/n\) per function, and by linearity of expectation the
+expected number of far points examined is at most
+\(\sum_{y} \Pr[\exists i : g_i(y) = g_i(q)] \le n \cdot L \cdot
+p_2^k = n^{\rho}\). By Markov's inequality, with constant probability
+the number of far points among the first \(2L\) examined is \(O(n^\rho)\);
+discarding the failure event, the query returns the right answer with
+constant probability. Repeating the whole structure a constant number
+of times with fresh randomness boosts the success probability to
+\(1-\delta\).
+
+\textbf{Complexity.} Evaluating each \(g_i(q)\) costs \(O(dk)\) time,
+so the query costs \(O(d k L + 2L) = O(d\,n^\rho \log n)\). The storage
+is the \(n\) points replicated in \(L\) buckets each, i.e.\
+\(O(d\,n^{1+\rho})\).
+\end{proof}
+
+\begin{corollary}[Euclidean space]
+\label{ch43-cor-pstable}
+Using a \(p\)-stable distribution family (Gaussian in dimension \(d\),
+Levy in \(\mathbb{R}^2\)), Euclidean distance in \(\mathbb{R}^d\) admits
+an \((r, cr, p_1, p_2)\)-sensitive family (Datar--Immorlica--Indyk--
+Mirrokni) with \(\rho \le 1/c + o(1)\) for the collision of the
+corresponding quantized distances, giving near-neighbor queries in time
+\(O(d\, n^{1/c+o(1)})\).
+\end{corollary}
+
+\begin{proof}
+For the Gaussian family \(h_{a,b}(x) = \lfloor (a \cdot x + b)/w \rfloor\)
+with \(a\) a random \(d\)-dimensional Gaussian and \(w\) a parameter,
+the collision probability is a function \(\varphi(\|x-y\|_2)\) of the
+distance only. One chooses \(w\) so that
+\(\varphi(r)/\varphi(cr) \le 1/c^{1+o(1)}\); the resulting \(\rho\)
+satisfies \(\rho = \ln(1/\varphi(r))/\ln(1/\varphi(cr)) \le 1/c + o(1)\).
+Substituting into Theorem~\ref{ch43-thm-indyk-motwani} gives the claim.
+\end{proof}
+
+\subsection{Lower Bounds for LSH}
+\label{ch43-lsh-lower-bounds}
+
+The parameter \(1/c\) in the Euclidean bound is best possible for
+data-independent hashing.
+
+\begin{theorem}[Motwani--Naor--Panigrahy 2006; O'Donnell--Wu--Zhou 2014]
+\label{ch43-thm-lsh-lower}
+In Hamming space \(\{0,1\}^d\), any data-independent
+\((r, cr, p_1, p_2)\)-sensitive family has
+\[
+\rho \ge \frac{e^{1/c} - 1}{e^{1/c} + 1} \ge \frac{0.46}{c},
+\]
+and in fact \(\rho \ge 1/c - o_d(1)\). For Euclidean space this implies
+\(\rho \ge 1/c^2 - o(1)\), and for the Jaccard distance \(\rho \ge 1/c\),
+all of which match the known upper bounds.
+\end{theorem}
+
+\begin{proof}[Proof idea]
+The lower bound reduces LSH to a statement about Boolean functions.
+A hash function of the family is a function
+\(h : \{0,1\}^d \to \{0,1\}\) (restricting to binary outputs loses
+nothing by a standard argument). The collision probability
+\(\Pr[h(x) = h(y)]\) equals the \emph{noise stability}
+\(\mathrm{Stab}_t(h)\) of \(h\) at parameter \(t\) corresponding to the
+distance of \(x, y\). The key fact is that the noise stability of any
+Boolean function is a log-convex function of \(t\); taking logarithms of
+the collision probabilities at distances \(r\) and \(cr\) and
+comparing slopes yields \(\rho \ge 1/c\). Motwani--Naor--Panigrahy
+proved the weaker bound \(0.46/c\) by an averaging argument over
+smooth functions; O'Donnell--Wu--Zhou sharpened it to \(1/c\) using
+the log-convexity. The Euclidean bound \(1/c^2\) follows by
+interleaving two Hamming embeddings.
+\end{proof}
+
+\section{Dimension Reduction and the JL Lemma}
+\label{ch43-jl}
+
+A second line of attack is to reduce the dimension before applying a
+fixed-dimensional structure. The classical tool is the
+Johnson--Lindenstrauss lemma.
+
+\begin{theorem}[Johnson--Lindenstrauss 1984]
+\label{ch43-thm-jl}
+For every finite set \(X\) of \(N\) points in \(\mathbb{R}^d\) and every
+\(0 < \varepsilon < 1\), there is a linear map
+\(f : \mathbb{R}^d \to \mathbb{R}^k\) with
+\(k = O(\varepsilon^{-2}\log N)\) such that for all \(x, y \in X\),
+\[
+(1-\varepsilon)\,\|x - y\| \le \|f(x) - f(y)\| \le
+(1+\varepsilon)\,\|x - y\| .
+\]
+\end{theorem}
+
+\begin{proof}
+Take \(f = A/\sqrt{k}\) where \(A\) is a \(k \times d\) matrix of
+independent standard normal entries. Fix a unit vector \(u\). The
+random vector \(Au\) is a \(k\)-dimensional standard Gaussian (by
+rotational invariance), so \(\|Au\|^2 \sim \chi^2_k\), and
+\[
+\Pr\left[\left| \frac{\|Au\|^2}{k} - 1 \right| \ge \varepsilon \right]
+\le 2 e^{-\varepsilon^2 k/8}
+\]
+by the standard tail bound for chi-square variables (derived from the
+moment-generating function \(E[e^{\lambda \chi^2_k}] =
+(1-2\lambda)^{-k/2}\)). Applying this to the unit vector
+\(u = (x-y)/\|x-y\|\) for each of the \(\binom{N}{2}\) pairs and
+taking a union bound, we need
+\(2\binom{N}{2} e^{-\varepsilon^2 k/8} < 1\), which holds for
+\(k = \lceil 8\varepsilon^{-2}\ln N \rceil = O(\varepsilon^{-2}\log N)\).
+With this choice the random map has the desired property with positive
+probability, so a good map exists.
+\end{proof}
+
+\begin{remark}
+Dimension reduction is limited by lower bounds: Alon showed that
+\(k = \Omega(\varepsilon^{-2}\log N / \log(1/\varepsilon))\) is
+necessary in general, so the JL lemma is essentially optimal. It
+preserves \emph{distances}, but it does \emph{not} preserve the
+nearest-neighbor order exactly; nevertheless, projected ANN queries
+with slightly enlarged approximation factors remain valid, which is how
+JL is used in practice.
+\end{remark}
+
+\section{Metric Space Methods: Cover Trees}
+\label{ch43-cover-trees}
+
+When the data is well structured (its metric has small doubling
+dimension), tree methods work even in high ambient dimension.
+
+\begin{definition}
+A metric space \((X, \mathrm{dist})\) has \textbf{doubling dimension}
+\(D\) if every ball of radius \(2r\) can be covered by \(2^D\) balls of
+radius \(r\).
+\end{definition}
+
+\begin{theorem}[Beygelzimer--Kakade--Langford 2006]
+\label{ch43-thm-cover-tree}
+Let \(P\) be a set of \(n\) points in a metric space of doubling
+dimension \(D\). The \textbf{cover tree} of \(P\), of size \(O(n)\),
+supports exact nearest neighbor queries in time
+\(O(c^D \log n)\) for a constant \(c\), and \((1+\varepsilon)\)-
+approximate queries in time \(O(c^D \log n + \varepsilon^{-D})\).
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+The cover tree is an infinite tree of \emph{levels} indexed by
+\(i \in \mathbb{Z}\). Level \(i\) is a set \(C_i\) of points (a
+\emph{cover} of \(P\): every point of \(P\) is within distance \(2^i\)
+of some member of \(C_i\)) that is \(2^i\)-\emph{separated} (members are
+at distance greater than \(2^i\) from each other), with \(C_{i} \subseteq
+C_{i+1}\) and \(C_i = P\) for all small \(i\). Nestedness makes the
+levels chain into a tree of depth \(O(\log n)\) and total size \(O(n)\).
+
+A query descends the levels greedily: at level \(i\), the algorithm
+expands all nodes whose distance to \(q\) is within \(2^i\) of the
+current best. The doubling dimension bounds the number of nodes
+expanded at each level by \(2^{O(D)}\) (each expanded node forces a
+packing of balls of radius \(2^{i+1}\)), so a query visits
+\(2^{O(D)}\) nodes per level and \(O(\log n)\) levels, for the claimed
+bound. For the approximate variant the number of levels that can
+improve the answer by a factor \((1+\varepsilon)\) is bounded by
+\(\varepsilon^{-D}\) rather than \(\log n\).
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.85]
+\draw[thin,gray] (-0.2,-0.4) grid (5.4,3.6);
+\filldraw[blue] (1.2,0.8) circle (1.6pt);
+\filldraw[blue] (2.0,2.6) circle (1.6pt);
+\filldraw[blue] (3.4,1.2) circle (1.6pt);
+\filldraw[blue] (4.3,2.9) circle (1.6pt);
+\filldraw[blue] (4.8,0.7) circle (1.6pt);
+\filldraw[red] (2.9,1.9) circle (2.2pt) node[above,font=\scriptsize]{$q$};
+\filldraw[black] (2.7,1.6) circle (1.6pt) node[below,font=\scriptsize]{$p^{*}$};
+\draw[thick] (2.9,1.9) circle (0.5);
+\draw[thick,dashed] (2.9,1.9) circle (1.0);
+\node[font=\scriptsize] at (3.9,2.1) {$r$};
+\node[font=\scriptsize] at (4.05,1.05) {$cr$};
+\draw[thick,dashed,red] (0.7,0.4) -- (0.7,3.2) -- (1.4,3.2) -- (1.4,0.4) -- cycle;
+\draw[thick,dashed,red] (4.6,0.4) -- (4.6,3.2);
+\node[font=\scriptsize] at (1.05,0.15) {bucket};
+\end{tikzpicture}
+\caption{The \((r,cr)\)-near neighbor guarantee: the query \(q\) returns
+any point within the dashed circle of radius \(cr\), ideally the true
+neighbor \(p^{*}\) in the ball of radius \(r\). LSH buckets are strips
+under a hash function; near points collide with higher probability.}
+\label{ch43-fig-lsh}
+\end{figure}
+
+\section{C++23 Implementation}
+\label{ch43-c23-implementation}
+
+The listing implements a Hamming-space LSH for the
+\((r, cr)\)-near neighbor problem (Theorem~\ref{ch43-thm-indyk-motwani}),
+together with a brute-force fallback used for the final verification of
+candidates.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/bitvec>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <print>
+#include <random>
+#include <unordered_map>
+#include <vector>
+
+namespace geom {
+
+// Hamming LSH: (r, cr)-near neighbor over {0,1}^d.
+class hamming_lsh {
+public:
+    hamming_lsh(std::span<const bitvec> data, int r, double c,
+                std::uint64_t seed)
+        : data_(data.begin(), data.end()), r_(r) {
+        const int d = static_cast<int>(data_.front().size());
+        const double p1 = 1.0 - double(r) / d;
+        const double p2 = 1.0 - double(r) * c / d;
+        const double rho = std::log(1.0 / p1) / std::log(1.0 / p2);
+        const int n = static_cast<int>(data_.size());
+        const int k = static_cast<int>(std::ceil(std::log2(double(n)) /
+                                                 std::log2(1.0 / p2)));
+        const int L = static_cast<int>(std::pow(double(n), rho)) + 1;
+
+        std::mt19937 gen(seed);
+        hashes_.resize(L);
+        tables_.resize(L);
+        for (auto& t : tables_) t.reserve(n);
+        for (int i = 0; i < L; ++i) {
+            auto& g = hashes_[i];
+            g.resize(k);
+            for (int j = 0; j < k; ++j) g[j] = gen() % d;
+        }
+        for (int i = 0; i < n; ++i)
+            for (int t = 0; t < L; ++t)
+                tables_[t][key(i, t)].push_back(i);
+    }
+
+    // Returns a point within distance c*r of q, or -1 on failure.
+    int near(const bitvec& q, double c) const {
+        const int limit = 2 * static_cast<int>(tables_.size());
+        int examined = 0;
+        for (int t = 0; t < static_cast<int>(tables_.size()); ++t) {
+            auto it = tables_[t].find(key_of(q, hashes_[t]));
+            if (it == tables_[t].end()) continue;
+            for (int id : it->second) {
+                if (++examined > limit) return -1;
+                int dist = hamming(data_[id], q);
+                if (dist <= static_cast<int>(c * r_)) return id;
+            }
+        }
+        return -1;
+    }
+
+private:
+    std::vector<bitvec> data_;
+    int r_;
+    std::vector<std::vector<int>> hashes_;        // L x k coordinates
+    std::vector<std::unordered_map<std::uint64_t, std::vector<int>>> tables_;
+
+    std::uint64_t key(int id, int table) const {
+        std::uint64_t h = 0xcbf29ce484222325ULL;
+        for (int j : hashes_[table]) {
+            h ^= data_[id].get(j);
+            h *= 0x100000001b3ULL;
+        }
+        return h;
+    }
+
+    static std::uint64_t key_of(const bitvec& q,
+                                const std::vector<int>& g) {
+        std::uint64_t h = 0xcbf29ce484222325ULL;
+        for (int j : g) { h ^= q.get(j); h *= 0x100000001b3ULL; }
+        return h;
+    }
+};
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The class keeps the \(k\)-bit fingerprint as a hash of the sampled
+coordinates rather than materializing \(k\)-bit vectors; this is
+standard in practice and preserves the collision probabilities. Real
+systems (e.g.\ FALCONN, SPANN) combine several LSH families over
+multiple resolutions of \(r\), and use the hashing stage only to prune
+candidates before an exact scan. For guarantees on approximate
+nearest neighbor (not just near neighbor) queries one chains the
+structure over geometrically increasing radii, as in
+Chapter~\ref{chapter-40-range-searching}.
+\end{remark}
+
+\section{Applications}
+\label{ch43-applications}
+
+\begin{itemize}
+\item \textbf{Recommender systems and near-duplicate detection}:
+Jaccard-similarity hashing (min-hash) is the workhorse for finding
+near-duplicate documents, images, and users at web scale; the bound
+\(\rho \le 1/c\) of Theorem~\ref{ch43-thm-lsh-lower} explains its
+efficiency.
+\item \textbf{Content-based retrieval}: image and audio fingerprinting
+embeds media into Hamming or Euclidean space, and
+\((r, cr)\)-near neighbor search retrieves matches; the Euclidean
+LSH family of Corollary~\ref{ch43-cor-pstable} is the standard
+implementation.
+\item \textbf{Machine learning}: approximate kernel evaluation
+(relevant to SVMs and spectral methods) uses random feature maps,
+which are the JL map in disguise
+(Theorem~\ref{ch43-thm-jl}); ANN search over embeddings powers large
+language model retrieval pipelines.
+\item \textbf{Bioinformatics}: clustering single-cell and genomic
+data uses JL dimension reduction before k-means; nearest neighbors in
+metric spaces of trees and strings use cover-tree-type structures.
+\item \textbf{Computer vision}: nearest-neighbor classifiers over
+high-dimensional descriptors (SIFT, deep features) run LSH or
+product-quantization variants.
+\item \textbf{Cryptography and privacy}: differentially private
+nearest neighbors and secure ANN rely on the fact that hashing
+aggregates points into buckets without revealing individual distances.
+\item \textbf{Networking}: route selection and failure localization in
+Internet traffic use sketches of flow vectors whose distance is
+estimated by LSH-like random hashing.
+\end{itemize}
+
+\section{Exercises}
+\label{ch43-exercises}
+
+\begin{enumerate}
+\item Prove that a solution to the \((r, cr)\)-near neighbor problem
+for all \(r\) yields a \(c\)-approximate nearest neighbor structure:
+given a query \(q\), run the near-neighbor oracle for
+\(r = 1, c, c^2, \dots\) until success, and bound the approximation
+factor and the running time.
+\item Verify the collision probabilities for the Hamming family: show
+that \(\Pr[h(x) = h(y)] = 1 - \mathrm{dist}(x, y)/d\), and derive the
+bound \(\rho \le 1/c\) for \(r \le d/c\).
+\item Fill in the details of the LSH analysis: prove that
+\((1 - n^{-\rho})^L \le e^{-1}\) for \(L = n^\rho\), and show how to
+boost the success probability to \(1 - \delta\).
+\item Prove the tail bound used in the Johnson--Lindenstrauss proof,
+\(P[|\chi^2_k/k - 1| \ge \varepsilon] \le 2e^{-\varepsilon^2 k/8}\),
+from the moment-generating function of the chi-square distribution.
+\item Show that the kd-tree of Chapter~\ref{ch40-fig-kd-tree} gives
+\((1+\varepsilon)\)-approximate nearest neighbor queries in
+\(O(n^{1-1/d}\cdot c_{d,\varepsilon})\) time, and explain why this
+bound degrades with dimension whereas the BBD tree bound of
+Theorem~\ref{ch43-thm-aryamount} does not.
+\item Prove that a \(2^D\)-packing bound implies the cover tree query
+bound: show that at most \(4^D\) nodes of a separated cover can lie
+within distance \(2^{i+1}\) of a query point.
+\item Derive the min-hash identity: for sets \(A, B\),
+\(\Pr[\min\text{-hash}(A) = \min\text{-hash}(B)] = |A \cap B|/|A \cup
+B|\), and use it to argue that the Jaccard similarity is captured by an
+\((r, cr, p_1, p_2)\)-sensitive family with \(\rho \le 1/c\).
+\item (Project) Implement the Hamming LSH class above and measure its
+empirical success probability on \(n = 10^5\) random points in
+\(d = 200\) with \(r = 20\), \(c = 2\), comparing with the predicted
+bound \(L = n^{\rho}\) from Theorem~\ref{ch43-thm-indyk-motwani}.
+\end{enumerate}
+
+\section{References}
+\label{ch43-references}
+
+\begin{enumerate}
+\item Arya, S., Mount, D. M., Netanyahu, N. S., Silverman, R., Wu, A. Y.
+``An optimal algorithm for approximate nearest neighbor searching in
+fixed dimensions.'' \emph{J. ACM} 45 (1998): 891--923.
+\item Beygelzimer, A., Kakade, S., Langford, J. ``Cover trees for
+nearest neighbor.'' In \emph{Proc. 23rd ICML}, 2006, 97--104.
+\item Borodin, A., Ostrovsky, R., Rabani, Y. ``Lower bounds for high
+dimensional nearest neighbor search and related problems.'' In
+\emph{Proc. 31st ACM Symp. Theory of Computing}, 1999, 312--321.
+\item Datar, M., Immorlica, N., Indyk, P., Mirrokni, V. S.
+``Locality-sensitive hashing scheme based on p-stable
+distributions.'' In \emph{Proc. 20th ACM Symp. Computational
+Geometry}, 2004, 253--262.
+\item Indyk, P., Motwani, R. ``Approximate nearest neighbors: towards
+removing the curse of dimensionality.'' In \emph{Proc. 30th ACM Symp.
+Theory of Computing}, 1998, 604--613.
+\item Johnson, W. B., Lindenstrauss, J. ``Extensions of Lipschitz
+mappings into a Hilbert space.'' \emph{Contemporary Mathematics} 26
+(1984): 189--206.
+\item Motwani, R., Naor, A., Panigrahy, R. ``Lower bounds on locality
+sensitive hashing.'' \emph{SIAM J. Discrete Math.} 21 (2007):
+930--935.
+\item O'Donnell, R., Wu, Y., Zhou, Y. ``Optimal lower bounds for
+locality-sensitive hashing (except when \(q\) is tiny).''
+\emph{ACM Trans. Comput. Theory} 6 (2014): 5:1--5:13.
+\item Har-Peled, S. \emph{Geometric Approximation Algorithms}. AMS,
+2011.
+\item Clarkson, K. L. ``Nearest-neighbor searching and metric space
+dimensions.'' In \emph{Discrete and Computational Geometry: The
+Goodman--Pollack Festschrift}, Springer, 2005, 599--622.
+\end{enumerate}

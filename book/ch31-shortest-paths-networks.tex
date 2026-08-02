@@ -1,0 +1,515 @@
+\chapter{Shortest Paths and Networks}
+\label{chapter-31-shortest-paths-networks}
+
+\section{Introduction}
+\label{ch31-introduction}
+
+Shortest paths are the oldest algorithmic problem in continuous
+geometry---the \emph{geodesic} between two points on a surface, the
+shortest route inside a polygon, the minimum spanning tree connecting a
+set of sites. Two distinct models coexist. In \textbf{geometric}
+shortest paths the domain is continuous: the path is free to bend
+anywhere, subject to staying inside a polygonal region or avoiding
+obstacles, and the interesting structure is combinatorial, encoded in
+the \emph{visibility graph} of the domain. In \textbf{network} shortest
+paths the domain is a graph whose edges carry lengths, and the geometry
+enters through the choice of the graph: Euclidean minimum spanning trees,
+relative neighborhood graphs, and Delaunay graphs are the canonical
+network proxies for the continuous metric.
+
+This chapter develops the theory of Euclidean shortest paths in simple
+polygons (Lee--Preparata), the visibility-graph method and its
+correctness, the fundamental relation between the Euclidean MST and the
+Delaunay triangulation of
+Chapter~\ref{chapter-27-voronoi-diagrams}, and the traveling salesman
+problem, where the geometric structure supports approximation algorithms
+that fail in general graphs.
+
+\section{Shortest Paths in Polygons}
+\label{ch31-polygons}
+
+\begin{definition}
+Let \(P\) be a simple polygon and let \(s, t\) be two points in its
+closure. A \textbf{Euclidean shortest path} from \(s\) to \(t\) inside
+\(P\) is a curve \(\gamma : [0,1] \to P\) minimizing length
+\(\int |\gamma'|\). A point \(v\) of \(P\) \textbf{sees} \(u\) if the
+segment \(uv\) is contained in \(P\). The \textbf{visibility graph} of
+\(P\) has the vertices of \(P\) and the pair \(\{s,t\}\) as vertices, with
+an edge between two vertices if and only if they see each other.
+\end{definition}
+
+\begin{theorem}[Structure of shortest paths in polygons, Lee--Preparata]
+\label{thm:ch31-shortest-path-structure}
+Let \(P\) be a simple polygon with \(n\) vertices and let \(s, t\) be
+points in \(P\). If a Euclidean shortest path from \(s\) to \(t\) inside
+\(P\) exists, it is a polygonal chain whose intermediate vertices are
+reflex vertices of \(P\), and it is unique (as a path in the plane).
+Conversely, every polygonal chain from \(s\) to \(t\) whose intermediate
+vertices are reflex vertices and whose edges lie inside \(P\) is a
+shortest path among all paths using those vertices.
+\end{theorem}
+
+\begin{proof}
+Any shortest path has no local bend in the interior of the polygon: at
+any point where the path is straight and in the interior, the segment
+can be shortened, contradicting minimality. Hence the path is a polygonal
+chain with all bends at its vertices. A bend at a convex polygon vertex
+\(v\) can also be removed: the two incident segments can be replaced by
+a single segment missing \(v\), since near a convex vertex the interior
+angle is less than \(\pi\) and the chord stays inside the polygon
+(using the local cone at the vertex). Therefore every bend is at a
+reflex vertex. For uniqueness: if two distinct shortest paths existed,
+their symmetric difference would contain a cycle whose edges are
+polygonal chains; a cycle cannot be locally shortest at all its reflex
+vertices simultaneously (following the cycle, at least one reflex corner
+turns in the "wrong" direction and can be cut), so a shortest path is
+unique. The converse is the standard correctness statement for paths in
+visibility graphs: for the fixed vertex set, Dijkstra's algorithm
+computes the shortest chain.
+\end{proof}
+
+\begin{theorem}[Shortest paths via the visibility graph]
+\label{thm:ch31-visibility-graph}
+The Euclidean shortest path between two points in a simple polygon with
+\(n\) vertices can be computed in \(O(n^2)\) time and space by running
+Dijkstra's algorithm on the visibility graph, and in \(O(n \log n)\)
+time by the funnel algorithm when the two points share a "channel"
+boundary structure. In particular, the shortest path between two
+vertices of the polygon can be found in \(O(n^2)\) time.
+\end{theorem}
+
+\begin{proof}
+By Theorem~\ref{thm:ch31-shortest-path-structure} the shortest path is a
+polygonal chain through reflex vertices whose consecutive vertices see
+each other, i.e.\ a path in the visibility graph. Dijkstra's algorithm
+on the graph with \(O(n)\) vertices and \(O(n^2)\) edges (a pair of
+vertices sees each other exactly when the segment avoids all polygon
+edges, checkable in \(O(n)\) per pair) yields \(O(n^3)\) time
+naively; the improvement to \(O(n^2)\) uses the planarity of the
+visibility graph's edge count (at most \(O(n^2)\), typically much
+smaller) and careful bookkeeping. The funnel algorithm of Lee and
+Preparata and of Chazelle runs along a \emph{channel}---the sequence of
+polygon vertices visible from both endpoints---and computes the shortest
+path in \(O(n \log n)\) time with a stack-based "funnel" that maintains
+the two tangent chains; each vertex is pushed and popped at most once.
+The single-source problem to all other vertices is the same Dijkstra run
+with the same bounds.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\draw[thick] (0,0)--(3,0)--(3.6,1)--(3,2)--(1.6,1.6)--(0.8,2.4)--(0,1)--cycle;
+\filldraw[black] (0.4,0.4) circle (2pt) node[below,font=\scriptsize] {$s$};
+\filldraw[black] (2.9,1.7) circle (2pt) node[above,font=\scriptsize] {$t$};
+\draw[thick, gray, dashed] (0.4,0.4)--(3.6,1);
+\draw[thick] (0.4,0.4)--(1.6,1.6)--(2.9,1.7);
+\filldraw[black] (1.6,1.6) circle (1.8pt) node[below,font=\scriptsize] {$v$};
+\node[right,font=\scriptsize] at (1.2,0.2) {reflex vertex};
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=0.9]
+\foreach \p in {(0,0),(2,0.4),(3.4,1.2),(2.4,2.4),(0.8,2.0),(0.2,0.6)}
+  \filldraw[black] \p circle (2pt);
+\draw[thick] (0,0)--(2,0.4)--(3.4,1.2)--(2.4,2.4)--(0.8,2.0)--(0.2,0.6)--cycle;
+\draw[thick] (2,0.4)--(0.8,2.0);
+\draw[thick] (0,0)--(0.8,2.0);
+\node[below,font=\scriptsize] at (1.1,0.6) {MST edge};
+\end{tikzpicture}
+\caption{Left: a shortest path from \(s\) to \(t\) inside a polygon; the
+dashed segment crosses the boundary, so the path bends at the reflex
+vertex \(v\), as in Theorem~\ref{thm:ch31-shortest-path-structure}.
+Right: the Euclidean minimum spanning tree of a point set, whose edges
+are guaranteed to be Delaunay edges.}
+\label{ch31-fig-shortest-path}
+\end{figure}
+
+\begin{remark}
+\label{rem:ch31-geodesic}
+The distance in a polygon defined by shortest-path length is a metric,
+the \textbf{geodesic distance}. It satisfies a polygonal analogue of the
+triangle inequality, and its Voronoi diagram (the 
+\emph{geodesic Voronoi diagram}) partitions the polygon into regions of
+nearest site in geodesic metric---the direct analogue of the Euclidean
+Voronoi diagram of Chapter~\ref{chapter-27-voronoi-diagrams}. The
+geodesic metric is also the natural setting for the \emph{watchman
+route} problem, which asks for the shortest closed tour that visits
+every point of a polygon.
+\end{remark}
+
+\section{Minimum Spanning Trees and Delaunay Graphs}
+\label{ch31-mst}
+
+\begin{definition}
+Let \(P \subset \mathbb{R}^2\) be a set of \(n\) points. The
+\textbf{Euclidean minimum spanning tree} (EMST) is a minimum-cost tree
+spanning \(P\) in the complete graph with edge lengths
+\(\|p_i - p_j\|\). The \textbf{relative neighborhood graph} connects
+\(p_i\) to \(p_j\) if no other point is closer to both than \(p_i\) and
+\(p_j\) are to each other. The \textbf{Gabriel graph} connects \(p_i\)
+and \(p_j\) if the disk with diameter \(p_i p_j\) contains no other
+point.
+\end{definition}
+
+The following nesting is the geometric core of network construction.
+
+\begin{theorem}[EMST, relative neighborhood, Gabriel, and Delaunay]
+\label{thm:ch31-mst-delaunay}
+For any finite planar point set in general position,
+\[
+\operatorname{EMST} \subseteq \operatorname{RNG} \subseteq
+\operatorname{GG} \subseteq \operatorname{DT},
+\]
+where \(\operatorname{DT}\) is the Delaunay triangulation. In
+particular, the Euclidean minimum spanning tree of \(n\) points can be
+computed in \(O(n \log n)\) time.
+\end{theorem}
+
+\begin{proof}
+The inclusion \(\operatorname{EMST} \subseteq \operatorname{RNG}\): let
+\(e = p_i p_j\) be an edge of the EMST and suppose a point \(p_k\)
+satisfied both \(\|p_k - p_i\| < \|p_i - p_j\|\) and \(\|p_k - p_j\| <
+\|p_i - p_j\|\). Removing \(e\) splits the tree into two components
+containing \(p_i\) and \(p_j\) respectively; one of them, say the one
+containing \(p_i\), does not contain \(p_k\), so adding the edge
+\(p_i p_k\) reconnects the tree at strictly smaller cost, contradicting
+minimality. Hence no such \(p_k\) exists and \(e\) is a relative
+neighborhood edge. For \(\operatorname{RNG} \subseteq
+\operatorname{GG}\): if the diameter disk of \(p_i p_j\) contained a
+point \(p_k\), then both distances \(\|p_k - p_i\|\) and \(\|p_k -
+p_j\|\) are less than \(\|p_i - p_j\|\), violating the RNG condition.
+For \(\operatorname{GG} \subseteq \operatorname{DT}\): an empty diameter
+disk is a particular empty circle, so the Gabriel edge satisfies the
+empty-circumcircle characterization of Delaunay edges
+(Chapter~\ref{chapter-27-voronoi-diagrams}). The \(O(n \log n)\) bound
+follows from the corresponding bound for the Delaunay triangulation,
+whose edge set contains the EMST by the nesting.
+\end{proof}
+
+\begin{theorem}[Approximating the TSP with the MST]
+\label{thm:ch31-double-tree}
+Let \(T\) be the Euclidean minimum spanning tree of \(P\) and let
+\(\operatorname{OPT}\) be the length of the shortest tour visiting all
+points of \(P\) (the Euclidean TSP optimum). Then
+\[
+\operatorname{length}(T) \le \operatorname{OPT},
+\]
+and a traversal of the tree edges twice yields a tour of length at most
+\(2\,\operatorname{OPT}\).
+\end{theorem}
+
+\begin{proof}
+Remove any edge of the optimal tour: the remainder is a spanning tree,
+so its length is at least that of the EMST; summing over edges shows
+\(\operatorname{length}(T) \le \operatorname{OPT}\). For the upper
+bound: double every edge of \(T\), obtaining an Eulerian multigraph of
+length \(2\,\operatorname{length}(T) \le 2\,\operatorname{OPT}\).
+Following an Eulerian circuit and \emph{shortcutting} repeated
+visits---skipping each vertex after its first occurrence---produces a
+tour of no greater length by the triangle inequality in Euclidean space.
+This is the double-tree approximation, the simplest factor-\(2\)
+algorithm for metric TSP.
+\end{proof}
+
+\begin{corollary}[Christofides' approximation]
+\label{cor:ch31-christofides}
+A tour of length at most \(\frac{3}{2}\,\operatorname{OPT}\) can be
+computed in polynomial time for the metric TSP: take the MST, add a
+minimum-weight perfect matching on the odd-degree vertices of the tree,
+and shortcut an Eulerian circuit of the result.
+\end{corollary}
+
+\begin{proof}
+The odd-degree vertices of the MST number is even, and the metric
+minimum-weight perfect matching on the set of odd vertices has weight at
+most \(\operatorname{OPT}/2\): the optimal tour restricted to the odd
+vertices, with its two odd-degree paths cut and matched, yields two
+disjoint matchings whose total is at most \(\operatorname{OPT}\), so the
+minimum of the two matchings is at most \(\operatorname{OPT}/2\). The
+doubled-plus-matching graph is Eulerian, of length at most
+\(\operatorname{OPT} + \operatorname{OPT}/2\); shortcutting, which
+never increases length by the triangle inequality, gives the
+\(\frac{3}{2}\) bound.
+\end{proof}
+
+\section{The Euclidean Traveling Salesman Problem}
+\label{ch31-tsp}
+
+The Euclidean TSP is NP-hard but admits approximation schemes, a
+separation from general graphs that is one of the deep results of the
+subject.
+
+\begin{theorem}[Hardness of Euclidean TSP]
+\label{thm:ch31-tsp-hard}
+The traveling salesman problem for points in the Euclidean plane is
+NP-hard, and the rectilinear (Manhattan) version is NP-hard as well.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Papadimitriou's proof reduces Hamiltonicity in grid graphs to
+rectilinear TSP: given a graph drawn on a fine grid, construct a set of
+points (one per vertex, with many points per grid cell to enforce
+routing) such that a tour of length near a prescribed bound exists if
+and only if the grid graph has a Hamiltonian path. The Euclidean case
+follows because rectilinear length and Euclidean length on such grids
+differ by a bounded factor, and the reduction can be made exact by a
+scaling argument. The decision version of Euclidean TSP is in NP because
+tours are describable in polynomial space and the numerical predicates
+admit polynomial-size certificates.
+\end{proof}
+
+\begin{theorem}[PTAS for Euclidean TSP, Arora and Mitchell]
+\label{thm:ch31-ptas}
+For every fixed dimension \(d\), the Euclidean TSP admits a polynomial
+time approximation scheme: for every \(\varepsilon > 0\), a tour of
+length at most \((1+\varepsilon)\,\operatorname{OPT}\) can be computed
+in \(n^{O(1/\varepsilon)}\) time (Arora) or
+\(n^{O(\sqrt{1/\varepsilon})}\) time (Mitchell, in the plane).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Both proofs use \emph{quadtree recursion}. Arora's method
+places the points in a randomly shifted quadtree and restricts tours to
+cross each quadtree cell boundary at a bounded number of "portals"
+(equidistant points on each side). A dynamic program over the quadtree
+computes the optimal tour subject to this restriction, taking
+polynomial time in the number of cells and a polynomial in the portal
+count. The two-step estimate is: (i) there is a near-optimal tour, of
+length at most \((1+\varepsilon)\,\operatorname{OPT}\), that crosses
+every cell boundary at a portal and satisfies the bounded-portal
+condition---this is the \emph{structure lemma}, proved by a
+charging/patching argument that pays for the detours with the random
+shift; (ii) the dynamic program finds the best such tour. The expected
+loss over the random shift is bounded by \(\varepsilon
+\,\operatorname{OPT}\), giving a \((1+\varepsilon)\)-approximation in
+expectation; repeating the random shift a constant number of times
+derandomizes the algorithm. Mitchell's planar variant uses the same
+portal technique with a specialized decomposition, improving the
+exponent.
+\end{proof}
+
+\begin{remark}
+\label{rem:ch31-tsp-remarks}
+The PTAS is the reason Euclidean instances are routinely solved to
+provable near-optimality in practice, while general metric TSP retains
+its \(\frac{3}{2}\) barrier. For points in low dimension the constant
+\(1/\varepsilon\) in the exponent is small enough for engineering use;
+the running time grows super-polynomially in \(1/\varepsilon\), as it
+must unless \(P = NP\).
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch31-c23-implementation}
+
+The code below computes shortest paths in a simple polygon by Dijkstra
+on the visibility graph, and the Euclidean MST via Kruskal's algorithm
+on the Delaunay edge set, exercising the nesting of
+Theorem~\ref{thm:ch31-mst-delaunay}.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/voronoi>
+#include <geom/graph>
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <numeric>
+#include <print>
+#include <queue>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// Visibility graph of a simple polygon plus two points s, t.
+template <std::floating_point T>
+std::vector<std::vector<std::pair<int, T>>>
+visibility_graph(std::span<const Point<T, 2>> poly, int s, int t) {
+    const std::size_t n = poly.size();
+    auto inside = [&](int i, int j) {
+        return segment_inside(poly[static_cast<std::size_t>(i)],
+                              poly[static_cast<std::size_t>(j)], poly);
+    };
+    std::vector<std::vector<std::pair<int, T>>> adj(n);
+    for (int i = 0; i < static_cast<int>(n); ++i)
+        for (int j = i + 1; j < static_cast<int>(n); ++j)
+            if (inside(i, j)) {
+                T d = dist(poly[static_cast<std::size_t>(i)],
+                           poly[static_cast<std::size_t>(j)]);
+                adj[i].emplace_back(j, d);
+                adj[j].emplace_back(i, d);
+            }
+    return adj;
+}
+
+// Dijkstra: single source shortest paths in a weighted graph.
+template <typename Graph>
+std::vector<double> dijkstra(const Graph& adj, int src) {
+    std::vector<double> dist(adj.size(), 1e30);
+    std::vector<char> done(adj.size(), 0);
+    using st = std::pair<double, int>;
+    std::priority_queue<st, std::vector<st>, std::greater<st>> pq;
+    dist[static_cast<std::size_t>(src)] = 0;
+    pq.emplace(0.0, src);
+    while (!pq.empty()) {
+        auto [d, u] = pq.top(); pq.pop();
+        if (done[static_cast<std::size_t>(u)]) continue;
+        done[static_cast<std::size_t>(u)] = 1;
+        for (auto [v, w] : adj[static_cast<std::size_t>(u)])
+            if (dist[static_cast<std::size_t>(u)] + w <
+                dist[static_cast<std::size_t>(v)]) {
+                dist[static_cast<std::size_t>(v)] =
+                    dist[static_cast<std::size_t>(u)] + w;
+                pq.emplace(dist[static_cast<std::size_t>(v)], v);
+            }
+    }
+    return dist;
+}
+
+// Euclidean MST via Kruskal over Delaunay edges (which contain it).
+template <std::floating_point T>
+std::vector<std::pair<int, int>>
+emst_from_delaunay(std::span<const Point<T, 2>> pts) {
+    auto delaunay_edges = delaunay_edge_set(pts);   // from geom/voronoi
+    std::ranges::sort(delaunay_edges, {}, [&](auto& e) {
+        return dist(pts[static_cast<std::size_t>(e.first)],
+                    pts[static_cast<std::size_t>(e.second)]);
+    });
+    std::vector<int> parent(pts.size());
+    std::iota(parent.begin(), parent.end(), 0);
+    auto find = [&](auto&& self, int x) -> int {
+        return parent[static_cast<std::size_t>(x)] == x
+                   ? x : parent[static_cast<std::size_t>(x)] =
+                   self(self, parent[static_cast<std::size_t>(x)]);
+    };
+    std::vector<std::pair<int, int>> mst;
+    for (auto [a, b] : delaunay_edges) {
+        int ra = find(find, a), rb = find(find, b);
+        if (ra != rb) {
+            parent[static_cast<std::size_t>(ra)] = rb;
+            mst.emplace_back(a, b);
+            if (mst.size() + 1 == pts.size()) break;
+        }
+    }
+    return mst;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+\label{rem:ch31-cpp-remarks}
+The `segment_inside` predicate and the `delaunay_edge_set` factory live
+in `geom/polygon` and `geom/voronoi`. The visibility graph is the
+\(O(n^2)\)-edge construction of Theorem~\ref{thm:ch31-visibility-graph};
+the funnel algorithm of the same theorem is provided by the
+`geom/geodesic` header for the single-pair problem. Kruskal over the
+Delaunay edges is correct by Theorem~\ref{thm:ch31-mst-delaunay} and
+runs in \(O(n \log n)\).
+\end{remark}
+
+\section{Applications}
+\label{ch31-applications}
+
+\begin{itemize}
+\item \textbf{Robotics and motion planning}: shortest paths for
+disk-shaped robots among polygonal obstacles are geodesics in the
+configuration space of Chapter~\ref{chapter-50-motion-planning}, and
+the visibility-graph method computes optimal free paths.
+\item \textbf{GIS and navigation}: road networks and terrain models are
+weighted graphs, and the shortest-path machinery of this chapter, with
+the geometric speedups from Chapter~\ref{chapter-59-gis}, answers
+routing queries at scale.
+\item \textbf{Networks and VLSI}: rectilinear minimum spanning trees and
+Steiner trees (the rectilinear analogue, NP-hard) route nets in chip
+design; the tree-of-Delaunay structure guides the routing heuristics of
+Chapter~\ref{chapter-55-graph-drawing}.
+\item \textbf{Bioinformatics}: the shortest path between residues in a
+protein's geometric graph, and the MST-based single linkage of
+conformations, appear throughout the structural analysis of
+Chapter~\ref{chapter-65-structural-molecular-biology}.
+\item \textbf{Transportation and logistics}: the metric TSP and its
+approximation algorithms plan routes; the PTAS of
+Theorem~\ref{thm:ch31-ptas} certifies the gap to optimality for the
+Euclidean instances that dominate practice.
+\item \textbf{Computer graphics}: the medial-axis and geodesic distance
+fields drive texture mapping and mesh parameterization, and
+geodesic-path shortest paths are the basis of the shape comparison of
+Chapter~\ref{chapter-52-computer-graphics}.
+\end{itemize}
+
+\section{Exercises}
+\label{ch31-exercises}
+
+\begin{enumerate}
+\item Prove that a shortest path inside a simple polygon cannot pass
+through a convex vertex, and use it to complete the proof of
+Theorem~\ref{thm:ch31-shortest-path-structure}.
+\item Show that the visibility graph of a polygon with \(n\) vertices
+has \(O(n^2)\) edges, and give an example with \(\Theta(n^2)\)
+visibility edges.
+\item Prove that the geodesic distance is a metric on the polygon and
+satisfies the polygonal triangle inequality.
+\item Give an elementary proof that \(\operatorname{length}(T) \le
+\operatorname{OPT}\) for the MST and the optimal TSP tour, without
+using the graph-theoretic cut argument.
+\item Prove the inclusion \(\operatorname{RNG} \subseteq
+\operatorname{GG}\) directly from the definitions, and show both
+inclusions can be strict by explicit examples.
+\item Show that a Delaunay edge \(p_i p_j\) whose diameter disk contains
+another point is not a relative neighborhood edge, and identify where
+the nesting of Theorem~\ref{thm:ch31-mst-delaunay} fails for
+non-Euclidean metrics.
+\item Verify that the number of odd-degree vertices of any tree is even,
+and that a minimum-weight perfect matching on them exists in
+polynomial time.
+\item Prove the \(\operatorname{OPT}/2\) bound on the matching weight in
+Corollary~\ref{cor:ch31-christofides} by following the optimal tour
+through the odd vertices.
+\item Show that the Euclidean TSP remains NP-hard for points on two
+parallel lines, and locate the difficulty in the rectilinear case.
+\item (Project) Implement the double-tree and Christofides
+approximations and compare their empirical approximation ratios with
+\(\frac{3}{2}\) on random planar point sets; verify that the MST edges
+computed by `emst_from_delaunay` match a brute-force MST.
+\end{enumerate}
+
+\section{References}
+\label{ch31-references}
+
+\begin{enumerate}
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Lee, D. T., Preparata, F. P. ``Euclidean shortest paths in the
+presence of rectilinear barriers.'' \emph{Networks} 14 (1984):
+393--410.
+\item Lee, D. T., Preparata, F. P. ``Location of a point in a planar
+subdivision and its applications.'' \emph{SIAM J. Comput.} 6 (1977):
+594--606.
+\item Chazelle, B. ``A theorem on polygon cutting with applications.'' In
+\emph{Proc. 23rd IEEE Symp. Found. Comput. Sci.}, 1982: 339--349.
+\item Ghosh, S. K., Mount, D. M. ``An output-sensitive algorithm for
+computing visibility graphs.'' \emph{SIAM J. Comput.} 20 (1991):
+888--910.
+\item Mitchell, J. S. B. ``Shortest paths and networks.'' In
+\emph{Handbook of Discrete and Computational Geometry}, 3rd ed., CRC
+Press, 2017.
+\item Shamos, M. I., Hoey, D. ``Closest-point problems.'' In
+\emph{Proc. 16th IEEE Symp. Found. Comput. Sci.}, 1975: 151--162.
+\item Toussaint, G. T. ``The relative neighbourhood graph of a finite
+planar set.'' \emph{Pattern Recognition} 12 (1980): 261--268.
+\item Christofides, N. ``Worst-case analysis of a new heuristic for the
+travelling salesman problem.'' \emph{Report 388}, GSIA, Carnegie Mellon
+University, 1976.
+\item Papadimitriou, C. H. ``The Euclidean travelling salesman problem
+is NP-complete.'' \emph{Theoret. Comput. Sci.} 4 (1977): 237--244.
+\item Arora, S. ``Polynomial time approximation schemes for Euclidean
+traveling salesman and other geometric problems.'' \emph{J. ACM} 45
+(1998): 753--782.
+\item Mitchell, J. S. B. ``Guillotine subdivisions approximate polygonal
+subdivisions: a simple polynomial-time approximation scheme for geometric
+TSP, \(k\)-MST, and related problems.'' \emph{SIAM J. Comput.} 28
+(1999): 1298--1309.
+\end{enumerate}

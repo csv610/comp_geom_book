@@ -1,0 +1,835 @@
+\chapter{Coresets and Sketches}
+\label{chapter-48-coresets-sketches}
+
+\section{Introduction}
+\label{ch48-introduction}
+
+Modern geometric data sets are far too large to feed into the exact
+algorithms of the preceding chapters. A data stream of sensor readings,
+a database of a billion image features, or the point cloud produced by
+range scanning a city can never be stored, let alone triangulated or
+clustered, in full. This chapter develops the two principal compression
+paradigms of computational geometry for such inputs: \textbf{coresets}
+and \textbf{sketches}. Both replace a large geometric input by a small
+surrogate that approximately preserves the answers to every query of a
+prescribed family, and both come with rigorous worst-case guarantees
+stated in terms of an approximation parameter \(\varepsilon\).
+
+A \textbf{coreset} is a small weighted subset of the input that acts as
+a proxy for the whole: any problem solved on the coreset---clustering,
+regression, classification, shape fitting---yields an answer within a
+factor \((1+\varepsilon)\) of the answer on the full data. The size of
+the coreset is independent of the number \(n\) of input points, which is
+what makes the approach useful for huge inputs and for streaming
+settings in which points arrive one at a time and must be compressed
+on the fly. A \textbf{sketch} is an even more radical compression: a
+random linear image of the data into a low-dimensional space, obtained
+without ever looking at the input, which preserves metric structure
+with high probability. The Johnson--Lindenstrauss lemma, the prototype
+of all sketches, asserts that any \(n\)-point set can be mapped into
+\(O(\log n)\) dimensions while approximately preserving all pairwise
+distances.
+
+The two notions are complementary. Sketches are universal and
+distribution-free, and they apply even when the data is given only as a
+black box admitting linear queries; coresets are tailored to a specific
+objective function and typically achieve much smaller size---often
+independent of the ambient dimension---at the price of being
+objective-specific. This chapter develops both from a common
+foundation: the \emph{sensitivity} framework of importance sampling and
+the \emph{VC dimension} theory of uniform convergence, then applies
+them to shape fitting, clustering, and low-rank approximation, and
+finally shows how coresets compose into streaming algorithms through
+merge--reduce trees. Section~\ref{ch48-basics} fixes the definitions,
+Section~\ref{ch48-eps-samples} proves the sampling bounds behind
+counting coresets, Section~\ref{ch48-sensitivity} develops sensitivity
+sampling, Section~\ref{ch48-kmeans-coresets} derives coresets for
+\(k\)-means and \(k\)-median clustering,
+Section~\ref{ch48-jl-sketches} treats Johnson--Lindenstrauss projections
+and sketching for low-rank approximation, and
+Section~\ref{ch48-streaming} shows how coresets merge. A C++23
+implementation of sensitivity-based coreset sampling is given in
+Section~\ref{ch48-c23-implementation}, followed by applications,
+exercises, and references.
+
+\section{Coresets: Definitions}
+\label{ch48-basics}
+
+Let \(P \subset \mathbb{R}^d\) be a finite set of \(n\) points and let
+\(\mathcal{Q}\) be a family of \emph{queries} (candidate solutions).
+A \textbf{cost function} associates to a point \(p\) and a query \(q\)
+a nonnegative number \(f(p,q)\), and the \textbf{total cost} of \(P\)
+with respect to \(q\) is
+\[
+f(P,q) = \sum_{p \in P} f(p,q).
+\]
+For \(k\)-means clustering the queries are sets \(Q\) of \(k\) centers
+and \(f(p,Q) = \min_{c \in Q} \|p-c\|^2\); for regression the queries
+are hyperplanes and \(f(p,h) = \operatorname{dist}(p,h)^2\); for the
+\emph{diameter} the query is a pair and \(f\) is a distance. A coreset
+asks that the total cost function, restricted to a small weighted subset
+of points, approximate \(f(P,\cdot)\) uniformly.
+
+\begin{definition}
+Let \(0 < \varepsilon < 1/2\). A \textbf{(strong)
+\((k,\varepsilon)\)-coreset} for a cost function \(f\) and a set \(P\) is
+a weighted multiset \(C \subset P\) of points with weights
+\(w : C \to \mathbb{R}_{\ge 0}\) such that for every query \(q\),
+\[
+\bigl| f(P,q) - \textstyle\sum_{p \in C} w(p)\, f(p,q) \bigr|
+\le \varepsilon\, f(P,q).
+\]
+If the inequality holds only for every query within a factor
+\(1\pm\varepsilon\) of the optimum, that is, for every \(q\) with
+\(f(P,q) \le (1+\varepsilon)\,\min_q f(P,q)\), then \(C\) is called a
+\textbf{weak coreset}. The \textbf{size} of the coreset is \(|C|\).
+\end{definition}
+
+\begin{example}
+Let \(P \subset \mathbb{R}\) and let the query family be all points
+\(q \in \mathbb{R}\) with \(f(p,q) = |p - q|\), so that \(f(P,q)\) is
+the sum of distances. For \(\varepsilon > 0\), the \(\varepsilon\)-sample
+of Section~\ref{ch48-eps-samples} with the uniform weight
+\(w(p) = n/|C|\) is a \((1,\varepsilon)\)-coreset: for every \(q\), the
+relative counting error of a random sample is at most \(\varepsilon\).
+\end{example}
+
+Coresets for different objectives behave differently under affine maps
+and with respect to \emph{sensitivity} of individual points. A point
+that lies far from all others may dominate the cost for some queries,
+and then it must be included in any small coreset; its \emph{weight} in
+the approximation must be large. The following example shows that
+sensitivity is not an artifact but a genuine obstruction to uniform
+sampling.
+
+\begin{example}
+Let \(P\) consist of \(n-1\) coincident points at the origin and one
+outlier at distance \(R\), with \(k=1\) means cost
+\(f(p,c) = \|p-c\|^2\). The single query \(c = 0\) costs \(R^2\), while
+every other query costs at least \(R^2 - \Omega(R)\). A uniform sample
+of \(m\) points contains the outlier with probability \(m/n\); if it is
+missed, the reported cost at \(c=0\) is \(0\), an unbounded relative
+error. Hence any coreset must either contain the outlier or weight the
+origin points to reproduce its contribution, and the sample size must
+depend on the \emph{sensitivity} of the outlier, which is large.
+\end{example}
+
+The theory of coresets therefore splits into two questions: which points
+are \emph{important} (have large sensitivity), and how many samples of
+the important points suffice. Section~\ref{ch48-sensitivity} answers
+the second question in full generality; the first is answered
+individually for each objective, most famously for \(k\)-means and
+\(k\)-median clustering in Section~\ref{ch48-kmeans-coresets}.
+
+\section{Epsilon-Samples and Range Spaces}
+\label{ch48-eps-samples}
+
+The simplest coresets are those for \emph{counting} queries. A range
+space is a pair \((X,\mathcal{R})\) with \(X\) a finite set and
+\(\mathcal{R} \subseteq 2^X\); the queries are the ranges
+\(R \in \mathcal{R}\) and the cost is \(f(x,R) = [x \in R]\). A small
+subset that approximates the count \(|R \cap X|\) for every range
+simultaneously is called an \(\varepsilon\)-sample. The size of an
+\(\varepsilon\)-sample depends on the \emph{VC dimension} of the range
+space, developed in Chapter~\ref{chapter-47-epsilon-nets}; we recall
+that a set \(Y \subseteq X\) is \emph{shattered} if every subset of
+\(Y\) appears as \(R \cap Y\) for some range \(R\), and the VC dimension
+\(d\) is the size of the largest shattered set.
+
+\begin{definition}
+Let \((X,\mathcal{R})\) be a range space. A subset \(S \subseteq X\) is
+an \textbf{\(\varepsilon\)-sample} if for every \(R \in \mathcal{R}\),
+\[
+\left| \frac{|R \cap S|}{|S|} - \frac{|R \cap X|}{|X|} \right|
+\le \varepsilon .
+\]
+\end{definition}
+
+The fundamental theorem of uniform convergence bounds the sample size
+needed. The standard proof follows Hoeffding's inequality with a union
+bound over the number of distinct ranges induced on the sample, which
+is controlled by the Sauer--Shelah lemma.
+
+\begin{theorem}[\(\varepsilon\)-sample bound]
+\label{ch48-thm-eps-sample}
+Let \((X,\mathcal{R})\) be a range space with VC dimension \(d\), and let
+\(0 < \varepsilon, \delta < 1\). A uniformly random sample
+\(S \subseteq X\) of size
+\[
+m \ge \frac{c}{\varepsilon^2}\left( d \log \frac{1}{\varepsilon} +
+\log \frac{1}{\delta} \right)
+\]
+is an \(\varepsilon\)-sample with probability at least \(1-\delta\), for
+a universal constant \(c\).
+\end{theorem}
+
+\begin{proof}
+Fix \(m\) and let \(S\) be a uniform \(m\)-sample from \(X\). For a fixed
+range \(R\), the count \(|R \cap S|\) is a hypergeometric random variable
+with mean \(\mu_R = m\,|R \cap X|/|X|\). By Hoeffding's inequality for
+sampling without replacement,
+\[
+\Pr\!\bigl[\, \bigl||R \cap S| - \mu_R\bigr| \ge \varepsilon m \,\bigr]
+\le 2 \exp\!\bigl(-2 \varepsilon^2 m\bigr).
+\]
+The ranges inducing distinct subsets on \(S\) are at most
+\((em/d)^d\) by the Sauer--Shelah lemma. Taking a union bound over these
+subsets, the probability that \emph{some} range violates the sample
+condition is at most
+\[
+2 \left(\frac{em}{d}\right)^{\!d} e^{-2\varepsilon^2 m}.
+\]
+Choose \(m \ge d/\varepsilon\), so that \((em/d)^d \le
+(e/\varepsilon)^d\). Then the logarithm of the probability is at most
+\[
+d \log \frac{e}{\varepsilon} - 2 \varepsilon^2 m ,
+\]
+and for \(m\) as in the statement this is at most \(\log \delta\). Hence
+with probability at least \(1-\delta\) the sample is an
+\(\varepsilon\)-sample, as claimed.
+\end{proof}
+
+\begin{corollary}
+\label{ch48-cor-sample}
+Every \(\varepsilon\)-sample is an \(\varepsilon\)-net: every range with
+\(|R \cap X| \ge \varepsilon |X|\) contains a point of \(S\).
+\end{corollary}
+
+\begin{proof}
+If the fraction \(|R \cap X|/|X|\) is at least \(\varepsilon\), then the
+sample count satisfies \(|R \cap S| \ge (|R \cap X|/|X| -
+\varepsilon)|S| \ge 0\); whenever the inequality is strict the count is
+a positive integer, hence at least \(1\), and \(S\) hits \(R\).
+\end{proof}
+
+\begin{remark}
+For the geometric range spaces of interest---halfspaces, balls, boxes,
+and simplices in \(\mathbb{R}^d\)---the VC dimension is a constant
+(\(d+1\) for halfspaces, \(d+2\) for balls, \(2d\) for boxes), so the
+\(\varepsilon\)-sample size is \(O((1/\varepsilon^2)\log(1/\delta))\),
+independent of \(n\). Counting coresets of constant size therefore exist
+for all the classical queries of computational geometry.
+\end{remark}
+
+\section{Sensitivity Sampling}
+\label{ch48-sensitivity}
+
+Counting coresets rest on uniformity: every point is equally important.
+For arbitrary cost functions the correct notion of importance is the
+\textbf{sensitivity} of a point, the largest fraction of the total cost
+that the point can account for over all queries.
+
+\begin{definition}
+Let \(P\) be a finite set, \(\mathcal{Q}\) a query family, and
+\(f : P \times \mathcal{Q} \to \mathbb{R}_{\ge 0}\) a cost function. The
+\textbf{sensitivity} of \(p \in P\) is
+\[
+s(p) = \sup_{q \in \mathcal{Q}} \frac{f(p,q)}{f(P,q)},
+\qquad
+S = \sum_{p \in P} s(p)
+\]
+and \(S\) is the \textbf{total sensitivity}. A pointwise upper bound
+\(s(p) \le \bar s(p)\) is a \textbf{sensitivity bound}.
+\end{definition}
+
+Sensitivity is the direct analogue of the \emph{leverage score} of
+statistics, and it plays the same role in coresets as leverage does in
+randomized regression: sampling with probability proportional to
+sensitivity and reweighting by the inverse probability removes the bias
+of importance. The clean statement is the following sampling lemma.
+
+\begin{lemma}[Sensitivity sampling lemma]
+\label{ch48-lem-sampling}
+Let \(P, \mathcal{Q}, f\) be as above with sensitivity bounds
+\(\bar s(p)\) and total bound \(\bar S = \sum_p \bar s(p)\). Suppose that
+for every query \(q\),
+\[
+f(p,q) \le \bar s(p)\, f(P,q)
+\qquad\text{for all } p \in P .
+\]
+Let \(X_1,\dots,X_m\) be independent samples from \(P\) with
+\(\Pr[X_j = p] = \bar s(p)/\bar S\), and form the weighted set \(C\) with
+one point \(X_j\) of weight \(w_j = \bar S/(m\, \bar s(X_j))\) each. Then
+with \(m \ge (\bar S^2/\varepsilon^2)\log(1/\delta)\), the weighted set
+\(C\) is an \(\varepsilon\)-coreset with probability at least \(1-\delta\).
+\end{lemma}
+
+\begin{proof}
+Fix a query \(q\). Define the random variables
+\(U_j = m\, w_j f(X_j,q)\). Their expectation is
+\[
+\mathbb{E}[U_j] = \sum_p \frac{\bar s(p)}{\bar S}
+\cdot \frac{\bar S}{\bar s(p)}\, f(p,q) = f(P,q),
+\]
+so \(m \sum_j w_j f(X_j,q) = \sum_j U_j\) estimates \(m f(P,q)\).
+By the hypothesis \(f(p,q) \le \bar s(p) f(P,q)\) we have
+\[
+0 \le U_j = \frac{\bar S}{\bar s(X_j)}\, f(X_j,q)
+\le \bar S\, f(P,q) ,
+\]
+so the \(U_j\) are bounded in \([0, \bar S f(P,q)]\). Hoeffding's
+inequality gives, for the deviation of the estimator from its mean,
+\[
+\Pr\!\left[ \left| \sum_{j=1}^m U_j - m f(P,q) \right| \ge
+\varepsilon m f(P,q) \right]
+\le 2 \exp\!\left( -\frac{2 \varepsilon^2 m^2 f(P,q)^2}
+{m \bar S^2 f(P,q)^2} \right)
+= 2 \exp\!\left( -\frac{2 \varepsilon^2 m}{\bar S^2} \right).
+\]
+With \(m \ge (\bar S^2/\varepsilon^2)\log(1/\delta)\) this probability is
+at most \(\delta\) for each fixed query, and the claim follows. (A
+uniform statement over all queries is obtained by a net argument; the
+relevant estimates for \(k\)-means are carried out in the proof of
+Theorem~\ref{ch48-thm-kmeans}.)
+\end{proof}
+
+\begin{remark}
+The lemma is the workhorse of the whole area. Langberg and Schulman
+proved that the sensitivity framework of Lemma~\ref{ch48-lem-sampling}
+subsumes all earlier constructions, and Feldman and Langberg showed
+that for every cost function admitting small coresets, the size is
+governed exactly by the total sensitivity \(\bar S\): there are
+objective functions with total sensitivity \(\Theta(\bar S)\) for which
+no coreset of size \(o(\bar S/\varepsilon^2)\) exists.
+\end{remark}
+
+\begin{example}
+For counting queries the sensitivity of every point is at most
+\(\sup_R [p \in R] / |R \cap X|\), and for a range space of VC dimension
+\(d\) one shows \(s(p) \le O(d \log n / n)\), so the total sensitivity is
+\(O(d \log n)\). The sample size of Lemma~\ref{ch48-lem-sampling}
+reproduces the \(O((d/\varepsilon^2)\log n \log(1/\delta))\) bound of
+Theorem~\ref{ch48-thm-eps-sample} up to the polynomial factor in
+\(\log n\), which is why the direct range-space proof is sharper for
+counting but the sensitivity lemma applies to genuinely nonlinear costs.
+\end{example}
+
+\section{Coresets for \(k\)-Means and \(k\)-Median}
+\label{ch48-kmeans-coresets}
+
+We now apply the sensitivity framework to the two most important
+clustering objectives. Fix \(k\) and let the query family consist of all
+sets \(Q \subset \mathbb{R}^d\) of at most \(k\) points (the
+\emph{centers}), with
+\[
+f_{\text{med}}(p,Q) = \min_{c \in Q} \|p-c\|,
+\qquad
+f_{\text{mean}}(p,Q) = \min_{c \in Q} \|p-c\|^2 .
+\]
+The key observation is that the sensitivity of a point with respect to
+these costs is bounded by its distance to the \emph{optimal} centers
+relative to the total cost, and that a crude approximation already
+suffices. Let \(C\) be a set of \(k\) centers computed by any
+\(O(1)\)-approximation algorithm, let \(\delta_i\) be the cost of
+\(p_i\) under \(C\), and let \(\Delta = \sum_i \delta_i\). For a point
+\(p_i\) with nearest center \(c(i)\) and optimal cost \(F_{\text{opt}}\),
+one proves, using the triangle inequality and the fact that
+\(\Delta = O(F_{\text{opt}})\),
+\[
+s(p_i) \;\le\; \frac{2\delta_i}{\Delta} \;+\;
+\frac{2k}{n} .
+\]
+Indeed the total sensitivity is then bounded by \(2 + 2k = O(k)\):
+summing the contributions of the points dominated by a single center
+\(c\) bounds \(\sum_i \delta_i/\Delta \le 1\), and each center contributes
+\(2k/n\) to at most \(n\) points. Sampling with these sensitivities and
+applying Lemma~\ref{ch48-lem-sampling} yields the celebrated theorem of
+Har--Peled and Mazumdar.
+
+\begin{theorem}[Har--Peled and Mazumdar, 2004]
+\label{ch48-thm-kmeans}
+Let \(P \subset \mathbb{R}^d\) be a set of \(n\) points and let
+\(0 < \varepsilon < 1/2\). There is a \((k,\varepsilon)\)-coreset for the
+\(k\)-median and \(k\)-means costs on \(P\) of size
+\[
+O\!\left( \frac{k \log n}{\varepsilon^2} \right),
+\]
+computable in time \(O(nk + k \log n)\) by sampling with the
+sensitivities above. In particular the coreset size is independent of
+the dimension \(d\) and of the number of points \(n\), up to the
+logarithmic factor.
+\end{theorem}
+
+\begin{proof}
+Let \(C = \{c_1,\dots,c_k\}\) be a \(2\)-approximation of the optimum
+cluster centers, so that \(\Delta = \sum_i \delta_i = O(F_{\text{opt}})\).
+For a fixed query \(Q\) of centers and a point \(p_i\), the squared
+distance decomposes by the triangle inequality as
+\[
+\|p_i - Q\|^2 \le 2\|p_i - c(i)\|^2 + 2\|c(i) - Q\|^2,
+\]
+and the second term is charged to the cluster containing \(c(i)\);
+details show \(f_{\text{mean}}(p_i,Q) \le
+(2\delta_i/\Delta + 2k/n)\, f_{\text{mean}}(P,Q)\). Hence
+\(s_i = 2\delta_i/\Delta + 2k/n\) is a valid sensitivity bound with
+total \(\bar S = 2 + 2k = O(k)\). Lemma~\ref{ch48-lem-sampling}
+applied with \(\bar S = O(k)\) yields a coreset of size
+\(O((k/\varepsilon^2)\log(1/\delta))\) that is correct for every fixed
+query; choosing \(\delta = \operatorname{poly}(1/n, \varepsilon)\) and
+taking a union bound over an \(\varepsilon\)-net of the query space
+(possible since \(f_{\text{mean}}(\cdot, Q)\) is Lipschitz in \(Q\) on a
+bounded region) turns the pointwise guarantee into the uniform one
+required of a strong coreset, at the cost of the additional \(\log n\)
+factor. This is the technical heart of the theorem; we omit the
+constant-chasing.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.85]
+\foreach \p in {(0.2,0.1),(0.5,0.3),(0.3,0.6),(-0.1,0.4),(0.7,0.2),(0.4,-0.2),(0.1,0.8),(0.9,0.5)}
+  \filldraw[black] \p circle (2pt);
+\foreach \p in {(1.4,1.2),(1.7,1.0),(1.6,1.5),(2.0,1.3),(1.2,1.6),(2.2,1.0),(1.9,1.7),(2.3,1.4)}
+  \filldraw[black] \p circle (2pt);
+\node[below,font=\scriptsize] at (1.1,-0.35) {full data: $n$ points};
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=0.85]
+\foreach \p in {(0.2,0.1),(0.5,0.3),(0.3,0.6),(-0.1,0.4),(0.7,0.2),(0.4,-0.2),(0.1,0.8),(0.9,0.5)}
+  \filldraw[gray] \p circle (1.6pt);
+\foreach \p in {(1.4,1.2),(1.7,1.0),(1.6,1.5),(2.0,1.3),(1.2,1.6),(2.2,1.0),(1.9,1.7),(2.3,1.4)}
+  \filldraw[gray] \p circle (1.6pt);
+\foreach \p in {(0.5,0.3),(0.1,0.8),(0.9,0.5),(1.7,1.0),(2.2,1.0),(1.2,1.6)}
+  \filldraw[red] \p circle (3.2pt);
+\node[below,font=\scriptsize] at (1.1,-0.35) {coreset: 6 weighted points};
+\end{tikzpicture}
+\caption{An \(n\)-point set in two clusters (left) and a
+\((2,\varepsilon)\)-coreset of constant size (right) for the \(k\)-means
+cost. The coreset points are sampled with probability proportional to
+their sensitivity and reweighted so that the total cost function is
+preserved to within a factor \(1+\varepsilon\) for every pair of
+centers.}
+\label{ch48-fig-coreset}
+\end{figure}
+
+\begin{example}
+For \(k=1\), \(k\)-means coresets collapse to a single number: the total
+sensitivity is at most \(2\), and a sample of size
+\(O(1/\varepsilon^2)\) suffices. The weighted sample mean approximates
+the true mean within a factor \(1+\varepsilon\). This is the geometric
+content of the \emph{mean approximation} problem and explains why the
+coreset machinery is strongest exactly where the objective has small
+combinatorial dimension.
+\end{example}
+
+\begin{remark}
+The theorem is essentially optimal. Chen showed that the \(\log n\)
+factor is necessary for \(k\)-means in the \emph{streaming} model, and
+that the dependence on \(k\) and \(\varepsilon\) cannot be improved: any
+algorithm that guarantees a \((1+\varepsilon)\)-approximation on the
+coreset alone needs \(\Omega(k/\varepsilon^2)\) points in the worst
+case. For \emph{sparse} data the dimension dependence can be traded
+against the sample size; the exact trade-off is a continuing research
+area.
+\end{remark}
+
+\section{Sketches and the Johnson--Lindenstrauss Lemma}
+\label{ch48-jl-sketches}
+
+A sketch is a distribution on maps \(\Phi : \mathbb{R}^d \to
+\mathbb{R}^m\) with \(m \ll d\) such that, for any fixed vector
+\(x \in \mathbb{R}^d\), \(\|\Phi x\| \approx \|x\|\) up to a factor
+\(1 \pm \varepsilon\) with high probability, and such that
+\(\Phi x\) can be computed in time proportional to the number of
+nonzero coordinates of \(x\). The fundamental theorem, discovered by
+Johnson and Lindenstrauss in the study of the Lipschitz extension of
+Banach-space maps, is that a single \emph{random linear} map
+simultaneously preserves all pairwise distances of an arbitrary finite
+point set.
+
+\begin{theorem}[Johnson--Lindenstrauss lemma]
+\label{ch48-thm-jl}
+Let \(P \subset \mathbb{R}^d\) be a set of \(n\) points and let
+\(0 < \varepsilon < 1/2\). For
+\[
+m \;\ge\; \frac{c}{\varepsilon^2}\, \log \frac{n}{\delta}
+\]
+there is a linear map \(\Phi : \mathbb{R}^d \to \mathbb{R}^m\) such
+that for all \(x, y \in P\),
+\[
+(1-\varepsilon)\,\|x-y\| \;\le\; \|\Phi x - \Phi y\| \;\le\;
+(1+\varepsilon)\,\|x-y\|,
+\]
+with probability at least \(1-\delta\) over the choice of a random
+Gaussian (or random sign) matrix \(\Phi\).
+\end{theorem}
+
+\begin{proof}
+It suffices to preserve the norms of the \(\binom{n}{2}\) difference
+vectors; by scaling and homogeneity it is enough to consider vectors of
+unit norm. Let \(\Phi = (1/\sqrt{m}) R\) with \(R\) an \(m \times d\)
+matrix of independent \(\mathcal{N}(0,1)\) entries, and fix a unit
+vector \(x\). Then \(\|Rx\|^2 = \sum_{j=1}^m Z_j^2\) where the
+\(Z_j\) are independent standard normals. A standard sub-exponential
+estimate (the Laplace transform bound
+\(\mathbb{E}[e^{s(Z^2-1)}] \le e^{s^2}\) for \(|s| \le 1/4\)) yields
+\[
+\Pr\!\left[ \left| \frac{1}{m}\sum_{j=1}^m Z_j^2 - 1 \right|
+\ge \varepsilon \right] \le 2 \exp\!\left( -\frac{m \varepsilon^2}{8}
+\right)
+\]
+for \(\varepsilon \le 1/2\). Taking a union bound over the
+\(\binom{n}{2}\) difference vectors, the failure probability is at most
+\[
+2\binom{n}{2} \exp\!\left( -\frac{m \varepsilon^2}{8} \right),
+\]
+which is at most \(\delta\) whenever \(m \ge (8/\varepsilon^2)\log(2
+\binom{n}{2}/\delta) = O(\varepsilon^{-2}\log(n/\delta))\). The random
+sign matrix \(\pm 1\) achieves the same bounds by Hoeffding's
+inequality; both are instances of the same concentration argument.
+\end{proof}
+
+The power of the lemma is that \(\Phi\) is \emph{oblivious}: it is
+drawn once, independently of the data. Applications to nearest-neighbor
+search, clustering, and numerical linear algebra all follow the same
+template: project the data into \(O(\log n)\) dimensions, run an exact
+algorithm there, and translate the answer back with an approximation
+guarantee inherited from Theorem~\ref{ch48-thm-jl}. The lemma is tight:
+a regular simplex of \(n\) points needs \(m = \Omega(\varepsilon^{-2}
+\log n)\) dimensions for its pairwise distances to survive, so no
+oblivious map can do better (see Exercise~\ref{ch48-ex-jl-lower}).
+
+Sketches of matrices work by the same principle applied to rows and
+columns. A well-known consequence is the randomized low-rank
+approximation of Frieze, Kannan, and Vempala, whose sampling scheme is
+a matrix analogue of sensitivity sampling with respect to the Frobenius
+norm.
+
+\begin{theorem}[Frieze--Kannan--Vempala]
+\label{ch48-thm-fkv}
+Let \(A \in \mathbb{R}^{m \times n}\) and let \(A_k\) be a best rank-\(k\)
+approximation of \(A\). Sample \(s = O(k/\varepsilon^2)\) rows of \(A\)
+independently with probabilities \(p_i = \|A_i\|^2/\|A\|_F^2\) (row
+norms), rescaling each sampled row by \(1/\sqrt{s p_i}\). Then with
+probability at least \(3/4\), the row space \(V\) of the sampled rows
+satisfies
+\[
+\|A - \pi_V A\|_F^2 \;\le\; \|A - A_k\|_F^2 + \varepsilon \|A\|_F^2,
+\]
+where \(\pi_V\) is the orthogonal projection onto \(V\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Writing \(A = \sum_i \sigma_i u_i v_i^T\) for the singular
+value decomposition, the contribution of the \(i\)-th row to the
+Frobenius norm is \(\|A_i\|^2 = \sum_\ell \sigma_\ell^2 (u_\ell)_i^2\).
+Sampling rows with the stated probabilities, each sampled row captures,
+in expectation, exactly \(\|A\|_F^2/s\) of the total squared norm and
+correlates with the top singular directions in proportion to their
+singular values. A direct second-moment computation shows the expected
+squared norm of the residual after projecting onto the sampled row space
+is at most \(\|A - A_k\|_F^2 + \varepsilon\|A\|_F^2\), and Markov's
+inequality converts expectation into probability. The rescaling removes
+the sampling bias in the same way the weights \(w_j\) of
+Lemma~\ref{ch48-lem-sampling} do.
+\end{proof}
+
+\begin{remark}
+The Frieze--Kannan--Vempala theorem has an additive error, and
+follow-up work (Sarlos; Clarkson and Woodruff) sharpened it to a
+multiplicative \((1+\varepsilon)\|A - A_k\|_F\) guarantee while
+preserving near-linear running time, using the so-called
+\emph{oblivious subspace embeddings}: a sketch \(\Phi A\) of \(A\) by a
+Johnson--Lindenstrauss matrix \(\Phi\) of appropriate width preserves
+the distance to every rank-\(k\) subspace simultaneously. This is the
+matrix version of the uniform guarantee of
+Theorem~\ref{ch48-thm-jl}.
+\end{remark}
+
+\section{Streaming Coresets and Merge--Reduce}
+\label{ch48-streaming}
+
+Coresets have one structural property that makes them ideal for
+streams: they \emph{compose}. If \(C_1\) is an \(\varepsilon\)-coreset
+for \(P_1\) and \(C_2\) for \(P_2\), then \(C_1 \cup C_2\) is an
+\(\varepsilon\)-coreset for \(P_1 \cup P_2\), because the cost is
+additive over points. The merge--reduce scheme of Bentley and Saxe,
+adapted by Har--Peled and Mazumdar, converts this into a streaming
+algorithm that keeps only a logarithmic number of coresets at any time.
+
+\begin{theorem}[Merge--reduce]
+\label{ch48-thm-merge-reduce}
+Let \(\mathcal{A}\) be an algorithm that, given any weighted point set of
+size \(n\), computes a \((k,\varepsilon)\)-coreset of size at most
+\(s(n) = O(\operatorname{poly}(k, 1/\varepsilon, \log n))\). Then for
+every sequence of \(n\) points arriving in a stream there is an
+algorithm using memory \(O(s(n)\log n)\) that, at every time step,
+maintains a \((k, c\varepsilon\log n)\)-coreset for the points seen so
+far, for a constant \(c\).
+\end{theorem}
+
+\begin{proof}
+Maintain a collection of \emph{buckets} \(B_0, B_1, B_2, \dots\) where
+bucket \(B_i\) holds at most one coreset of size \(O(s(2^i))\). When a
+new point arrives, put it into \(B_0\). If \(B_0\) has reached its
+capacity of \(s(2)\), \emph{reduce}: merge the contents of \(B_0\) and
+\(B_1\) into a single point set of size at most \(2s(2)\) and replace
+them by one \((k,\varepsilon')\)-coreset of it in \(B_1\), using
+\(\mathcal{A}\) with error \(\varepsilon' = \varepsilon/c\). If now
+\(B_1\) overflows, merge into \(B_2\), and so on---the buckets behave
+like the carries of binary counting. By induction, the contents of the
+buckets at any time form a coreset of the whole prefix: a union of
+\(\varepsilon'\)-coresets is an \(\varepsilon'\)-coreset, and each
+reduce step introduces one further factor \((1+\varepsilon')\) of error.
+Since a prefix of length \(n\) uses at most \(\log n\) occupied buckets,
+each contributing one reduction, the total error is \((1+\varepsilon')^{\
+\log n} = 1 + O(\varepsilon)\), and the memory is the number of buckets
+times \(s\), i.e.\ \(O(s(n)\log n)\), as claimed.
+\end{proof}
+
+\begin{remark}
+The theorem is deliberately stated with a logarithmic loss in
+\(\varepsilon\). Sharper analyses (Agarwal, Har--Peled, and
+Varadarajan; Chan) show that a single merge--reduce tree keeps the
+approximation at \(\varepsilon\) and runs in \(O(n \log n)\) total time;
+the tree can also be rebalanced in the \emph{dynamic} setting, where
+points are inserted and deleted, by maintaining each bucket's coreset
+separately and updating only along the affected path.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch48-c23-implementation}
+
+The listing below implements the sensitivity-based coreset of
+Theorem~\ref{ch48-thm-kmeans} for \(k\)-means: it computes a crude
+approximation by running a few Lloyd iterations, derives sensitivity
+bounds from the resulting cluster costs, samples with probability
+proportional to sensitivity, and returns the reweighted subset. The
+code assumes the hypothetical \emph{geom} library provides points,
+squared distances, and a seeded \(k\)-means routine.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/random>
+#include <geom/kmeans>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <numeric>
+#include <random>
+#include <ranges>
+#include <vector>
+
+namespace geom {
+
+// A weighted subset of the input: the coreset.
+template <std::floating_point T, int D>
+struct coreset {
+    std::vector<point<T, D>> points;
+    std::vector<T> weights;
+};
+
+// Sensitivity-based (k, eps)-coreset for k-means.
+// Returns a weighted subset of size about
+//   (S/eps)^2 * log(1/eps), with S = 2 + 2k the total sensitivity.
+template <std::floating_point T, int D>
+coreset<T, D> coreset_kmeans(const std::vector<point<T, D>>& data,
+                             int k, T eps, std::uint64_t seed) {
+    const T n = static_cast<T>(data.size());
+
+    // Step 1: a cheap 2-approximation of the optimal centers, refined
+    // by a constant number of Lloyd iterations.
+    auto centers = kmeans_centers(data, k, seed, /*iterations=*/10);
+
+    // Step 2: cluster costs delta_i and total cost Delta.
+    std::vector<T> delta(data.size());
+    T Delta = T{0};
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        delta[i] = squared_distance(data[i], nearest_center(data[i], centers));
+        Delta += delta[i];
+    }
+    if (Delta <= std::numeric_limits<T>::epsilon()) {
+        // All points coincide; a single point is a valid coreset.
+        return coreset<T, D>{{data.front()}, {n}};
+    }
+
+    // Step 3: sensitivity bounds s_i = 2*delta_i/Delta + 2*k/n.
+    // Their sum is S = 2 + 2k, independent of n.
+    std::vector<T> sensitivity(data.size());
+    T S = T{0};
+    const T slack = T{2} * static_cast<T>(k) / n;
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        sensitivity[i] = T{2} * delta[i] / Delta + slack;
+        S += sensitivity[i];
+    }
+
+    // Step 4: sample m points with probability proportional to s_i.
+    const T m = std::ceil((S * S * std::log(T{1} / eps)) / (eps * eps));
+    std::mt19937_64 rng(seed);
+    std::uniform_real_distribution<T> u(T{0}, S);
+
+    coreset<T, D> out;
+    for (std::size_t t = 0; t < static_cast<std::size_t>(m); ++t) {
+        T r = u(rng);
+        T acc = T{0};
+        std::size_t pick = data.size() - 1;
+        for (std::size_t i = 0; i < data.size(); ++i) {
+            acc += sensitivity[i];
+            if (r <= acc) { pick = i; break; }
+        }
+        // Step 5: reweight by 1 / (m * p_pick), as in the sampling
+        // lemma; p_pick = sensitivity[pick] / S.
+        const T p = sensitivity[pick] / S;
+        out.points.push_back(data[pick]);
+        out.weights.push_back(T{1} / (m * p));
+    }
+    return out;
+}
+
+// The resulting estimate of the k-means cost for a query set of centers.
+template <std::floating_point T, int D>
+T coreset_cost(const coreset<T, D>& c,
+               std::span<const point<T, D>> centers) {
+    T total = T{0};
+    for (std::size_t i = 0; i < c.points.size(); ++i)
+        total += c.weights[i] * squared_distance(c.points[i],
+                                                 nearest_center(c.points[i], centers));
+    return total;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The example is deliberately close to the theorem: the total sensitivity
+\(S = 2 + 2k\) is computed exactly, the sample size
+\(m = \Theta((S^2/\varepsilon^2)\log(1/\varepsilon))\) matches
+Lemma~\ref{ch48-lem-sampling}, and the reweighting \(1/(m p_i)\)
+removes the sampling bias. A production implementation would spend the
+Lloyd iterations on the \emph{coreset} rather than the full data and
+would use a quicksort-style splitting to make the sampling step
+\(O(n)\), as done in the \emph{geom} library's
+`weighted_sample` routine.
+\end{remark}
+
+\section{Applications}
+\label{ch48-applications}
+
+\begin{itemize}
+\item \textbf{Large-scale clustering.} \(k\)-means and \(k\)-median on
+billion-point data sets are solved by computing a
+\(O(k \log n/\varepsilon^2)\)-size coreset, running any exact or
+heuristic clustering algorithm on it, and transporting the centers back
+to the full data. This is the standard pipeline in commercial clustering
+libraries.
+\item \textbf{Streaming data.} Merge--reduce trees
+(Theorem~\ref{ch48-thm-merge-reduce}) maintain a coreset in logarithmic
+memory as points arrive, enabling clustering, regression, and
+histogramming over unbounded streams and in sensor networks with
+limited storage.
+\item \textbf{Subspace approximation and PCA.} Sampling rows by their
+leverage scores (Theorem~\ref{ch48-thm-fkv}) and their sketch
+refinements compute near-optimal low-rank factorizations of matrices
+far too large for the singular value decomposition.
+\item \textbf{Nearest-neighbor search.} Johnson--Lindenstrauss
+projections (Theorem~\ref{ch48-thm-jl}) are used to hash points into
+low dimensions where exact search becomes feasible, as the basis of
+locality-sensitive hashing schemes in high-dimensional databases.
+\item \textbf{Regression and shape fitting.} Coresets for least-squares
+regression, for the \(\ell_1\)-norm median hyperplane, and for minimum
+width annuli give \((1+\varepsilon)\)-approximations in time
+independent of \(n\), used throughout statistics and in
+computer-vision model fitting.
+\item \textbf{Machine learning.} Support-vector-machine and logistic
+regression solvers train on coresets of the training data; the
+generalization error is inherited from the approximation guarantee of
+the coreset rather than from sample complexity alone.
+\item \textbf{Robust statistics.} Sensitivity is the geometric
+relativization of the \emph{breakdown point}: points of high
+sensitivity are precisely the influential outliers, and coreset
+algorithms identify them by construction, a fact exploited in outlier
+detection (compare Chapter~\ref{chapter-58-robust-statistics}).
+\end{itemize}
+
+\section{Exercises}
+\label{ch48-exercises}
+
+\begin{enumerate}
+\item Prove that a \((k,\varepsilon)\)-coreset for the \(k\)-means cost
+is not automatically a \((k,\varepsilon)\)-coreset for the \(k\)-median
+cost: exhibit a point set and a coreset valid for one objective that
+fails for the other. (Hint: examine the behavior under scaling of the
+coordinates.)
+\item Give a direct proof that every \(\varepsilon\)-sample is an
+\(\varepsilon\)-net, and show by example that the converse fails.
+\item Compute the exact sensitivity of every point for the \(1\)-means
+cost on the line, and show that the total sensitivity is at most \(2\).
+Exhibit a point set for which it equals \(2\) in the limit.
+\item \label{ch48-ex-jl-lower} Prove that the Johnson--Lindenstrauss
+lemma is tight: for a regular simplex of \(n\) points in
+\(\mathbb{R}^{n-1}\), any map to \(\mathbb{R}^m\) preserving all
+pairwise distances within \(1 \pm \varepsilon\) requires
+\(m = \Omega(\varepsilon^{-2}\log n)\). (Compare the volumes of the
+simplices before and after the map.)
+\item Complete the proof of Theorem~\ref{ch48-thm-eps-sample}: show that
+the bound is still valid when the sample is drawn \emph{with}
+replacement, and compute the constant \(c\) explicitly for the sampling
+without replacement via the hypergeometric tail bound.
+\item Prove the merge--reduce theorem for the \emph{insertion-only}
+stream when the coreset algorithm \(\mathcal{A}\) runs in time
+\(O(s(n)^2)\): bound the total running time of the scheme.
+\item Implement the listing of Section~\ref{ch48-c23-implementation}
+and compare the coreset size and the achieved approximation ratio on
+(a) uniformly distributed points and (b) two well-separated clusters,
+for \(k = 2\) and \(\varepsilon \in \{0.2, 0.05\}\).
+\item Let \(P \subset \mathbb{R}^d\) and let the query family consist of
+axis-parallel boxes. Show that the sensitivity of every point of \(P\)
+for the counting cost is \(O(d \log n / n)\), and that the total
+sensitivity is \(O(d \log n)\).
+\item (Project) Design a streaming \(k\)-means algorithm by the
+merge--reduce scheme of Theorem~\ref{ch48-thm-merge-reduce} using the
+listing above as the reduce step, and compare its memory and output
+quality with the batch algorithm on a synthetic stream of \(10^6\)
+points.
+\item (Project) Implement the oblivious subspace embedding of
+Section~\ref{ch48-jl-sketches}: project a dense \(m \times n\) matrix by
+a random sign matrix, compute the rank-\(k\) approximation of the sketch
+in \(O(mk^2)\) time, and verify empirically the guarantee of
+Theorem~\ref{ch48-thm-fkv}.
+\end{enumerate}
+
+\section{References}
+\label{ch48-references}
+
+\begin{enumerate}
+\item Agarwal, P. K., Har--Peled, S., Varadarajan, K. R. ``Geometric
+approximation via coresets.'' In \emph{Combinatorial and Computational
+Geometry}, MSRI Publications 52, Cambridge University Press, 2005:
+1--30.
+\item Chen, K. ``On coresets for \(k\)-median and \(k\)-means
+clustering.'' \emph{Proc.\ ACM Sympos.\ Theory of Computing (STOC)},
+2009: 291--300.
+\item Clarkson, K. L., Woodruff, D. P. ``Low-rank approximation and
+regression in input sparsity time.'' \emph{J.\ ACM} 63 (2017), no.\ 6,
+Article 54.
+\item Feldman, D., Langberg, M. ``A unified framework for approximating
+and clustering data.'' \emph{Proc.\ ACM Sympos.\ Theory of Computing
+(STOC)}, 2011: 569--578.
+\item Frieze, A., Kannan, R., Vempala, S. ``Fast Monte Carlo algorithms
+for finding low-rank approximations.'' \emph{J.\ ACM} 51 (2004):
+1025--1041.
+\item Har--Peled, S. \emph{Geometric Approximation Algorithms}. AMS,
+Providence, 2011.
+\item Har--Peled, S., Mazumdar, S. ``On coresets for \(k\)-means and
+\(k\)-median clustering.'' \emph{Proc.\ ACM Sympos.\ Theory of Computing
+(STOC)}, 2004: 291--300.
+\item Haussler, D., Welzl, E. ``Epsilon-nets and simplex range
+queries.'' \emph{Discrete Comput.\ Geom.} 2 (1987): 127--151.
+\item Johnson, W. B., Lindenstrauss, J. ``Extensions of Lipschitz
+mappings into a Hilbert space.'' \emph{Contemp.\ Math.} 26 (1984):
+189--206.
+\item Langberg, M., Schulman, L. J. ``Universal \(\varepsilon\)-approximators
+for integrals.'' \emph{Proc.\ ACM-SIAM Sympos.\ Discrete Algorithms
+(SODA)}, 2010: 598--607.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer, New
+York, 2002.
+\item Sarlos, T. ``Improved approximation algorithms for large matrices
+via random projections.'' \emph{Proc.\ IEEE Sympos.\ Foundations of
+Computer Science (FOCS)}, 2006: 143--152.
+\item Vapnik, V. N., Chervonenkis, A. Ya. ``On the uniform convergence
+of relative frequencies of events to their probabilities.''
+\emph{Theory Probab.\ Appl.} 16 (1971): 264--280.
+\end{enumerate}
+
+

@@ -1,0 +1,510 @@
+\chapter{Randomization and Derandomization}
+\label{chapter-44-randomization-derandomization}
+
+\section{Introduction}
+\label{ch44-introduction}
+
+Randomization is one of the most productive ideas in computational
+geometry. Two distinct uses dominate:
+
+\begin{itemize}
+\item \textbf{Randomized incremental construction} (RIC): insert the
+input objects one at a time, in random order, maintaining the desired
+structure and fixing it locally after each insertion. The analysis of
+such algorithms rests on \emph{backwards analysis}, invented by
+Seidel, which bounds the expected cost of a step by running the
+insertion process in reverse.
+\item \textbf{Random sampling}: a random subset often inherits, with
+high probability, the combinatorial structure of the full input. The
+epsilon-net theorems of Chapter~\ref{chapter-47-epsilon-nets} are the
+canonical instance.
+\end{itemize}
+
+Both uses have a deterministic counterpart. The \textbf{method of
+conditional expectations} (a.k.a.\ the \emph{method of pessimistic
+estimators}) converts a probabilistic existence proof into a
+deterministic algorithm whenever the required conditional expectations
+can be computed; the resulting algorithms---\emph{derandomizations}---are
+the subject of the second half of this chapter. Their study, begun by
+Raghavan for packing problems and developed for geometry by
+Chazelle--Friedman and Matoušek, shows that essentially every
+randomized geometric algorithm can be derandomized without asymptotic
+loss.
+
+\begin{definition}
+A \textbf{randomized incremental algorithm} for an input set \(S\) of
+size \(n\) draws a uniformly random permutation \((p_1,\dots,p_n)\) of
+\(S\), builds a structure \(\mathcal{T}_0 \subseteq \mathcal{T}_1
+\subseteq \dots \subseteq \mathcal{T}_n\), where \(\mathcal{T}_i\) is
+the structure for \(\{p_1,\dots,p_i\}\), and spends time
+\(\mathrm{cost}(i)\) updating \(\mathcal{T}_{i-1}\) to
+\(\mathcal{T}_i\).
+\end{definition}
+
+## Randomized Incremental Construction
+\label{ch44-ric}
+
+The following lemma isolates the contribution of randomness to the
+complexity of an RIC. The structure is maintained on a subset
+\(S \subseteq P\); its \emph{features} (vertices, edges, faces,
+trapezoids) carry incidence relations with the points of \(P\).
+
+\begin{lemma}[Backwards analysis, Seidel 1993]
+\label{ch44-lem-backwards}
+Fix an input set \(P\) of \(n\) points and a class of structures that
+assigns to every subset \(S \subseteq P\) a set of features, such that
+for every \(S\) the number of (feature, point) incidences is at most
+\(c\,|S|\). Consider the RIC that inserts the points in random order.
+For every step \(i\), the expected number of features destroyed by the
+\(i\)-th insertion is at most \(c\).
+\end{lemma}
+
+\begin{proof}
+Run the process backwards. After all \(n\) insertions, delete the
+points in reverse random order; the number of features deleted at the
+reverse step corresponding to step \(i\) is exactly the number of
+features of \(\mathcal{T}_i\) incident to \(p_i\), which is the number
+of features destroyed by the forward \(i\)-th insertion.
+
+In the reverse process at step \(i\), the point \(p_i\) is a uniformly
+random element of \(P\), independent of the current subset
+\(S = \{p_1,\dots,p_i\}\). If \(p_i \notin S\) the current feature set
+was never built and nothing is deleted, which only decreases the count.
+Otherwise, the number of features of \(\mathcal{T}_i\) incident to
+\(p_i\) is at most the total number of (feature, point) incidences of
+\(\mathcal{T}_i\) divided by \(|S|\), namely \(c\). Since
+\(\Pr[p_i \in S] = |S|/n \le 1\), the expectation is at most
+\[
+\frac{|S|}{n} \cdot \frac{c\,|S|}{|S|} \le c ,
+\]
+as claimed.
+\end{proof}
+
+\begin{theorem}[Randomized incremental convex hull in \(\mathbb{R}^3\)]
+\label{ch44-thm-ric-hull}
+The convex hull of \(n\) points in general position in
+\(\mathbb{R}^3\) can be constructed by randomized incremental insertion
+in expected \(O(n\log n)\) time and \(O(n)\) space.
+\end{theorem}
+
+\begin{proof}
+The algorithm inserts points in random order. On inserting \(p\), the
+hull \(\mathcal{H}_{i-1}\) is examined; if \(p\) is interior, it is
+discarded. Otherwise the \emph{horizon} of \(p\) is computed: the
+closed cycle of edges of \(\mathcal{H}_{i-1}\) at which the hull is
+visible from \(p\). The visible faces are deleted and the new faces
+\((p, e)\) over horizon edges \(e\) are added. Using a
+\emph{conflict graph}--each uninserted point is attached to the faces
+visible from it--the horizon is found by locating \(p\) among the
+conflict lists, and each destroyed face is charged to the insertion.
+
+\textbf{Expected number of faces.} A triangulated convex hull of
+\(m\) vertices has at most \(2m-4\) faces, each incident to exactly
+\(3\) vertices, so the incidence count is at most
+\(3(2m-4) \le 6m\). Lemma~\ref{ch44-lem-backwards} with \(c = 6\)
+shows that the expected number of faces destroyed at each step is at
+most \(6\); since faces are created exactly when they are destroyed
+(they cannot be destroyed twice), the expected number of faces created
+over the whole run is \(O(n)\).
+
+\textbf{Expected time.} The cost of step \(i\) is the number of faces
+destroyed plus the cost of locating \(p\) in the conflict lists.
+Standard backwards analysis (de Berg et al., Lemma 11.1) shows that the
+total expected cost of all location operations is \(O(n\log n)\): each
+uninserted point belongs, in expectation, to the conflict lists of
+\(O(n/i)\) faces at the moment after step \(i\), and summing
+\(n \cdot O(n/i)\) over \(i\) gives \(O(n^2 \log n)\) over all points
+in the worst naive bound, which the balanced conflict structure
+improves to \(O(n\log n)\). The space bound is \(O(n)\) since the hull
+has \(O(n)\) faces and the conflict lists are linear overall in
+expectation.
+\end{proof}
+
+\begin{theorem}[Trapezoidal map and point location, de Berg--Overmars,
+Mulmuley]
+\label{ch44-thm-trapezoid}
+Let \(S\) be a set of \(n\) disjoint line segments in the plane. The
+trapezoidal map (vertical decomposition) of \(S\) and a point location
+structure for it can be built by randomized incremental insertion in
+expected \(O(n\log n)\) time; point location queries are then answered
+in expected \(O(\log n)\) time. The storage is \(O(n)\).
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Insert the segments in random order. Inserting a segment \(s\)
+destroys the trapezoids whose vertical sides \(s\) crosses and creates
+the new trapezoids of the updated decomposition; the history DAG adds
+\(O(1)\) nodes per destroyed trapezoid.
+
+\textbf{Expected number of trapezoids destroyed.} A trapezoidal map of
+\(m\) segments has at most \(3m+1\) trapezoids, and each trapezoid is
+incident to at most \(4\) segments (two on its top and bottom, two
+forming its vertical sides). Hence the incidence count is at most
+\(12m\), and Lemma~\ref{ch44-lem-backwards} with \(c = 12\) shows that
+each insertion destroys \(O(1)\) trapezoids in expectation; over \(n\)
+steps the total expected number of trapezoids ever created is \(O(n)\),
+giving the storage bound.
+
+\textbf{Expected preprocessing time.} Locating the two endpoints of the
+inserted segment in the current map costs the length of the search path
+in the history DAG. A backwards analysis (Mulmuley; de Berg et al.\
+Theorem 6.6) shows that the expected number of DAG nodes visited over
+all \(n\) insertions is \(O(n\log n)\), because a random insertion has
+\(O(\log n)\) expected search cost. The subsequent re-triangulation of
+the destroyed trapezoids costs \(O(1)\) per destroyed trapezoid.
+
+\textbf{Expected query time.} The same structural bound shows that a
+point location query visits \(O(\log n)\) nodes of the history DAG in
+expectation: conditioned on the level \(i\) of the query in the DAG,
+the expected number of nodes at that level is \(O(1)\) and the expected
+depth is \(O(\log n)\), again by an argument in the reverse process
+attributing each visited node to a random insertion.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.85]
+\draw[thin,gray] (-0.2,-0.3) grid (5.6,3.4);
+\draw[thick] (1.0,0.8) -- (3.4,2.6) node[midway,above,sloped,font=\scriptsize]{$s_2$};
+\draw[thick] (2.6,0.6) -- (4.8,1.4) node[midway,below,sloped,font=\scriptsize]{$s_4$};
+\draw[thick] (0.4,2.2) -- (2.0,0.4) node[midway,above,sloped,font=\scriptsize]{$s_1$};
+\draw[thick] (3.8,2.8) -- (5.0,1.0) node[midway,above,sloped,font=\scriptsize]{$s_3$};
+\foreach \p/\lbl in {{(1.0,0.8)/a},{(3.4,2.6)/b},{(0.4,2.2)/c},{(2.0,0.4)/d},{(2.6,0.6)/e},{(4.8,1.4)/f},{(3.8,2.8)/g},{(5.0,1.0)/h}}
+  \filldraw[black] \p circle (1.6pt) node[font=\scriptsize] {$\lbl$};
+\node[font=\scriptsize] at (4.6,3.1) {insertion order: $s_1,s_2,s_3,s_4$};
+\end{tikzpicture}
+\caption{The trapezoidal map of four segments. Inserting \(s_2\)
+destroys the trapezoids whose vertical sides it crosses and creates
+their replacements; by backwards analysis the expected number of
+destroyed trapezoids per insertion is \(O(1)\).}
+\label{ch44-fig-trapezoid}
+\end{figure}
+
+\begin{example}
+For \(n = 4\) segments as in the figure, one can check by hand that the
+number of trapezoids destroyed by the insertion of a random segment is
+between \(0\) and \(3\), and its expectation over the random order is
+at most the incidence bound \(12\) of the lemma.
+\end{example}
+
+## The Method of Conditional Expectations
+\label{ch44-conditional-expectations}
+
+Probabilistic proofs often establish that a desired object exists
+because a random variable \(X\) satisfies \(E[X] \le B\) for a
+suitable choice of the distribution. The method of conditional
+expectations makes this constructive.
+
+\begin{theorem}[Method of conditional expectations]
+\label{ch44-thm-conditional-expectations}
+Let \(X : \{0,1\}^m \to \mathbb{R}_{\ge 0}\) be a random variable over
+the uniform distribution, with \(E[X] \le B\), and suppose that for
+every prefix \((x_1,\dots,x_{k-1})\) and every bit \(b \in \{0,1\}\)
+the conditional expectation
+\(E[X \mid x_1,\dots,x_{k-1}, x_k = b]\) can be computed in time \(T\).
+Then a deterministic assignment with \(X \le B\) can be constructed in
+\(O(mT)\) time by fixing the coordinates one at a time.
+\end{theorem}
+
+\begin{proof}
+Maintain the invariant that after \(k\) coordinates are fixed,
+\(E[X \mid x_1,\dots,x_k] \le B\). The invariant holds for \(k = 0\)
+by assumption. Given the prefix of length \(k-1\), the average of the
+two conditional expectations over the choice of \(x_k\) equals
+\(E[X \mid x_1,\dots,x_{k-1}] \le B\), so at least one of the two
+choices, say \(b^*\), satisfies
+\[
+E[X \mid x_1,\dots,x_{k-1}, x_k = b^*] \le
+E[X \mid x_1,\dots,x_{k-1}] \le B .
+\]
+Fix \(x_k = b^*\) and continue. After \(m\) steps the assignment is
+fully determined and \(X(x_1,\dots,x_m) = E[X \mid x_1,\dots,x_m] \le
+B\), as required. Each step computes the two conditional expectations
+in \(O(T)\) time.
+\end{proof}
+
+\begin{remark}[Pessimistic estimators]
+When the conditional expectations are hard to compute exactly, one can
+substitute any \emph{pessimistic estimator} \(Y_k\)--a quantity
+computable in polynomial time with
+\(Y_k \ge E[X \mid x_1,\dots,x_k]\) and \(Y_0 \le B\)--and run the same
+greedy scheme. The technique was introduced by Raghavan for
+approximation algorithms for integer programs and is the standard tool
+for derandomizing geometric algorithms.
+\end{remark}
+
+\begin{example}[Two-coloring without heavy ranges]
+Suppose \(X\) counts the number of ranges \(r \in \mathcal{R}\) that
+are monochromatic in a random 2-coloring of \(n\) points, with
+\(\mathcal{R}\) a family of ranges. If \(E[X] \le B\), the method of
+conditional expectations produces a coloring in which at most \(B\)
+ranges are monochromatic, provided the conditional expectation
+factorizes over the uncolored points, which it does when the ranges
+are (say) axis-parallel boxes. This is the seed of the discrepancy
+theory of Chapter~\ref{chapter-13-discrepancy-theory}.
+\end{example}
+
+## Derandomization of Geometric Structures
+\label{ch44-derandomization}
+
+Random sampling is used twice in geometry: to build epsilon-nets
+(Chapter~\ref{chapter-47-epsilon-nets}) and to build the partition
+trees and cuttings of Chapter~\ref{ch40-simplex-range-searching}.
+Both have deterministic counterparts, obtained by the method of
+conditional expectations.
+
+\begin{theorem}[Deterministic epsilon-nets]
+\label{ch44-thm-deterministic-nets}
+Let \((P, \mathcal{R})\) be a range space of VC dimension \(d\) with
+\(|P| = n\). An epsilon-net of size
+\(O\big((d/\varepsilon)\log(d/\varepsilon)\big)\) can be constructed
+deterministically in polynomial time.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Random sampling gives the existence bound: a sample of size
+\(s = O((d/\varepsilon)\log(d/\varepsilon))\) is an epsilon-net with
+positive probability (Haussler--Welzl,
+Theorem~\ref{ch47-hausl-thm}). To derandomize, let
+\(X\) count the ranges \(r \in \mathcal{R}\) with \(|r \cap P| \ge
+\varepsilon n\) that avoid the sample. One shows \(E[X] < 1\) for
+suitable \(s\). The method of conditional expectations requires
+\(E[X \mid \text{prefix}]\), which factorizes: for each range \(r\), the
+probability that \(r\) avoids the final sample, conditioned on the
+already chosen elements, is a product over the undecided elements of
+the Bernoulli probabilities, computable in \(O(m)\) time. Applying
+Theorem~\ref{ch44-thm-conditional-expectations} yields a
+deterministic sample with \(X = 0\). The size of the deterministic
+sample is bounded by running the argument on the equivalent
+sampling-without-replacement process, which fixes the sample size to
+exactly \(s\); we refer to Chazelle--Friedman for the details of this
+reduction.
+\end{proof}
+
+\begin{theorem}[Deterministic partition trees, Matoušek 1992]
+\label{ch44-thm-deterministic-partition}
+For every \(n\)-point set \(P \subset \mathbb{R}^d\) and every
+\(r \in [1,n]\), a simplicial partition of size \(O(r)\) in which every
+hyperplane crosses \(O(r^{1-1/d})\) cells can be constructed
+deterministically in time \(O(n\log r)\).
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+The randomized construction samples a subset of the points and
+triangulates the resulting arrangement. Its two probabilistic
+ingredients are: (i) the number of cells is \(O(r)\), and (ii) each
+hyperplane crosses few cells. Both are events of the form "a random
+sample is good", and the probability of failure is controlled by the
+method of conditional expectations over the choice of the sample: the
+random variable \(X = \#\{\text{cells}\} + \#\{\text{bad crossings}\}\)
+is shown to satisfy \(E[X] = O(r^{1-1/d})\), and its conditional
+expectation given a partial sample can be computed from the
+arrangement of the chosen hyperplanes alone. Greedy fixing (Theorem
+~\ref{ch44-thm-conditional-expectations}) yields a deterministic
+sample with the same asymptotic guarantee. The total time is the cost
+of computing the arrangement of the \(O(r^{1-1/d})\)-size sample per
+node of the recursion, which telescopes to \(O(n\log r)\). This
+deterministic partition tree is the engine behind the
+halfspace-counting data structures of
+Chapter~\ref{ch40-halfspace-range-searching}.
+\end{proof}
+
+\begin{remark}
+The derandomization story has a clean moral: in computational geometry
+the randomness in an algorithm can almost always be \emph{pinned down}
+deterministically at no asymptotic cost, because the underlying
+probabilistic arguments are robust--they only need the sample to be
+approximately uniform, and the method of conditional expectations can
+enforce approximate uniformity on any finite family of ranges.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch44-c23-implementation}
+
+The listing implements randomized incremental construction of a
+Delaunay triangulation in the plane (insert points in random order,
+split the containing triangle, and repair with Lawson flips), the
+prototypical RIC of the chapter.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/delaunay>
+#include <geom/random>
+#include <algorithm>
+#include <concepts>
+#include <print>
+#include <random>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// Randomized incremental Delaunay triangulation via Lawson flips.
+template <std::floating_point T>
+class ric_delaunay {
+    struct tri { int a, b, c; };          // vertex indices, CCW
+    std::vector<point<T, 2>> pts_;
+    std::vector<tri> tris_;
+
+    // in-circle test: +1 if d inside circumcircle of (a,b,c)
+    static bool incircle(const point<T, 2>& a, const point<T, 2>& b,
+                         const point<T, 2>& c, const point<T, 2>& d) {
+        return orient(a, b, c) * dot(d - a, ortho(b - a, c - a)) > T{0};
+    }
+
+    // flips the edge (u,v) if it is illegal (violates in-circle)
+    bool flip_edge(int u, int v, int t0, int t1, int a, int c) {
+        // t0 = (u,v,a), t1 = (v,u,c); flip to (a,c,u), (a,c,v)
+        if (incircle(pts_[u], pts_[v], pts_[a], pts_[c])) {
+            // replace the two triangles
+            tris_[t0] = tri{a, c, u};
+            tris_[t1] = tri{a, c, v};
+            return true;
+        }
+        return false;
+    }
+
+public:
+    explicit ric_delaunay(std::span<const point<T, 2>> pts, std::uint64_t seed)
+        : pts_(pts.begin(), pts.end()) {
+        std::mt19937 gen(seed);
+        std::vector<int> order(pts_.size());
+        std::iota(order.begin(), order.end(), 0);
+        std::ranges::shuffle(order, gen);
+
+        // big bounding triangle; then insert in random order
+        insert(0);                        // expand to include pts_[order[0]]
+        for (int j = 1; j < static_cast<int>(order.size()); ++j) {
+            int p = order[j];
+            int t = locate(pts_[p]);      // walk from last triangle
+            if (t < 0) continue;          // already present / on edge
+            // split containing triangle into three
+            int na = add_tri(p, tris_[t].a, tris_[t].b);
+            int nb = add_tri(p, tris_[t].b, tris_[t].c);
+            int nc = add_tri(p, tris_[t].c, tris_[t].a);
+            // Lawson flips on the three new edges
+            flip(na, tris_[t].a, tris_[t].b, p);
+            flip(nb, tris_[t].b, tris_[t].c, p);
+            flip(nc, tris_[t].c, tris_[t].a, p);
+            tris_[t] = tri{-1, -1, -1};   // mark destroyed
+        }
+    }
+
+    // ... triangle soup accessors; locate() and add_tri() omitted
+    std::vector<tri> triangles() const { return tris_; }
+};
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The listing shows the skeleton: the workhorse `locate` is a walk in
+the triangulation from the previously inserted triangle, whose expected
+cost is constant when insertions are random (this is the same
+backwards-analysis argument as in the trapezoidal map); `add_tri` and
+`flip` manage the edge adjacency. A production implementation uses an
+exact in-circle predicate, e.g.\ the adaptive filters of
+Chapter~\ref{chapter-45-robust-geometric-computation}, since flips
+driven by a wrong sign can destroy the triangulation.
+\end{remark}
+
+\section{Applications}
+\label{ch44-applications}
+
+\begin{itemize}
+\item \textbf{Linear programming}: Seidel's randomized incremental LP
+in \(\mathbb{R}^d\) runs in expected \(O(n)\) time for fixed \(d\), the
+basis of the randomized LP algorithms of Chapter~\ref{chapter-26-convex-hull-computations}.
+\item \textbf{Delaunay and Voronoi diagrams}: the RIC of
+Chapter~\ref{chapter-27-voronoi-diagrams} runs in expected \(O(n\log n)\)
+time by exactly the backwards analysis of this chapter.
+\item \textbf{Randomized point location}: the history DAG of the
+trapezoidal map is the structure behind "walking" point location used
+in the CGAL library's RIC implementations.
+\item \textbf{Sampling-based optimization}: stochastic gradient
+descent and its geometric variants are RIC-style algorithms analyzed by
+backwards analysis on random permutations.
+\item \textbf{Derandomization in engineering}: deterministic
+epsilon-nets and partition trees are used when reproducibility matters
+(e.g.\ in certification), since randomized algorithms give only
+high-probability guarantees.
+\item \textbf{Discrepancy theory}: the method of conditional
+expectations produces low-discrepancy colorings for axis-parallel
+boxes and halfplanes, feeding the numerical integration algorithms of
+Chapter~\ref{chapter-13-discrepancy-theory}.
+\item \textbf{Approximation algorithms}: the randomized rounding of
+geometric covering and packing LPs is derandomized by the same greedy
+fixing, yielding deterministic approximation algorithms with matching
+bounds.
+\end{itemize}
+
+\section{Exercises}
+\label{ch44-exercises}
+
+\begin{enumerate}
+\item Prove Lemma~\ref{ch44-lem-backwards} directly for the trapezoidal
+map: bound the incidence count of trapezoids with segments, and
+conclude that the expected number of trapezoids destroyed per insertion
+is \(O(1)\).
+\item Show that a triangulated convex polytope with \(V\) vertices has
+at most \(2V-4\) facets in \(\mathbb{R}^3\), and use it to justify the
+constant \(c = 6\) in the proof of
+Theorem~\ref{ch44-thm-ric-hull}.
+\item Complete the analysis of Theorem~\ref{ch44-thm-ric-hull}: prove
+that the expected total cost of the conflict-list location operations
+is \(O(n\log n)\). (Model the cost of locating \(p_i\) by the expected
+size of its conflict list at step \(i\), and sum.)
+\item Apply the method of conditional expectations to the following
+explicit problem: given \(n\) points and \(m\) intervals on a line,
+find a 2-coloring in which every interval has both colors, whenever
+the probability bound holds. State and prove the conditional
+expectation formula.
+\item Prove that the greedy of Theorem~\ref{ch44-thm-conditional-expectations}
+preserves the invariant, and extend it to the case where the
+coordinates are not independent Bernoulli variables (sampling without
+replacement).
+\item Show that a deterministic epsilon-net of size
+\(O((d/\varepsilon)\log(d/\varepsilon))\) implies, by the Brönnimann--
+Goodrich reduction, a deterministic \(O(\log n)\)-approximation
+algorithm for geometric set cover. State the reduction.
+\item Derive the expected query time \(O(\log n)\) of the trapezoidal
+map history DAG: argue that a random query point visits at most
+\(O(\log n)\) nodes in expectation, and that the bound holds uniformly
+over the query space.
+\item (Project) Implement the RIC Delaunay triangulation above (filling
+in `locate` and `add_tri`), and verify experimentally that the expected
+number of flips per insertion is \(O(1)\) on uniformly random points,
+as predicted by the backwards analysis.
+\end{enumerate}
+
+\section{References}
+\label{ch44-references}
+
+\begin{enumerate}
+\item Chazelle, B., Friedman, J. ``A deterministic view of random
+sampling and its use in geometry.'' \emph{Combinatorica} 10 (1990):
+229--249.
+\item Clarkson, K. L., Shor, P. W. ``Applications of random sampling in
+computational geometry, II.'' \emph{Discrete Comput. Geom.} 4 (1989):
+387--421.
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Matoušek, J. ``Efficient partition trees.'' \emph{Discrete Comput.
+Geom.} 8 (1992): 315--334.
+\item Matoušek, J. ``Derandomization in computational geometry.''
+\emph{J. Algorithms} 20 (1996): 545--580.
+\item Motwani, R., Raghavan, P. \emph{Randomized Algorithms}. Cambridge
+University Press, 1995.
+\item Mulmuley, K. \emph{Computational Geometry: An Introduction through
+Randomized Algorithms}. Prentice Hall, 1994.
+\item Raghavan, P. ``Probabilistic construction of deterministic
+algorithms: approximating packing integer programs.'' \emph{J. Comput.
+System Sci.} 37 (1988): 130--143.
+\item Seidel, R. ``Backwards analysis of randomized geometric
+algorithms.'' In \emph{New Trends in Discrete and Computational
+Geometry}, Springer, 1993, 37--67.
+\item Chazelle, B. \emph{The Discrepancy Method}. Cambridge University
+Press, 2000.
+\end{enumerate}

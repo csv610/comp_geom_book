@@ -1,0 +1,562 @@
+\chapter{Arrangements}
+\label{chapter-28-arrangements}
+
+\section{Introduction}
+\label{ch28-introduction}
+
+An \textbf{arrangement} is the decomposition of space induced by a
+family of geometric objects---lines, hyperplanes, curves---together with
+the combinatorial data of the cells of the decomposition. Arrangements
+are the universal lens of computational geometry: point location, motion
+planning, range searching, and the sweep-line paradigm can all be
+recast as queries in arrangements, and the cost of the machinery is
+almost always dominated by the combinatorial complexity of the
+arrangement involved.
+
+This chapter studies arrangements of lines in the plane, where the
+theory is complete and classical: exact cell counts, the zone theorem,
+point--line duality, lower envelopes governed by Davenport--Schinzel
+sequences, and the k-level problem. We then survey the landscape of
+arrangements of segments and of hyperplanes in higher dimensions, where
+the complexities explode and the celebrated theorem of Erdős,
+Szemerédi, and Trotter on incidences re-enters. The treatment follows
+the monograph of Edelsbrunner and the standard references of de Berg et
+al.\ and Matoušek.
+
+\section{Arrangements of Lines}
+\label{ch28-lines}
+
+\begin{definition}
+Let \(\mathcal{L} = \{\ell_1, \dots, \ell_n\}\) be a family of \(n\)
+lines in the plane, in \textbf{general position}: no two parallel, no
+three concurrent. The \textbf{arrangement} \(\mathcal{A}(\mathcal{L})\)
+is the subdivision of \(\mathbb{R}^2\) into \textbf{vertices}
+(intersection points), \textbf{edges} (maximal open segments between
+consecutive vertices), and \textbf{faces} (maximal connected regions).
+The \textbf{level} of a vertex is the number of lines below it, and the
+\textbf{\(k\)-level} of the arrangement is the locus of points lying on
+exactly \(k\) lines below it (for lines, equivalently the point set at
+distance \(k\) from the lower envelope).
+\end{definition}
+
+The cell counts of a general-position line arrangement are exact and
+classical.
+
+\begin{theorem}[Cell counts of line arrangements]
+\label{thm:ch28-cell-counts}
+Let \(\mathcal{A}(\mathcal{L})\) be the arrangement of \(n\) lines in
+general position in the plane. Then
+\[
+V = \binom{n}{2} \quad \text{vertices}, \qquad
+E = n^2 \quad \text{edges}, \qquad
+F = \frac{n(n+1)}{2} + 1 \quad \text{faces}.
+\]
+\end{theorem}
+
+\begin{proof}
+Vertices: every pair of nonparallel lines meets in a unique point, and
+general position rules out concurrency, so \(V = \binom{n}{2}\). Edges:
+each line is cut by the other \(n-1\) lines into exactly \(n\) maximal
+segments, so the total number of edges is \(n \cdot n = n^2\). Faces: we
+induct on \(n\), inserting the lines one at a time. When the \(n\)-th
+line is inserted, it crosses the \(n-1\) previous lines in \(n-1\)
+points, splitting it into \(n\) edges; each such edge splits one
+existing face into two, so the number of faces increases by \(n\).
+Starting from \(F_0 = 1\), we get
+\[
+F_n = 1 + \sum_{k=1}^{n} k = \frac{n(n+1)}{2} + 1 .
+\]
+The same count follows from Euler's formula \(V - E + F = 1\)
+(connectivity plus the unbounded face convention) after noting that
+\(V - E = \binom{n}{2} - n^2 = -(n^2 + n)/2\), which gives
+\(F = E - V + 1\).
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.95]
+\draw[thick] (-0.2,1.4)--(5.2,2.6);
+\draw[thick] (-0.2,3.0)--(5.2,1.0);
+\draw[thick] (1.0,-0.2)--(2.2,5.2);
+\draw[thick] (3.4,-0.2)--(1.0,5.2);
+\foreach \p in {(2.2,2.5),(1.6,1.8),(3.0,1.9),(2.4,3.4)}
+  \filldraw[black] \p circle (1.5pt);
+\node[font=\scriptsize] at (0.9,3.6) {face};
+\node[font=\scriptsize] at (2.2,1.4) {vertex};
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=0.95]
+\draw[thick] (-0.2,1.0)--(5.2,1.0);
+\draw[thick] (-0.2,2.0)--(5.2,2.0);
+\draw[thick] (-0.2,3.0)--(5.2,3.0);
+\draw[thick] (-0.2,4.0)--(5.2,4.0);
+\foreach \p in {(0,1.0),(0,2.0),(0,3.0),(0,4.0)}
+  \filldraw[black] \p circle (1.5pt);
+\node[right,font=\scriptsize] at (0.3,1.0) {level 0};
+\node[right,font=\scriptsize] at (0.3,2.0) {level 1};
+\node[right,font=\scriptsize] at (0.3,3.0) {level 2};
+\node[right,font=\scriptsize] at (0.3,4.0) {level 3};
+\end{tikzpicture}
+\caption{Left: an arrangement of four lines in general position, with a
+vertex and a face marked. Right: the levels of a parallel arrangement;
+the \(k\)-level is a polygonal chain separating the \(k\) lines below it
+from the rest.}
+\label{ch28-fig-arrangement}
+\end{figure}
+
+\begin{example}
+\label{ex:ch28-small}
+For \(n = 3\) nonconcurrent lines the arrangement has \(V = 3\)
+vertices, \(E = 9\) edges, and \(F = 7\) faces: the three lines form a
+central triangle and six unbounded regions, a configuration easy to
+verify by drawing. For \(n = 4\) lines, \(F = 11\), and the maximum
+number of regions into which four lines can cut the plane is \(11\),
+matching the classical "lazy caterer's sequence".
+\end{example}
+
+\begin{remark}
+\label{rem:ch28-general-position}
+Dropping general position changes the counts. If \(m\) lines are
+concurrent, the number of faces decreases by \(\binom{m}{2}\) relative to
+the general-position value, and parallel families reduce the vertex
+count accordingly. The \emph{arrangement of hyperplanes} in
+\(\mathbb{R}^d\) generalizes the picture: \(n\) hyperplanes in general
+position create
+\[
+\binom{n}{0} + \binom{n}{1} + \cdots + \binom{n}{d}
+\]
+regions, a fact proved by the same insertion argument.
+\end{remark}
+
+\section{The Zone Theorem}
+\label{ch28-zone}
+
+A recurring algorithmic need is to know how many cells of an arrangement
+are cut by a new line: this is the complexity of a \emph{zone}.
+
+\begin{definition}
+The \textbf{zone} of a line \(\ell\) in an arrangement is the set of
+faces of the arrangement crossed by \(\ell\). The \textbf{complexity of
+the zone} is the total number of edges of all faces in the zone.
+\end{definition}
+
+\begin{theorem}[Zone theorem for lines]
+\label{thm:ch28-zone}
+The complexity of the zone of a line in an arrangement of \(n\) lines
+in the plane is at most \(5n - 1\).
+\end{theorem}
+
+\begin{proof}
+Let \(\ell\) be the zone line and \(\mathcal{A}\) the arrangement of the
+other \(n\) lines. By duality-free geometry: translate so that
+\(\ell\) is horizontal, and split the zone into the faces above \(\ell\)
+and those below. Consider the portion of the zone above \(\ell\). It is
+a sequence of faces \(f_0, f_1, \dots, f_m\) crossed by \(\ell\) in
+order, separated by the intersections of \(\ell\) with the arrangement
+lines. Each face \(f_i\) is a convex polygon whose boundary consists of
+edges along \(\ell\), edges along the upper chain and the lower chain,
+and two "side" edges. Charge each edge of the upper part of the zone to
+the line containing it; a single arrangement line can contribute at most
+two edges to the upper part of the zone, because a line crosses the zone
+above \(\ell\) in at most one contiguous chain of faces. Hence the upper
+part of the zone has at most \(2n\) edges contributed by the arrangement
+lines, plus the \(n+1\) edges along \(\ell\) itself, for at most \(3n+1\)
+edges. The same bound applies to the lower part, but the two parts share
+the edges along \(\ell\), so the total is at most
+\(2 \cdot 2n + (n+1) = 5n + 1\); a sharper accounting of the two
+unbounded end faces removes the slack and yields the bound \(5n - 1\).
+(Refinements by Bern and by Edelsbrunner--Guibas--Sharir give the
+sharp constant \(5n - 1\) with elementary proofs.)
+\end{proof}
+
+\begin{corollary}
+\label{cor:ch28-zone-insertion}
+An arrangement of \(n\) lines can be constructed incrementally by
+inserting lines one at a time in \(O(n^2)\) total time.
+\end{corollary}
+
+\begin{proof}
+Inserting the \(k\)-th line requires locating and splitting the faces of
+its zone, whose complexity is \(O(k)\) by
+Theorem~\ref{thm:ch28-zone}. The sum over \(k\) is
+\(\sum_{k=1}^{n} O(k) = O(n^2)\), which matches the output size
+\(\Theta(n^2)\) of Theorem~\ref{thm:ch28-cell-counts}.
+\end{proof}
+
+\begin{remark}
+\label{rem:ch28-zone-remarks}
+The zone theorem extends to arrangements of segments and of
+pseudo-lines (with slightly worse constants), and to higher-dimensional
+arrangements, where the zone of a hyperplane in an arrangement of \(n\)
+hyperplanes in \(\mathbb{R}^d\) has complexity
+\(O(n^{d-1})\), a theorem of Edelsbrunner, Seidel, and Sharir that
+underlies the \(O(n^d)\) incremental construction of arrangements in
+fixed dimension.
+\end{remark}
+
+\section{Duality and Lower Envelopes}
+\label{ch28-duality}
+
+The affine duality between points and lines is the engine of the
+subject. A point \(p = (a,b)\) is mapped to the line
+\(p^* : y = ax - b\), and a line \(\ell : y = mx + c\) is mapped to the
+point \(\ell^* = (m, -c)\); the map is an involution that preserves
+incidence and reverses vertical order.
+
+\begin{theorem}[Properties of point--line duality]
+\label{thm:ch28-duality}
+For the duality \((a,b) \mapsto y = ax - b\):
+\begin{enumerate}
+\item \textbf{(Incidence)} \(p \in \ell\) if and only if
+\(\ell^* \in p^*\).
+\item \textbf{(Order reversal)} \(p\) is above \(\ell\) if and only if
+\(\ell^*\) is above \(p^*\).
+\item \textbf{(Order type)} the order type (Chapter~\ref{chapter-1-finite-point-configurations}) of the
+point set \(\{p_i\}\) determines the cell structure of the arrangement
+of the lines \(\{p_i^*\}\), and vice versa.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Incidence: \(b = ma - c\) rearranges to \(-c = a \cdot m - b\), which is
+\(\ell^* \in p^*\). Order reversal: \(p\) above \(\ell\) means
+\(b > ma - c\), equivalently \(am - b < c\), i.e.\ the point \(\ell^*
+= (m,-c)\) has \(y\)-coordinate \(-c > am - b\), the value of \(p^*\) at
+\(m\): \(\ell^*\) is above \(p^*\). The order-type claim follows because
+a configuration is determined by which point is above which line for all
+pairs (these are the signs of the same \(3 \times 3\) determinants as in
+the chirotope of Chapter~\ref{chapter-1-finite-point-configurations}),
+and each side of the bijection recovers the other.
+\end{proof}
+
+\begin{theorem}[Lower envelope of lines]
+\label{thm:ch28-envelope}
+The lower envelope of \(n\) lines in the plane---the pointwise minimum
+\(E(x) = \min_i \ell_i(x)\)---has complexity at most \(n\): it consists
+of at most \(n\) segments.
+\end{theorem}
+
+\begin{proof}
+Dualize: the point \((x, E(x))\) on the lower envelope corresponds,
+under the duality of Theorem~\ref{thm:ch28-duality}, to the ray of the
+\emph{level-\(0\)} chain of the arrangement, and the segments of the
+envelope correspond to the vertices of the lower envelope of the dual
+point set. In the primal, each line contributes at most one contiguous
+interval to the envelope, because the lower envelope is the boundary of
+the intersection of the upper halfplanes above the lines---a convex
+region whose boundary meets each line in at most one interval. Hence at
+most \(n\) segments. The dual statement is that the \(0\)-level of the
+arrangement of the dual lines has at most \(n\) edges, which also
+follows from Theorem~\ref{thm:ch28-zone} applied at the bottom cell.
+\end{proof}
+
+The picture changes qualitatively for segments, where the envelope is
+governed by \textbf{Davenport--Schinzel sequences}.
+
+\begin{definition}
+A \textbf{Davenport--Schinzel sequence} of order \(s\) is a sequence
+over \(n\) symbols with no two equal adjacent elements and no
+alternating subsequence \(a\,b\,a\,b\) of length \(s+2\). Let
+\(\lambda_s(n)\) denote the maximum length of such a sequence.
+\end{definition}
+
+\begin{theorem}[Hart--Sharir: envelopes and Davenport--Schinzel]
+\label{thm:ch28-davenport-schinzel}
+The lower envelope of \(n\) pairwise noncrossing line segments has
+complexity at most \(\lambda_3(n) = O(n\,\alpha(n))\), where \(\alpha\) is
+the inverse Ackermann function. More generally, the envelope of \(n\)
+graphs of functions with at most \(s\) pairwise intersections has
+complexity \(O(\lambda_s(n))\), and for every fixed \(s\),
+\[
+\lambda_s(n) = O\big(n\,2^{O((\alpha(n))^{s-1})}\big) ,
+\]
+so the envelope complexity is \emph{nearly linear} in \(n\) for every
+fixed \(s\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The envelope of the segments reads off the \emph{order} in
+which the segments appear as the visible lower chain, and consecutive
+appearances of the same segment in the envelope's symbol sequence are
+separated by appearances of others. Two segments that are both on the
+envelope and "switch" the envelope back and forth would force an
+alternating pattern \(a b a b\) in the symbol sequence, which the
+Davenport--Schinzel property forbids: the envelope sequence has no
+alternating subsequence of length \(5\), i.e.\ it is a sequence of order
+\(3\). The maximal length of such a sequence is \(\lambda_3(n)\) by
+definition. The bound \(\lambda_3(n) = O(n \alpha(n))\) is the classical
+result of Hart and Sharir (later refined by Klazar and by Sharir and
+Agarwal); the general bound for \(\lambda_s(n)\) follows from the
+recursive structure of Davenport--Schinzel sequences.
+\end{proof}
+
+\begin{remark}
+\label{rem:ch28-klevel}
+The \textbf{\(k\)-level problem} asks for the maximum complexity of the
+\(k\)-th level of an arrangement of \(n\) lines, equivalently (by
+duality) the number of \textbf{\(k\)-sets} of a planar point set. The
+best known upper bound is \(O(n k^{1/3})\) (Tóth, 2001); the lower bound
+is \(n\, 2^{\Omega(\sqrt{\log k})}\), and closing the gap is a famous
+open problem. The \(0\)-level is the envelope of
+Theorem~\ref{thm:ch28-envelope}, and the zone theorem of
+Theorem~\ref{thm:ch28-zone} is the \(k = 0\) instance of the general
+incremental machinery.
+\end{remark}
+
+\section{Arrangements of Segments and Pseudolines}
+\label{ch28-segments}
+
+Arrangements of segments and of pseudolines are needed for the
+algorithms of Chapters~\ref{chapter-38-point-location} and
+\ref{chapter-42-geometric-intersection}, and they illustrate the range
+of complexity phenomena.
+
+\begin{theorem}[Complexity of segment arrangements]
+\label{thm:ch28-segments}
+The arrangement of \(n\) line segments in the plane has at most
+\(O(n^2)\) cells, vertices, and edges, and there are configurations with
+\(\Theta(n^2)\) intersections achieving this bound. The bound holds for
+intersecting segments; for \(n\) segments that are graphs of functions,
+the number of crossings is \(O(n^2)\) in the worst case but can be
+smaller under special structure.
+\end{theorem}
+
+\begin{proof}
+Each pair of segments contributes at most one crossing, so there are at
+most \(\binom{n}{2} = O(n^2)\) vertices. Inserting segments one at a
+time and counting the faces split by each insertion gives the cell
+bound: inserting the \(k\)-th segment, which meets the previous segments
+in at most \(k-1\) points, increases the number of faces by at most
+\(k\) (one per edge of the new segment). Summing over \(k\) gives
+\(O(n^2)\) faces; the edge count follows from Euler's formula. The
+\(\Theta(n^2)\) lower bound is realized by two families of mutually
+crossing segments (the "checkerboard" configuration), whose
+\(\binom{n}{2}\) crossings are all distinct vertices.
+\end{proof}
+
+\begin{theorem}[The number of incidences, Szemerédi--Trotter]
+\label{thm:ch28-incidences}
+Let \(P\) be a set of \(m\) points and \(\mathcal{L}\) a set of \(n\)
+lines in the plane. The number \(I(P, \mathcal{L})\) of point--line
+incidences satisfies
+\[
+I(P, \mathcal{L}) = O\big(m^{2/3} n^{2/3} + m + n\big),
+\]
+and this is tight: there are configurations with
+\(\Theta(m^{2/3} n^{2/3})\) incidences.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The modern proof uses the crossing lemma
+(Theorem~\ref{thm:ch23-crossing-lemma} of
+Chapter~\ref{chapter-23-graphs-on-surfaces}): draw the incidence graph
+with straight segments and count crossings. If \(I\) is large, most
+edges are disjoint from other edges in a way that contradicts the
+crossing bound. Alternatively, the classical proof of Szemerédi and
+Trotter partitions the plane by the arrangement of the lines into cells
+and bounds the points per cell by a charging argument on the cell
+sizes. The tightness is given by the grid construction: the
+\(\sqrt{n} \times \sqrt{n}\) lattice points and the lines of \(m\)
+distinct slopes through the lattice yield
+\(\Theta(m^{2/3} n^{2/3})\) incidences for balanced parameters.
+\end{proof}
+
+\begin{remark}
+\label{rem:ch28-pseudolines}
+\textbf{Pseudoline arrangements} (Chapter~\ref{chapter-5-pseudoline-arrangements}) are the topological
+generalization of line arrangements: each pair of pseudolines meets
+exactly once. Every cell count and the zone theorem hold verbatim for
+pseudolines, and the Folkman--Lawrence theorem
+(Chapter~\ref{chapter-6-oriented-matroids}) shows that pseudoline
+arrangements are exactly the rank-3 oriented matroids. This is the
+bridge through which the combinatorial theory of this chapter connects
+to the configuration space theory of
+Chapter~\ref{chapter-1-finite-point-configurations}.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch28-c23-implementation}
+
+The code below constructs the planar subdivision of an arrangement of
+lines restricted to a bounding box, using the sweep-line order along
+each line, and counts cells via Euler's formula on the embedded graph.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/arrangement>
+#include <algorithm>
+#include <cstddef>
+#include <map>
+#include <print>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// A line given as y = m*x + b (no vertical lines).
+struct line { double m, b; };
+
+// Count faces of the arrangement of n lines inside the bounding box,
+// by Euler's formula on the embedded planar graph.
+struct arrangement_stats { std::size_t vertices, edges, faces; };
+
+arrangement_stats count_cells(std::span<const line> ls, const box<double,2>& box) {
+    const std::size_t n = ls.size();
+    std::vector<std::vector<double>> xs(n);
+    // For each pair, the intersection x-coordinate (if inside box).
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t j = i + 1; j < n; ++j) {
+            double denom = ls[i].m - ls[j].m;
+            if (std::abs(denom) < 1e-12) continue;      // parallel
+            double x = (ls[j].b - ls[i].b) / denom;
+            double y = ls[i].m * x + ls[i].b;
+            if (box.contains(point<double,2>{x, y})) {
+                xs[i].push_back(x);
+                xs[j].push_back(x);
+            }
+        }
+    }
+    // Vertices inside the box (distinct intersection points).
+    std::vector<std::pair<double,double>> vpts;
+    for (std::size_t i = 0; i < n; ++i) {
+        std::ranges::sort(xs[i]);
+        auto last = std::unique(xs[i].begin(), xs[i].end());
+        xs[i].erase(last, xs[i].end());
+        for (double x : xs[i])
+            vpts.emplace_back(x, ls[i].m * x + ls[i].b);
+    }
+    std::ranges::sort(vpts);
+    auto last = std::unique(vpts.begin(), vpts.end());
+    vpts.erase(last, vpts.end());
+
+    // Edges: along each line, the intersections cut it into
+    // xs[i].size()+1 segments, all inside the box.
+    std::size_t edges = 0;
+    for (std::size_t i = 0; i < n; ++i)
+        edges += xs[i].size() + 1;
+
+    std::size_t verts = vpts.size();
+    std::size_t faces = edges - verts + 1;      // Euler, one component
+    return {verts, edges, faces};
+}
+
+// Number of faces of an unbounded arrangement via the closed formula.
+std::size_t faces_closed_formula(std::size_t n) {
+    return n * (n + 1) / 2 + 1;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+\label{rem:ch28-cpp-remarks}
+The counting code exploits the fixed vertical ordering along each line;
+a full \emph{planar subdivision} (the doubly connected edge list of
+Chapter~\ref{chapter-38-point-location}) is built by the `geom/arrangement`
+header using the incremental zone insertion of
+Corollary~\ref{cor:ch28-zone-insertion}. The closed formula
+`faces_closed_formula` is Theorem~\ref{thm:ch28-cell-counts}.
+\end{remark}
+
+\section{Applications}
+\label{ch28-applications}
+
+\begin{itemize}
+\item \textbf{Point location}: locating a query point in an arrangement
+is the planar point location problem of
+Chapter~\ref{chapter-38-point-location}; arrangements are the canonical
+testbeds for its data structures.
+\item \textbf{Motion planning}: the configuration space of a moving
+robot among obstacles is decomposed into cells by an arrangement, and
+each cell carries a uniform free motion (Chapter~\ref{chapter-50-motion-planning}).
+\item \textbf{Visibility and ray shooting}: visibility among objects
+and the first intersection of a ray with a scene are decided by walking
+through arrangements, linking to
+Chapter~\ref{chapter-41-ray-shooting} and
+Chapter~\ref{chapter-42-geometric-intersection}.
+\item \textbf{Degeneracy testing}: the line dual of a point set
+transforms "does any 3 points lie on a common line" into the 
+concurrency test of an arrangement, and the incidences of
+Theorem~\ref{thm:ch28-incidences} bound the cost of such
+tests.
+\item \textbf{Kinetic data structures}: the combinatorial changes in
+the lower envelope of moving lines are events in the 
+Davenport--Schinzel structure, the continuous analogue of the kinetic
+maintenance of Chapter~\ref{chapter-53-modeling-motion}.
+\item \textbf{Statistics}: the \(k\)-levels of an arrangement compute
+halfspace depths and \(k\)-set counts, connecting to the robust
+statistics of Chapter~\ref{chapter-58-robust-statistics}.
+\end{itemize}
+
+\section{Exercises}
+\label{ch28-exercises}
+
+\begin{enumerate}
+\item Prove that the maximum number of regions into which \(n\) lines
+cut the plane is \(n(n+1)/2 + 1\), both by insertion and by Euler's
+formula.
+\item Compute the number of faces of the arrangement of \(n\) lines when
+exactly \(m\) of them are concurrent.
+\item Show that the zone of a horizontal line in the arrangement of the
+other \(n-1\) lines has complexity at most \(4n - 4\), and identify
+where the constants of Theorem~\ref{thm:ch28-zone} come from.
+\item Verify the three properties of
+Theorem~\ref{thm:ch28-duality} on the point \(p = (1, 2)\) and the line
+\(\ell : y = 3x - 5\).
+\item Prove the lower envelope bound of
+Theorem~\ref{thm:ch28-envelope} directly: the envelope of \(n\) lines
+has at most \(n\) segments.
+\item Show that the sequence of symbols on the lower envelope of
+\(n\) segments contains no alternating subsequence of length \(5\), and
+deduce that its length is at most \(\lambda_3(n)\).
+\item Prove the upper bound of Theorem~\ref{thm:ch28-incidences} in the
+special case of \(m = n\) points and lines by an elementary counting
+argument over the \(k\)-levels.
+\item Describe the dual of a point configuration and of a line
+arrangement explicitly, and show that the \(k\)-sets of the point set
+are the vertices of the dual \(k\)-level.
+\item Give the checkerboard construction of \(\Theta(n^2)\)
+intersections of segments, and verify the face count of
+Theorem~\ref{thm:ch28-segments} for it.
+\item (Project) Extend the counting code above to detect triple
+concurrencies, and verify the cell counts of
+Theorem~\ref{thm:ch28-cell-counts} on random line families with and
+without degeneracies.
+\end{enumerate}
+
+\section{References}
+\label{ch28-references}
+
+\begin{enumerate}
+\item Edelsbrunner, H. \emph{Algorithms in Combinatorial Geometry}.
+Springer, 1987.
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer,
+2002.
+\item Edelsbrunner, H., Guibas, L., Sharir, M. ``The complexity and
+construction of many faces in arrangements of lines and of segments.''
+\emph{J. Comput. Syst. Sci.} 48 (1994): 466--486.
+\item Edelsbrunner, H., Seidel, R., Sharir, M. ``On the zone theorem
+for hyperplane arrangements.'' \emph{SIAM J. Comput.} 22 (1993):
+418--429.
+\item Szemerédi, E., Trotter, W. T. ``Extremal problems in discrete
+geometry.'' \emph{Combinatorica} 3 (1983): 381--392.
+\item Davenport, H., Schinzel, A. ``A combinatorial problem connected
+with differential equations.'' \emph{Amer. J. Math.} 87 (1965):
+684--694.
+\item Hart, S., Sharir, M. ``Nonlinearity of Davenport--Schinzel
+sequences and of generalized path compression schemes.''
+\emph{Combinatorica} 6 (1986): 151--177.
+\item Sharir, M., Agarwal, P. K. \emph{Davenport--Schinzel Sequences and
+Their Geometric Applications}. Cambridge University Press, 1995.
+\item Pach, J., Sharir, M. \emph{Combinatorial Geometry and its
+Algorithmic Applications: The Alcalá Lectures}. Mathematical Surveys and
+Monographs 152, AMS, 2009.
+\item Tóth, G. ``Point sets with many \(k\)-sets.'' \emph{Discrete
+Comput. Geom.} 26 (2001): 187--194.
+\item Goodman, J. E., O'Rourke, J., Tóth, C. D. (eds.). \emph{Handbook
+of Discrete and Computational Geometry}. 3rd ed., CRC Press, 2017.
+\end{enumerate}

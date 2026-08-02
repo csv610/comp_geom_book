@@ -1,0 +1,753 @@
+\chapter{Pattern Recognition}
+\label{chapter-54-pattern-recognition}
+
+\section{Introduction}
+\label{ch54-introduction}
+
+Pattern recognition is the science of assigning objects to classes from
+their observable features. Formally, one is given labeled training
+examples \((x_1, y_1), \dots, (x_n, y_n)\) with features \(x_i \in
+\mathbb{R}^d\) and labels \(y_i \in \{1, \dots, k\}\), and one must
+construct a \textbf{classifier} that predicts the label of new feature
+vectors. The subject is statistical in its foundations and geometric in
+its practice: a classifier is a function whose \emph{decision boundary}
+partitions \(\mathbb{R}^d\) into decision regions, and the classic
+methods---nearest-neighbor rules, linear separators, maximum-margin
+hyperplanes---are pure computational geometry.
+
+This chapter develops the theory from the Bayesian decision-theoretic
+base upward. We prove that the Bayes classifier is optimal, quantify the
+performance of nearest-neighbor rules, prove the convergence of the
+perceptron algorithm, characterize maximum-margin hyperplanes, and
+develop the VC-dimension framework that links the combinatorial
+geometry of the decision-boundary class to the number of samples needed
+for reliable learning. The geometric machinery is drawn from the theory
+of halfspaces, convex separation, and point configurations of
+Chapter~\ref{chapter-1-finite-point-configurations}, and the reader
+will see the sign-of-determinant combinatorics return in the VC bounds.
+
+\section{Statistical Decision Theory}
+\label{ch54-bayes}
+
+\begin{definition}
+Let \((X, Y)\) be a random pair with \(X \in \mathbb{R}^d\) and \(Y \in
+\{1, \dots, k\}\), and let \(\eta_j(x) = \mathbb{P}(Y = j \mid X = x)\)
+be the \textbf{posterior probabilities}. A \textbf{classifier} is a
+measurable function \(g : \mathbb{R}^d \to \{1, \dots, k\}\). Its
+\textbf{risk} (probability of error) is
+\[
+R(g) = \mathbb{P}(g(X) \neq Y),
+\]
+and the \textbf{Bayes risk} is \(R^* = \inf_g R(g)\).
+\end{definition}
+
+\begin{theorem}[Bayes optimality]
+\label{ch54-thm-bayes}
+The \textbf{Bayes classifier}
+\[
+g^*(x) = \operatorname*{arg\,max}_{j} \eta_j(x)
+\]
+(breaking ties arbitrarily) minimizes the risk: \(R(g^*) = R^*\).
+\end{theorem}
+
+\begin{proof}
+Condition on \(X = x\). For any classifier \(g\),
+\[
+\mathbb{P}(g(X) \neq Y \mid X = x)
+= 1 - \mathbb{P}(g(x) = Y \mid X = x)
+= 1 - \eta_{g(x)}(x),
+\]
+so the conditional error is minimized by choosing \(g(x)\) to maximize
+\(\eta_j(x)\), which is exactly the Bayes rule. Since the conditional
+risk is minimized at every \(x\), the unconditional risk
+\(R(g) = \int \mathbb{P}(g(X) \neq Y \mid X = x)\, d\mathbb{P}_X(x)\)
+is minimized as well, and \(R(g^*) = 1 - \int \max_j \eta_j(x)\,
+d\mathbb{P}_X(x) = R^*\).
+\end{proof}
+
+\begin{example}
+\label{ch54-ex-gaussian}
+For two classes with Gaussian conditionals \(X \mid Y = j \sim
+\mathcal{N}(\mu_j, \Sigma)\), the Bayes boundary where
+\(\eta_1(x) = \eta_2(x)\) is the set where
+\[
+(x - \mu_1)^\top \Sigma^{-1} (x - \mu_1) - (x - \mu_2)^\top \Sigma^{-1}
+(x - \mu_2) = 2 \log\frac{\pi_1}{\pi_2},
+\]
+a hyperplane when \(\Sigma\) is common to both classes (the quadratic
+discriminant reduces to the linear discriminant). The geometric content
+is exactly the halfspace theory of Section~\ref{ch54-perceptron}.
+\end{example}
+
+\section{Nearest-Neighbor Classification}
+\label{ch54-nn}
+
+\begin{definition}
+The \textbf{\(k\)-nearest-neighbor rule} \(g_n^{(k)}\) labels a query
+\(x\) by the majority label among the \(k\) training samples closest to
+\(x\) in Euclidean distance. For \(k = 1\) this is the
+\textbf{nearest-neighbor rule}: \(g_n^{(1)}(x) = y_{(1)}\), the label of
+the nearest training point to \(x\).
+\end{definition}
+
+Nearest-neighbor rules need no training: the decision boundary is the
+Voronoi diagram of the training set (Chapter~\ref{chapter-27-voronoi-diagrams})
+refined by labels, and classification costs one nearest-neighbor query
+(Chapter~\ref{chapter-32-proximity-algorithms}). Their statistical
+behavior is governed by two classical theorems.
+
+\begin{theorem}[Cover--Hart, 1967]
+\label{ch54-thm-coverhart}
+Let \((X, Y)\) have a non-atomic feature distribution, and let the
+asymptotic error rate of the nearest-neighbor rule be \(R =
+\lim_{n\to\infty} R(g_n^{(1)})\). Then
+\[
+R^* \le R \le 2 R^* (1 - R^*),
+\]
+where \(R^*\) is the Bayes risk. In particular \(R \le 2 R^*\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Fix a query \(x\) at which the Bayes label is \(j\) and write
+\(r(x) = 1 - \eta_j(x)\) for the Bayes-conditional error. Because the
+distribution is non-atomic, the nearest neighbor \(X_n'\) converges to
+\(x\) almost surely, and its label \(Y'\) is drawn from the same
+conditional distribution at \(x\), so the nearest-neighbor error
+conditioned on \(x\) is \(\mathbb{P}(Y' \neq Y \mid x)\), which by
+symmetry and the independence of \(Y, Y'\) is
+\(2\,\eta_j(x)(1 - \eta_j(x))\) averaged appropriately. On the other
+hand \(r(x) = 1 - \eta_j(x)\). The elementary inequality
+\(2t(1-t) \le 2(1-t)(1 - (1-t))\) after setting \(t = \eta_j(x)\) bounds
+the conditional nearest-neighbor error by \(2 r(x)(1 - r(x))\);
+integrating over \(x\) and using \(R^* = \int r(x)\, d\mathbb{P}_X(x)\)
+gives \(R \le 2R^*(1 - R^*)\). The lower bound \(R \ge R^*\) is
+Theorem~\ref{ch54-thm-bayes}. We omit the measure-theoretic
+interchange of limits.
+\end{proof}
+
+\begin{theorem}[Stone's consistency theorem]
+\label{ch54-thm-stone}
+Let \(k = k(n)\) satisfy \(k \to \infty\) and \(k/n \to 0\) as
+\(n \to \infty\). Then the \(k\)-nearest-neighbor rule is universally
+consistent:
+\[
+R(g_n^{(k)}) \xrightarrow{n\to\infty} R^* .
+\]
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Stone's theorem asserts that a classifier is universally
+consistent whenever its decision region for a query \(x\) shrinks to
+\(\{x\}\) in diameter while containing a growing number of training
+points. For \(k\)-NN the decision region is the ball of radius equal to
+the distance to the \(k\)-th nearest neighbor. Its radius tends to zero
+in probability because \(k/n \to 0\) (otherwise a positive measure of
+points would be trapped far away), and it contains \(k \to \infty\)
+samples, so the strong law of large numbers applies within each cell.
+The two conditions together force the conditional error to converge to
+the Bayes error; we suppress the formal weak-convergence argument.
+\end{proof}
+
+\begin{remark}
+The factor \(2\) in the Cover--Hart bound is tight in general, but the
+rule is \emph{consistent only for \(k = k(n) \to \infty\)}. In practice
+one selects \(k\) by cross-validation. The computational cost of the
+query is \(O(k \log n)\) expected time per query after \(O(n \log n)\)
+preprocessing using the range-searching and nearest-neighbor data
+structures of Chapter~\ref{chapter-40-range-searching}; the workhorses
+are the axis-parallel \(kd\)-tree, the cover tree, and
+locality-sensitive hashing (LSH) for very high dimensions, all treated
+in Chapter~\ref{chapter-43-nearest-neighbors-high-dimensions}.
+\end{remark}
+
+\section{Linear Classification and the Perceptron}
+\label{ch54-perceptron}
+
+\begin{definition}
+A \textbf{linear classifier} in \(\mathbb{R}^d\) is a function
+\[
+g_{w,b}(x) = \operatorname{sign}(w \cdot x + b)
+\]
+for a weight vector \(w \in \mathbb{R}^d\) and bias \(b \in
+\mathbb{R}\); its decision boundary is the affine hyperplane
+\(w \cdot x + b = 0\). A labeled sample set is \textbf{linearly
+separable} if some linear classifier labels all points correctly.
+\end{definition}
+
+The \textbf{perceptron} of Rosenblatt is the incremental rule
+\[
+(w, b) \leftarrow (w + y_i x_i,\; b + y_i)
+\]
+applied whenever a point \(x_i\) with label \(y_i \in \{-1, +1\}\) is
+misclassified. Its convergence is the classical convergence theorem of
+Novikoff.
+
+\begin{theorem}[Perceptron convergence]
+\label{ch54-thm-perceptron}
+Let \((x_1, y_1), \dots, (x_n, y_n)\) with \(y_i \in \{-1, +1\}\) be
+linearly separable, and suppose there is a unit vector \(w^*\) and a
+margin \(\gamma > 0\) with
+\[
+y_i\, (w^* \cdot x_i) \ge \gamma \quad \text{for all } i,
+\qquad
+\|x_i\| \le R \quad \text{for all } i .
+\]
+Then the perceptron update rule makes at most
+\[
+\frac{R^2}{\gamma^2}
+\]
+updates before classifying every training point correctly.
+\end{theorem}
+
+\begin{proof}
+Write \(w_k\) for the weight vector (including the bias as the last
+coordinate, absorbed into the point coordinates) after \(k\) updates.
+An update adds \(y_i x_i\), where \(y_i w_{k-1} \cdot x_i \le 0\).
+First,
+\[
+w_k \cdot w^* = w_{k-1} \cdot w^* + y_i\, (w^* \cdot x_i)
+\ge w_{k-1} \cdot w^* + \gamma ,
+\]
+so by induction \(w_k \cdot w^* \ge k\gamma\). On the other hand, using
+\(y_i (w_{k-1} \cdot x_i) \le 0\),
+\[
+\|w_k\|^2 = \|w_{k-1}\|^2 + 2 y_i (w_{k-1} \cdot x_i) + \|x_i\|^2
+\le \|w_{k-1}\|^2 + R^2 ,
+\]
+so \(\|w_k\|^2 \le k R^2\). Combining the two bounds with Cauchy--Schwarz,
+\[
+k \gamma \le w_k \cdot w^* \le \|w_k\| \le R \sqrt{k},
+\]
+and hence \(k \le R^2 / \gamma^2\).
+\end{proof}
+
+\begin{remark}
+The theorem is \emph{agnostic to the number of points and the
+dimension}: the mistake bound depends only on the margin and the radius
+of the data. The same proof works for the kernel perceptron by
+replacing \(x_i\) with \(\phi(x_i)\), which anticipates the
+reproducing-kernel machinery of maximum-margin classifiers.
+\end{remark}
+
+\section{Maximum-Margin Classifiers}
+\label{ch54-svm}
+
+\begin{definition}
+For a linearly separable sample, a \textbf{separating hyperplane}
+\(H = \{x : w \cdot x + b = 0\}\) has \textbf{margin}
+\(2 / \|w\|\) when the constraints \(y_i(w \cdot x_i + b) \ge 1\) hold;
+equivalently, the distance between the two supporting hyperplanes
+\(w \cdot x + b = \pm 1\) is \(2 / \|w\|\). The
+\textbf{maximum-margin separator} is the separating hyperplane
+maximizing the margin, i.e.\ minimizing \(\|w\|^2 / 2\) subject to the
+constraints. A training point with \(y_i(w \cdot x_i + b) = 1\) is a
+\textbf{support vector}.
+\end{definition}
+
+\begin{theorem}[Structure of the maximum-margin separator]
+\label{ch54-thm-svm}
+Let the sample be linearly separable. The maximum-margin separating
+hyperplane is unique. Its weight vector is a nonnegative combination of
+support vectors,
+\[
+w = \sum_i \alpha_i y_i x_i, \qquad \alpha_i \ge 0,\quad
+\alpha_i > 0 \iff x_i \text{ is a support vector},
+\]
+and deleting any non-support vector from the sample leaves the optimum
+unchanged.
+\end{theorem}
+
+\begin{proof}
+Minimizing the strictly convex function \(f(w,b) = \|w\|^2/2\) over the
+closed convex feasible set given by the inequalities
+\(y_i(w\cdot x_i + b) \ge 1\) has a unique minimizer. Introducing
+multipliers \(\alpha_i \ge 0\), the Lagrangian is
+\[
+L = \frac{\|w\|^2}{2} - \sum_i \alpha_i \big(y_i (w \cdot x_i + b) - 1\big),
+\]
+and the Karush--Kuhn--Tucker conditions give
+\(\partial L/\partial w = 0 \Rightarrow w = \sum_i \alpha_i y_i x_i\)
+and complementary slackness \(\alpha_i (y_i(w\cdot x_i + b) - 1) = 0\).
+Hence \(\alpha_i > 0\) only at points on the supporting hyperplanes,
+which are exactly the support vectors. If a point is not a support
+vector, its constraint is inactive, so removing it does not change the
+active set and the optimum \((w, b)\), which is determined by the active
+constraints alone, is unchanged.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\foreach \x/\y in {1.5/2.2, 2.6/2.9, 1.1/3.4, 2.2/3.8, 3.0/2.0, 3.8/2.6, 0.8/1.2}
+  \filldraw[black] (\x,\y) circle (2pt);
+\foreach \x/\y in {6.0/1.4, 6.8/2.0, 5.6/2.6, 6.6/3.2, 7.4/2.8, 5.2/3.4}
+  \filldraw[red] (\x,\y) circle (2pt);
+\draw[thick] (4,1.1)--(4,4.4);
+\draw[dashed] (4.45,1.1)--(4.45,4.4);
+\draw[dashed] (3.55,1.1)--(3.55,4.4);
+\filldraw[black] (4.45,2.6) circle (3.5pt);
+\filldraw[black] (4.45,1.4) circle (3.5pt);
+\filldraw[red] (3.55,3.1) circle (3.5pt);
+\node[below,font=\scriptsize] at (4.2,0.9) {$w \cdot x + b = 0$};
+\node[font=\scriptsize] at (4.6,3.2) {support};
+\node[font=\scriptsize] at (4.6,2.0) {vectors};
+\end{tikzpicture}
+\caption{A linearly separable sample in the plane. The maximum-margin
+separating hyperplane (solid) lies halfway between the two dashed
+supporting hyperplanes; the three circled points are the support vectors
+that determine the separator (Theorem~\ref{ch54-thm-svm}).}
+\label{ch54-fig-margin}
+\end{figure}
+
+\begin{remark}
+Inseparable data are handled by the \emph{soft-margin} formulation,
+which introduces slack variables \(\xi_i \ge 0\) with
+\(y_i(w\cdot x_i + b) \ge 1 - \xi_i\) and a penalty \(C\sum \xi_i\).
+The structure theorem survives: the solution still lives in the span of
+a subset of points (those with \(0 < \alpha_i < C\) lie exactly on the
+margin, and points with \(\alpha_i = C\) are the misclassified or
+in-margin vectors). This is the support-vector machine of Vapnik.
+\end{remark}
+
+\section{VC Dimension and Sample Complexity}
+\label{ch54-vc}
+
+The risk analysis so far assumed fixed distributions. The theory of
+\emph{uniform convergence} quantifies, for a fixed \emph{class} of
+classifiers, how much data suffice to approximate the Bayes risk. Its
+combinatorial core is a purely geometric quantity.
+
+\begin{definition}
+Let \(\mathcal{G}\) be a set of classifiers (equivalently, a set of
+subsets of \(\mathbb{R}^d\), the decision regions). A set of points
+\(\{x_1, \dots, x_n\}\) is \textbf{shattered} by \(\mathcal{G}\) if every
+one of the \(2^n\) labelings is realized by some \(g \in \mathcal{G}\).
+The \textbf{VC dimension} of \(\mathcal{G}\) is the largest \(n\) for
+which some \(n\)-point set is shattered (and \(\infty\) if arbitrarily
+large sets are shattered).
+\end{definition}
+
+\begin{theorem}[VC dimension of linear classifiers]
+\label{ch54-thm-vc}
+The VC dimension of the class of affine linear classifiers on
+\(\mathbb{R}^d\) (halfspaces with arbitrary offset) is \(d + 1\).
+\end{theorem}
+
+\begin{proof}
+(Upper bound.) Let \(S \subset \mathbb{R}^d\) have \(d + 2\) points. By
+Radon's theorem (Theorem~\ref{thm:radon}) there is a partition
+\(S = A \cup B\) with \(\operatorname{conv}(A) \cap
+\operatorname{conv}(B) \neq \emptyset\). If a halfspace \(H\) contains
+\(A\) in its closed positive side and \(B\) in its open negative side,
+then \(\operatorname{conv}(A) \subseteq H\) and
+\(\operatorname{conv}(B) \subseteq \mathbb{R}^d \setminus H^\circ\), so
+the convex hulls are disjoint, a contradiction. Hence the labeling
+\(A \upharpoonright +\), \(B \upharpoonright -\) is not realized, and no
+set of \(d+2\) points is shattered.
+
+(Lower bound.) Take \(d + 1\) points in general position. For any
+labeling, the two color classes have disjoint convex hulls (an affine
+dependence of a subset would put a point in the convex hull of the
+others, contradicting general position). By the strict separation
+theorem for convex sets, there is a hyperplane strictly separating the
+two hulls, giving the required classifier. Hence every labeling of the
+\(d+1\) points is realized.
+\end{proof}
+
+\begin{theorem}[Sauer--Shelah lemma]
+\label{ch54-thm-sauer}
+Let \(\mathcal{G}\) be a class of subsets of \(\mathbb{R}^d\) of VC
+dimension \(\nu\). Then the number of distinct dichotomies that
+\(\mathcal{G}\) induces on any \(n\)-point set is at most
+\[
+\sum_{i=0}^{\nu} \binom{n}{i} .
+\]
+In particular, for \(n > \nu + 1\), this is \(O(n^{\nu})\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Let \(\Pi_{\mathcal{G}}(n)\) be the maximum number of
+dichotomies on \(n\) points and fix an \(n\)-point set. Argue by
+induction on \(n + \nu\), applying the \emph{erasure} operator: the
+class of dichotomies restricted to \(n-1\) points after deleting the
+last point has VC dimension at most \(\nu\), while the set of
+dichotomies that differ only on the last point, after identification,
+has VC dimension at most \(\nu - 1\) (a dichotomy distinguishing two
+siblings forces shattering of one fewer point). This yields the
+recurrence
+\[
+\Pi_{\mathcal{G}}(n) \le \Pi_{\mathcal{G}}(n-1) +
+\Pi_{\mathcal{G}}(n-1, \nu-1),
+\]
+whose solution is the claimed binomial sum.
+\end{proof}
+
+\begin{remark}
+The VC machinery converts the counting lemma into sample-complexity
+bounds: if every classifier in \(\mathcal{G}\) has error at least
+\(\varepsilon\) on a fixed distribution, then the probability that a
+classifier in \(\mathcal{G}\) correctly labels all of \(n\) i.i.d.\
+samples is at most
+\[
+2 \sum_{i=0}^{\nu} \binom{n}{i} (1 - \varepsilon)^{n - i},
+\]
+so that \(n = \Omega((\nu/\varepsilon^2) \log(1/\delta))\) samples suffice
+to find, with probability \(1 - \delta\), a classifier of error at most
+\(\varepsilon\)---for halfspaces this is \(O((d/\varepsilon^2)
+\log(1/\delta))\) by Theorem~\ref{ch54-thm-vc}. This is the 
+\emph{agnostic PAC} guarantee. The counting arguments are treated in
+depth in the discrete-geometry framework of
+Matou\v{s}ek's Chapter~\ref{chapter-1-finite-point-configurations}
+and the shattering theory of Chapter~\ref{chapter-47-epsilon-nets}.
+\end{remark}
+
+\section{Clustering and Dimensionality Reduction}
+\label{ch54-clustering}
+
+Beyond classification, pattern recognition organizes data by
+\textbf{clustering}---grouping points without labels---and by
+\textbf{dimensionality reduction}---projecting points to a low
+dimensional subspace that preserves structure. Both are geometric
+optimization problems with classical theorems.
+
+\begin{definition}
+Given points \(x_1, \dots, x_n \in \mathbb{R}^d\), a cluster assignment
+\(\sigma : [n] \to [k]\), and centers \(c_1, \dots, c_k \in
+\mathbb{R}^d\), the \textbf{\(k\)-means objective} is
+\[
+J(\sigma, c) = \sum_{i=1}^{n} \|x_i - c_{\sigma(i)}\|^2 .
+\]
+\textbf{Lloyd's algorithm} alternates between the \emph{assignment
+step}, moving each point to the cluster of its nearest center, and the
+\emph{update step}, moving each center to the centroid of its cluster.
+The decision regions of the assignment step are exactly the Voronoi
+cells of the centers (Chapter~\ref{chapter-27-voronoi-diagrams}).
+\end{definition}
+
+\begin{theorem}[Monotone decrease of Lloyd's algorithm]
+\label{ch54-thm-lloyd}
+Every iteration of Lloyd's algorithm does not increase the \(k\)-means
+objective. Consequently the algorithm terminates after finitely many
+iterations at a local minimum of \(J\).
+\end{theorem}
+
+\begin{proof}
+In the assignment step the centers are fixed and the objective
+decomposes as the sum over points of \(\|x_i - c_{\sigma(i)}\|^2\);
+choosing \(\sigma(i)\) to minimize each term cannot increase \(J\). In
+the update step the assignment is fixed and, restricted to the points of
+one cluster \(S\), the objective \(\sum_{i \in S} \|x_i - c\|^2\) is a
+convex quadratic in \(c\), minimized at the centroid
+\(|S|^{-1}\sum_{i \in S} x_i\), which is exactly the update. Hence \(J\)
+is non-increasing. Since \(J\) depends on the assignment through a
+finite set of possibilities, the sequence of assignments cannot cycle
+strictly downward; it stabilizes at a local minimum.
+\end{proof}
+
+\begin{remark}
+The local minimum of the theorem can be arbitrarily far from the
+global minimum, and finding the global minimum is NP-hard already for
+\(k = 2\). The \(k\)-means++ seeding rule (choosing the next center with
+probability proportional to the squared distance to the nearest chosen
+center) is the standard remedy: it guarantees an \(O(\log k)\)
+approximation in expectation for the optimum of \(J\).
+\end{remark}
+
+\begin{definition}
+Let \(x_1, \dots, x_n \in \mathbb{R}^d\) have mean
+\(\bar x = \frac{1}{n}\sum_i x_i\) and covariance
+\[
+\Sigma = \frac{1}{n}\sum_{i=1}^{n} (x_i - \bar x)(x_i - \bar x)^\top .
+\]
+The \textbf{principal components} are the orthonormal eigenvectors
+\(v_1, \dots, v_d\) of \(\Sigma\) ordered by decreasing eigenvalue. The
+\textbf{PCA embedding} of dimension \(k\) is the projection
+\(x \mapsto \Pi x\) onto \(\operatorname{span}\{v_1, \dots, v_k\}\).
+\end{definition}
+
+\begin{theorem}[Eckart--Young for PCA]
+\label{ch54-thm-eckart-young}
+Among all rank-\(k\) orthogonal projections \(\Pi\) of the centered
+points, the PCA projection minimizes the sum of squared reconstruction
+errors \(\sum_i \|x_i - \bar x - \Pi(x_i - \bar x)\|^2\) and maximizes
+the retained variance \(\sum_i \|\Pi (x_i - \bar x)\|^2\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) For a symmetric matrix \(M\) with eigenvalues
+\(\lambda_1 \ge \dots \ge \lambda_d\) and an orthonormal eigenbasis
+\(\{w_j\}\), any rank-\(k\) orthogonal projection \(P\) satisfies
+\[
+\operatorname{tr}(P M) = \sum_{j=1}^{d} \lambda_j \|P w_j\|^2
+\le \sum_{j=1}^{k} \lambda_j ,
+\]
+because \(\|P w_j\|^2 \in [0,1]\) and \(\sum_j \|P w_j\|^2 = k\), so the
+weights are dominated by the \(k\) largest eigenvalues; equality is
+attained at the span of the top \(k\) eigenvectors. Applying this to
+\(M = \Sigma\) gives the variance claim. The reconstruction error is the
+total variance minus the retained variance, so the two optimization
+problems are equivalent.
+\end{proof}
+
+\begin{remark}
+PCA is the affine analogue of the halfspace theory of this chapter: the
+embedding is a rigid motion of the data followed by an orthogonal
+projection, and its sample complexity is governed by the concentration
+results of Chapter~\ref{chapter-48-coresets-sketches}. Dimensionality
+reduction is the subject of the low-distortion embedding theory of
+Chapter~\ref{chapter-08-low-distortion-embeddings}.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch54-c23-implementation}
+
+The following program implements the perceptron of
+Section~\ref{ch54-perceptron} and a \(k\)-nearest-neighbor classifier on
+a synthetic two-class problem, using the \texttt{geom} random-number
+facility for data generation and the \texttt{geom::point} class
+throughout.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/random>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <print>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace geom::ml {
+
+template <std::floating_point T, int D>
+struct sample {
+    geom::point<T, D> x;
+    T y;   // label in {-1, +1}
+};
+
+// Incremental perceptron (Theorem ch54-thm-perceptron).
+template <std::floating_point T, int D>
+class perceptron {
+    std::array<T, D> w_;
+    T b_ = T{0};
+public:
+    perceptron() { w_.fill(T{0}); }
+
+    T score(const geom::point<T, D>& x) const {
+        T s = b_;
+        for (int i = 0; i < D; ++i) s += w_[i] * x[i];
+        return s;
+    }
+
+    int predict(const geom::point<T, D>& x) const {
+        return score(x) >= T{0} ? +1 : -1;
+    }
+
+    void update(const geom::point<T, D>& x, T y) {
+        for (int i = 0; i < D; ++i) w_[i] += y * x[i];
+        b_ += y;
+    }
+
+    // One pass over the data; returns the number of mistakes.
+    int epoch(std::span<const sample<T, D>> data) {
+        int mistakes = 0;
+        for (const auto& s : data) {
+            if (s.y * score(s.x) <= T{0}) { update(s.x, s.y); ++mistakes; }
+        }
+        return mistakes;
+    }
+
+    // Train until a full pass is mistake-free, or stop after max_pass.
+    int train(std::span<const sample<T, D>> data, int max_pass) {
+        for (int p = 0; p < max_pass; ++p) {
+            if (epoch(data) == 0) return p + 1;
+        }
+        return max_pass;
+    }
+};
+
+// k-nearest-neighbor classifier with brute-force scanning.
+template <std::floating_point T, int D>
+class knn {
+    std::vector<sample<T, D>> data_;
+    int k_;
+public:
+    knn(std::span<const sample<T, D>> data, int k)
+        : data_(data.begin(), data.end()), k_(k) {}
+
+    T predict(const geom::point<T, D>& x) const {
+        std::vector<std::pair<T, T>> dist;
+        dist.reserve(data_.size());
+        for (const auto& s : data_) {
+            geom::point<T, D> d = s.x - x;
+            dist.emplace_back(d.x() * d.x() + d.y() * d.y(), s.y);
+        }
+        std::partial_sort(dist.begin(),
+                          dist.begin() + std::min<std::size_t>(k_, dist.size()),
+                          dist.end());
+        T vote = T{0};
+        for (std::size_t i = 0; i < std::min<std::size_t>(k_, dist.size()); ++i)
+            vote += dist[i].second;
+        return vote >= T{0} ? T{1} : T{-1};
+    }
+};
+
+// Evaluate a classifier on a held-out set; returns accuracy in [0,1].
+template <std::floating_point T, int D>
+T accuracy(std::span<const sample<T, D>> test,
+           const auto& classifier) {
+    int correct = 0;
+    for (const auto& s : test)
+        if (classifier.predict(s.x) == s.y) ++correct;
+    return static_cast<T>(correct) / static_cast<T>(test.size());
+}
+
+} // namespace geom::ml
+
+int main() {
+    using T = double;
+    namespace ml = geom::ml;
+    using geom::point;
+    using geom::rng;
+
+    constexpr int N = 2000;
+    rng rng;
+    std::vector<ml::sample<T, 2>> data;
+    data.reserve(N);
+    for (int i = 0; i < N; ++i) {
+        T y = (i % 2 == 0) ? T{1} : T{-1};
+        // Two Gaussian-like blobs offset from the origin.
+        T x1 = rng.normal<T>() + y * T{1.2};
+        T x2 = rng.normal<T>();
+        data.push_back({ {x1, x2}, y });
+    }
+
+    std::size_t split = data.size() * 8 / 10;
+    std::span<const ml::sample<T, 2>> train{ data.data(), split };
+    std::span<const ml::sample<T, 2>> test{ data.data() + split,
+                                            data.size() - split };
+
+    ml::perceptron<T, 2> perc;
+    int passes = perc.train(train, 50);
+    T acc_p = ml::accuracy(test, perc);
+    std::println("perceptron: converged in {} pass(es), test accuracy {:.3f}",
+                 passes, acc_p);
+
+    ml::knn<T, 2> knn(5, train);
+    T acc_k = ml::accuracy(test, knn);
+    std::println("5-NN test accuracy {:.3f}", acc_k);
+}
+\end{lstlisting}
+
+\begin{remark}
+The \texttt{knn} member above is quadratic in the training size; the
+production implementation replaces the linear scan by the
+\(kd\)-tree and ball-tree data structures of
+Chapter~\ref{chapter-43-nearest-neighbors-high-dimensions}. The
+perceptron's mistake bound
+(Theorem~\ref{ch54-thm-perceptron}) is scale-invariant and can be used
+to certify convergence without inspecting the data set.
+\end{remark}
+
+\section{Applications}
+\label{ch54-applications}
+
+\begin{itemize}
+\item \textbf{Computer vision}: object and face recognition pipelines
+train linear and kernel classifiers on feature vectors (HOG, SIFT,
+CNN activations); the margin theory of Section~\ref{ch54-svm} controls
+generalization.
+\item \textbf{Optical character recognition}: nearest-neighbor rules on
+normalized glyph bitmaps were the first deployed pattern recognizers
+and remain the baseline for handwriting.
+\item \textbf{Bioinformatics}: expression arrays and sequence features
+are classified with linear separators; the VC bounds of
+Section~\ref{ch54-vc} quantify the curse of dimensionality when the
+number of features vastly exceeds the sample size.
+\item \textbf{Information retrieval}: text documents are classified by
+linear classifiers in the vocabulary space, and the margin is used to
+rank documents (SVMs for large-scale search).
+\item \textbf{Speech and audio}: Gaussian mixture and nearest-neighbor
+classifiers segment and label phonemes; the Bayes framework of
+Section~\ref{ch54-bayes} is the design principle.
+\item \textbf{Remote sensing}: land-cover classification from satellite
+multispectral images is a supervised classification problem over
+\(\mathbb{R}^d\), with decision boundaries refined by the geometric
+algorithms of Chapter~\ref{chapter-59-gis}.
+\end{itemize}
+
+\section{Exercises}
+\label{ch54-exercises}
+
+\begin{enumerate}
+\item Prove that for the Bayes classifier the risk satisfies
+\(R^* = 1 - \int \max_j \eta_j(x)\, d\mathbb{P}_X(x)\), and derive the
+formula \(R^* = \int \min(\eta_1(x), \eta_2(x))\, d\mathbb{P}_X(x)\) for
+two classes.
+\item Show that if the conditional distributions of two classes are
+Gaussian with a common covariance \(\Sigma\), the Bayes decision
+boundary is the linear discriminant hyperplane of
+Example~\ref{ch54-ex-gaussian}, and compute the Bayes risk explicitly in
+dimension \(1\).
+\item Prove the Cover--Hart bound \(R \le 2R^*\) from the statement of
+Theorem~\ref{ch54-thm-coverhart} using only the elementary inequality
+\(t(1-t) \le 1/4\), and identify the distribution for which equality
+is approached.
+\item Give a direct proof of the perceptron bound
+(Theorem~\ref{ch54-thm-perceptron}) without absorbing the bias, by
+tracking the invariant \(k\gamma \le w_k \cdot w^* \le R\|w_k\|\).
+\item Construct a linearly separable sample in \(\mathbb{R}^2\) on which
+the perceptron makes \(\Omega(R^2/\gamma^2)\) updates, showing the bound
+of Theorem~\ref{ch54-thm-perceptron} is tight up to constants.
+\item Show that for four points in convex position in the plane the
+alternating labeling is not linearly separable, and use this to give a
+self-contained proof that the VC dimension of planar halfspaces is \(3\).
+\item Use Theorem~\ref{thm:radon} to show that the VC dimension of
+halfspaces in \(\mathbb{R}^d\) is exactly \(d+1\) without appealing to
+the strict separation theorem, by constructing a shattering set of
+\(d+1\) points in general position explicitly.
+\item Prove the Sauer--Shelah recurrence of Theorem~\ref{ch54-thm-sauer}
+in detail, and verify the formula \(\sum_{i=0}^{\nu}\binom{n}{i} = O(n^{\nu})\)
+for fixed \(\nu\).
+\item (Project) Extend the program of Section~\ref{ch54-c23-implementation}
+to a soft-margin linear separator trained by subgradient descent, and
+verify that its test accuracy on the generated data is no worse than
+that of the perceptron for the same margin.
+\item (Project) Implement a \(kd\)-tree nearest-neighbor query and
+measure the training-free speedup of the \(k\)-NN rule on a data set of
+\(10^5\) points in dimension \(d = 2\) and \(d = 20\).
+\end{enumerate}
+
+\section{References}
+\label{ch54-references}
+
+\begin{enumerate}
+\item Duda, R. O., Hart, P. E., Stork, D. G. \emph{Pattern
+Classification}. 2nd ed., Wiley, 2001.
+\item Bishop, C. M. \emph{Pattern Recognition and Machine Learning}.
+Springer, 2006.
+\item Cover, T. M., Hart, P. E. ``Nearest neighbor pattern
+classification.'' \emph{IEEE Trans. Inform. Theory} 13 (1967): 21--27.
+\item Stone, C. J. ``Consistent nonparametric regression.'' \emph{Ann.
+Statist.} 5 (1977): 595--645.
+\item Rosenblatt, F. \emph{Principles of Neurodynamics: Perceptrons and
+the Theory of Brain Mechanisms}. Spartan Books, 1962.
+\item Novikoff, A. B. J. ``On convergence proofs on perceptrons.'' In
+\emph{Proc. Symp. on the Mathematical Theory of Automata}, 1962, pp.\
+615--622.
+\item Vapnik, V. N. \emph{The Nature of Statistical Learning Theory}.
+2nd ed., Springer, 2000.
+\item Vapnik, V. N., Chervonenkis, A. Ya. ``On the uniform convergence
+of relative frequencies of events to their probabilities.'' \emph{Theory
+Probab. Appl.} 16 (1971): 264--280.
+\item Sauer, N. ``On the density of families of sets.'' \emph{J. Combin.
+Theory Ser. A} 13 (1972): 145--147.
+\item Shalev-Shwartz, S., Ben-David, S. \emph{Understanding Machine
+Learning: From Theory to Algorithms}. Cambridge University Press, 2014.
+\item Hastie, T., Tibshirani, R., Friedman, J. \emph{The Elements of
+Statistical Learning}. 2nd ed., Springer, 2009.
+\item Matou\v{s}ek, J. \emph{Lectures on Discrete Geometry}. Springer,
+2002.
+\end{enumerate}

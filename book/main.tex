@@ -1,0 +1,213 @@
+\documentclass[12pt,a4paper]{book}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{geometry}
+\usepackage{tikz}
+\usepackage{listings}
+\usepackage{xcolor}
+% Code spans such as `foo_bar` appear unescaped in prose across many
+% chapters; the underscore package lets a literal "_" typeset in text mode
+% instead of raising "Missing $ inserted" (subscalarity in math is preserved).
+\usepackage{underscore}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+% Geometry
+\geometry{margin=1in,headheight=15pt}
+
+% Code listings
+\definecolor{codebg}{rgb}{0.95,0.95,0.95}
+\definecolor{keyword}{rgb}{0.13,0.29,0.53}
+\definecolor{comment}{rgb}{0.13,0.54,0.13}
+\definecolor{string}{rgb}{0.63,0.13,0.13}
+\definecolor{number}{rgb}{0.00,0.00,0.81}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{keyword},
+    commentstyle=\color{comment},
+    stringstyle=\color{string},
+    numberstyle=\color{number},
+    showstringspaces=false,
+    tabsize=4,
+    language=C++,
+    morekeywords={std,vector,span,ranges,algorithm,concepts,floating_point,constexpr,auto,decltype,noexcept,explicit,template,typename,namespace,using,class,struct,public,private,protected,static,virtual,override,final,constexpr,constinit,consteval,requires,concept,module,import,export,co_await,co_yield,co_return},
+    morecomment=[l]{//},
+    morestring=[b]",
+    morestring=[b]',
+    literate=
+        {~}{{\~{}}}1
+        {–}{{--}}1
+        {—}{{---}}1
+        {ü}{{\"u}}1
+        {α}{{$\alpha$}}1
+        {β}{{$\beta$}}1
+        {χ}{{$\chi$}}1
+        {λ}{{$\lambda$}}1
+        {∘}{{$\circ$}}1
+        {∈}{{$\in$}}1
+        {⊕}{{$\oplus$}}1
+        {≤}{{$\le$}}1
+        {≥}{{$\ge$}}1
+        {∩}{{$\cap$}}1
+}
+
+% Pandoc-generated list marker (no extra spacing between items)
+\newcommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+% Header/footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE,RO]{\thepage}
+\fancyhead[LO]{\leftmark}
+\fancyhead[RE]{\rightmark}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Title formatting
+\titleformat{\chapter}[display]
+    {\normalfont\huge\bfseries}
+    {\chaptertitlename\ \thechapter}
+    {20pt}
+    {}
+\titlespacing*{\chapter}{0pt}{50pt}{40pt}
+
+\title{Computational Geometry: A Comprehensive Reference}
+\author{}
+\date{}
+
+\begin{document}
+
+\frontmatter
+\maketitle
+
+\tableofcontents
+
+\mainmatter
+
+% Part I: Combinatorial and Discrete Geometry
+\part{Combinatorial and Discrete Geometry}
+
+\include{ch01-finite-point-configurations}
+\include{ch02-packing-and-covering}
+\include{ch03-tilings}
+\include{ch04-helly-type-theorems}
+\include{ch05-pseudoline-arrangements}
+\include{ch06-oriented-matroids}
+\include{ch07-lattice-points-polytopes}
+\include{ch08-low-distortion-embeddings}
+\include{ch09-polygonal-linkages}
+\include{ch10-geometric-graph-theory}
+\include{ch11-euclidean-ramsey-theory}
+\include{ch12-stochastic-geometry}
+\include{ch13-discrepancy-theory}
+\include{ch14-polyominoes}
+
+% Part II: Polytopes and Polyhedra
+\part{Polytopes and Polyhedra}
+
+\include{ch15-convex-polytopes}
+\include{ch16-subdivisions-triangulations}
+\include{ch17-face-numbers}
+\include{ch18-symmetry-polytopes}
+\include{ch19-polytope-skeletons}
+\include{ch20-polyhedral-maps}
+
+% Part III: Topology
+\part{Topology}
+
+\include{ch21-topological-methods}
+\include{ch22-random-simplicial-complexes}
+\include{ch23-graphs-on-surfaces}
+\include{ch24-persistent-homology}
+\include{ch25-topological-data-analysis}
+
+% Part IV: Algorithms
+\part{Algorithms}
+
+\include{ch26-convex-hull-computations}
+\include{ch27-voronoi-diagrams}
+\include{ch28-arrangements}
+\include{ch29-triangulations-mesh-generation}
+\include{ch30-polygons}
+\include{ch31-shortest-paths-networks}
+\include{ch32-proximity-algorithms}
+\include{ch33-visibility}
+\include{ch34-geometric-reconstruction}
+\include{ch35-curve-surface-reconstruction}
+\include{ch36-computational-convexity}
+\include{ch37-real-algebraic-geometry}
+
+% Part V: Data Structures
+\part{Data Structures}
+
+\include{ch38-point-location}
+\include{ch39-collision-proximity}
+\include{ch40-range-searching}
+\include{ch41-ray-shooting}
+\include{ch42-geometric-intersection}
+\include{ch43-nearest-neighbors-high-dimensions}
+
+% Part VI: Computational Techniques
+\part{Computational Techniques}
+
+\include{ch44-randomization-derandomization}
+\include{ch45-robust-geometric-computation}
+\include{ch46-parallel-algorithms}
+\include{ch47-epsilon-nets}
+\include{ch48-coresets-sketches}
+
+% Part VII: Applications
+\part{Applications}
+
+\include{ch49-linear-programming}
+\include{ch50-motion-planning}
+\include{ch51-robotics}
+\include{ch52-computer-graphics}
+\include{ch53-modeling-motion}
+\include{ch54-pattern-recognition}
+\include{ch55-graph-drawing}
+\include{ch56-splines-modeling}
+\include{ch57-solid-modeling}
+\include{ch58-robust-statistics}
+\include{ch59-gis}
+\include{ch60-grassmann-cayley}
+\include{ch61-rigidity-scene-analysis}
+\include{ch62-rigidity-symmetric-frameworks}
+\include{ch63-global-rigidity}
+\include{ch64-crystals}
+\include{ch65-structural-molecular-biology}
+\include{ch66-genomic-data}
+\include{ch67-software}
+\include{ch68-leda-cgal}
+
+\backmatter
+
+\end{document}

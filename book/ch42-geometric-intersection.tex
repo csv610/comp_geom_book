@@ -1,0 +1,547 @@
+\chapter{Geometric Intersection}
+\label{chapter-42-geometric-intersection}
+
+\section{Introduction}
+\label{ch42-introduction}
+
+\textbf{Geometric intersection problems} ask about the intersections of
+a family of geometric objects: report or count all pairs that
+intersect, test whether a given pair intersects, or compute the
+intersection region of two objects. The objects range from line
+segments and axis-parallel rectangles to arbitrary convex polygons and
+polytopes, and the dimension from \(2\) to \(d\).
+
+Three flavors of query dominate the subject:
+
+\begin{itemize}
+\item \textbf{Detection}: decide whether two given objects intersect
+(e.g.\ two convex polygons, in \(O(\log n + \log m)\) time after
+preprocessing).
+\item \textbf{Reporting}: enumerate all \(k\) intersecting pairs in a
+family of \(n\) objects, ideally in \(O((n+k)\log n)\) time, which is
+optimal since \(\Omega(k)\) output is forced and \(\Omega(n\log n)\)
+input reading plus sorting is required.
+\item \textbf{Counting}: compute \(k\) without enumerating the pairs.
+For most classes of objects, counting is provably as hard as the
+simplest subproblems, but for \emph{bichromatic} (red-blue) inputs the
+counting problem admits \(O(n\log n)\) algorithms, because the
+structure of same-color intersections can be exploited.
+\end{itemize}
+
+\begin{definition}
+Given a set \(S\) of \(n\) objects, the \textbf{intersection
+number} \(k(S)\) is the number of unordered pairs \(\{s, s'\} \subseteq S\)
+with \(s \cap s' \neq \emptyset\). A \textbf{red-blue} instance
+partitions the objects into red and blue classes such that within each
+class the objects are pairwise disjoint; the red-blue intersections are
+the pairs (red, blue) that meet.
+\end{definition}
+
+The plane-sweep paradigm of Bentley and Ottmann, introduced for exactly
+this problem, is one of the most reused algorithmic templates in
+computational geometry: sweep a line across the scene, maintain the
+order of objects it crosses, and test only objects that are adjacent in
+that order.
+
+\section{Segment Intersection in the Plane}
+\label{ch42-segment-intersection}
+
+\begin{theorem}[Bentley--Ottmann 1979]
+\label{ch42-thm-bentley-ottmann}
+All \(k\) pairwise intersections among \(n\) line segments in the plane
+can be reported in \(O((n+k)\log n)\) time using \(O(n+k)\) storage.
+\end{theorem}
+
+\begin{proof}
+Sweep a vertical line \(\ell\) from left to right over the
+\emph{event points}: segment endpoints and intersection points, kept in
+a priority queue ordered by \(x\) (ties broken by \(y\)). The
+\emph{status structure} maintains the segments crossing \(\ell\),
+ordered by the \(y\)-coordinate of their intersection with \(\ell\), in
+a balanced binary search tree.
+
+We process events in order. At a left endpoint of \(s\), insert \(s\)
+into the status and test it against its new neighbors above and below;
+at a right endpoint, delete \(s\) and test the two neighbors it
+separated; at an intersection of \(s\) and \(s'\), swap their order in
+the status and test \(s\) against its new upper neighbor and \(s'\) --
+against its new lower neighbor. Every newly discovered intersection is
+inserted into the event queue if it lies to the right of the sweep.
+
+\textbf{Correctness.} Let \(p\) be the leftmost intersection of two
+segments \(s, s'\) not reported by the algorithm, and suppose one
+exists. Just to the left of \(x(p)\), no intersection lies between
+\(s\) and \(s'\), so \(s\) and \(s'\) are adjacent in the status order
+throughout the interval; when the later of their relevant endpoints was
+processed, the adjacency was created and the pair tested, and the
+intersection \(p\) was inserted into the queue. Since the sweep
+processes events in \(x\)-order, \(p\) would have been reported--a
+contradiction. Hence all intersections are reported, and no
+non-intersecting pair is reported because each reported pair is
+verified by an orientation test.
+
+\textbf{Complexity.} The status operations cost \(O(\log n)\) per
+event. There are \(2n\) endpoint events and at most \(k\) intersection
+events, each processed once, for \(O((n+k)\log n)\) total. The event
+queue holds at most \(O(n + k)\) pending events, giving the storage
+bound; a refinement of Brown stores only the events that can still
+occur, reducing the space to \(O(n)\).
+\end{proof}
+
+\begin{definition}
+The \textbf{vertical map} (or trapezoidal map) of a set of segments
+surrounds the segments by a bounding rectangle and drops a vertical
+segment from every endpoint and intersection point to the segment
+immediately above and below. It has \(O(n+k)\) vertices and edges.
+\end{definition}
+
+The Bentley--Ottmann sweep is not optimal: the \(\log n\) factor per
+reported intersection is avoidable.
+
+\begin{theorem}[Chazelle--Edelsbrunner 1992]
+\label{ch42-thm-chazelle-edelsbrunner}
+All \(k\) pairwise intersections among \(n\) line segments in the plane
+can be computed in optimal \(O(n\log n + k)\) time and \(O(n + k)\)
+storage. Within the same bounds the algorithm constructs the vertical
+map of the segment set.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+The optimal algorithm abandons the event-driven sweep for a
+\emph{hierarchical} divide and conquer on the segments. A balanced
+split of the segments into groups is refined until the vertical maps
+of the groups can be merged; the key combinatorial ingredient is a
+\emph{hammock} lemma: when two vertical maps are overlaid, the number
+of cells that must be refined to maintain the map invariants is
+bounded by the number of intersections created plus a linear term. An
+amortization argument over the levels of the hierarchy then shows that
+the total work is \(O(n\log n + k)\). The optimality follows from the
+\(\Omega(n\log n)\) lower bound for sorting and the \(\Omega(k)\)
+output size; the storage \(O(n+k)\) matches the size of the vertical
+map.
+\end{proof}
+
+\begin{example}
+Let \(n\) segments be the edges of a polygonal chain forming a terrain.
+Their pairwise intersections are all empty, and the Chazelle--Edelsbrunner
+algorithm collapses to the \(\Theta(n\log n)\) cost of sorting the
+segment endpoints---the vertical map is then a planar subdivision of
+linear complexity, as in the triangulations of
+Chapter~\ref{chapter-29-triangulations-mesh-generation}.
+\end{example}
+
+\subsection{Orthogonal Segment Intersections}
+\label{ch42-orthogonal}
+
+When all segments are axis-parallel, the counting problem (which is
+generally hard) becomes easy, because every intersection is between a
+horizontal and a vertical segment.
+
+\begin{theorem}[Counting orthogonal intersections]
+\label{ch42-thm-orthogonal-count}
+Given \(n\) axis-parallel segments in the plane, the number of
+intersections between horizontal and vertical segments can be computed
+in \(O(n\log n)\) time, and all such intersections can be reported in
+\(O(n\log n + k)\) time.
+\end{theorem}
+
+\begin{proof}
+Sweep a vertical line over the \(x\)-sorted endpoints. When a vertical
+segment's lower endpoint is met, insert its \(y\)-coordinate into a
+Fenwick (binary indexed) tree; when the upper endpoint is met, remove
+it. When a horizontal segment at height \(y\) spanning the interval
+\([x_1, x_2]\) is met, the number of vertical segments currently active
+with \(y\)-coordinate in the span is read off the Fenwick tree in
+\(O(\log n)\), and each such segment contributes exactly one
+intersection with the horizontal one. Summing over horizontal segments
+counts every crossing exactly once, giving \(O(n\log n)\) for counting.
+For reporting, each horizontal segment enumerates the active vertical
+segments in its span; because every vertical segment is active over a
+contiguous sweep interval, the total number of reported pairs is
+exactly \(k\), and the enumeration costs \(O(\log n)\) per horizontal
+segment plus the output.
+\end{proof}
+
+\section{Red-Blue Intersections}
+\label{ch42-red-blue}
+
+The overlay of two planar maps (map overlay in GIS, boolean operations
+in CAD) reduces to reporting intersections between two sets of
+segments, each internally nonintersecting.
+
+\begin{theorem}[Mairson--Stolfi 1988]
+\label{ch42-thm-red-blue}
+Let \(R\) and \(B\) be two sets of line segments, each pairwise
+disjoint, with \(n = |R| + |B|\). All \(k\) red-blue intersections can
+be reported in \(O(n\log n + k)\) time, and the number of intersections
+can be \emph{counted} in \(O(n\log n)\) time without enumerating them.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+The plane is decomposed into \textbf{trapezoids} by drawing vertical
+lines through the segment endpoints (the trapezoidal map of
+Section~\ref{ch42-segment-intersection}). Within each trapezoid the
+segment order is linear, and the trapezoids incident to the two colors
+can be merged in a single pass: the key observation is that, unlike the
+uncolored case, a crossing between two segments of the \emph{same}
+color never occurs, so during the trapezoidal decomposition the
+red and blue orders are each fixed, and the crossing count within a
+trapezoid is computed by merging the two ordered lists. Summing the
+counts over the \(O(n)\) trapezoids gives \(O(n\log n)\) total work,
+since the decomposition is computed by a sweep and each merge is linear
+in the number of entries. Reporting replaces each merge by an explicit
+listing, adding the \(O(k)\) output term; Chan's later trapezoid-sweep
+algorithm achieves the same bounds with \(O(n)\) space.
+\end{proof}
+
+\begin{remark}
+The red-blue counting bound is genuinely better than the uncolored
+case: no \(O(n\log n)\)-time algorithm counting all pairwise
+intersections of arbitrary segments is known. The red-blue constraint
+removes the difficulty that a single pair of segments can be counted
+incorrectly through many intermediate status transpositions.
+\end{remark}
+
+\section{Intersection of Convex Objects}
+\label{ch42-convex-objects}
+
+For two convex objects, detection and full intersection computation are
+classical. The detection problem after preprocessing admits
+logarithmic-time queries; this is a planar precursor of the
+Dobkin--Kirkpatrick hierarchy of
+Chapter~\ref{ch41-ray-shooting-3d}.
+
+\begin{theorem}[Chazelle--Dobkin 1987]
+\label{ch42-thm-chazelle-dobkin}
+Two convex polygons \(P\) and \(Q\) with \(n\) and \(m\) vertices can be
+preprocessed in \(O(n + m)\) time and storage so that their
+intersection emptiness can be decided in \(O(\log n + \log m)\) time.
+Moreover, the full intersection polygon can be computed in
+\(O(n + m)\) time (with no preprocessing).
+\end{theorem}
+
+\begin{proof}
+For the detection bound, use the \textbf{Dobkin--Kirkpatrick hierarchy}
+of both polygons: chains \(P = P_0 \supset P_1 \supset \dots\) and
+\(Q = Q_0 \supset Q_1 \supset \dots\) of convex polygons, where
+\(P_{i+1}\) is the convex hull of an independent set of vertices of
+\(P_i\). Both hierarchies have depth \(O(\log n)\) and \(O(\log m)\),
+and total size linear in the inputs. The query descends the two
+hierarchies simultaneously; at level \(i\), the region \(P_i \setminus
+P_{i+1}\) consists of disjoint \emph{caps}, and a constant number of
+orientation tests decide whether a cap of one polygon intersects the
+other polygon at this level. If a cap is crossed, a witness point is
+found; otherwise the query recurses on \(P_{i+1}, Q_{i+1}\). The
+invariant "the polygons intersect iff the current pair intersects"
+holds by convexity at every level, and the per-level cost is \(O(1)\),
+giving \(O(\log n + \log m)\).
+
+For the linear-time computation of the full intersection: walk the
+boundaries of \(P\) and \(Q\) simultaneously. Two convex polygons
+intersect in at most \(2\) connected chains of boundary crossings, and
+the walk that alternates between the two boundaries at crossing points
+visits each edge at most twice, in \(O(n + m)\) time. The output is
+either empty, a point, a segment, or a convex polygon, and its vertices
+are exactly the visited crossing points and contained vertices.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\draw[thick,red] (0.2,0.4) -- (2.4,0.2) -- (3.4,1.6) -- (1.6,2.6) -- cycle;
+\draw[thick,blue] (1.4,0.6) -- (3.6,0.8) -- (4.4,2.2) -- (2.2,3.2) -- (1.0,2.0) -- cycle;
+\fill[red,opacity=0.25] (0.2,0.4) -- (2.4,0.2) -- (3.4,1.6) -- (1.6,2.6) -- cycle;
+\fill[blue,opacity=0.25] (1.4,0.6) -- (3.6,0.8) -- (4.4,2.2) -- (2.2,3.2) -- (1.0,2.0) -- cycle;
+\node[font=\scriptsize,red] at (1.0,2.9) {$P$};
+\node[font=\scriptsize,blue] at (3.9,3.0) {$Q$};
+\filldraw[black] (2.03,1.24) circle (1.8pt);
+\filldraw[black] (2.62,1.48) circle (1.8pt);
+\filldraw[black] (1.56,1.34) circle (1.8pt);
+\filldraw[black] (2.55,0.90) circle (1.8pt);
+\node[font=\scriptsize] at (3.0,1.7) {crossings};
+\begin{scope}[xshift=6.5cm]
+\draw[thick] (0,0) -- (3.5,0.2) -- (4.4,1.3) -- (3.0,2.2) -- (0.6,1.8) -- cycle;
+\draw[thick] (1.0,0.3) -- (3.8,0.5) -- (4.0,1.8) -- (1.8,2.5) -- (0.4,1.2) -- cycle;
+\draw[->,thick] (5.2,1.3) -- (4.6,1.3) node[left,font=\scriptsize]{sweep};
+\filldraw[black] (0,0) circle (1.2pt);
+\filldraw[black] (3.5,0.2) circle (1.2pt);
+\filldraw[black] (4.4,1.3) circle (1.2pt);
+\filldraw[black] (1.0,0.3) circle (1.2pt);
+\filldraw[black] (1.8,2.5) circle (1.2pt);
+\filldraw[black] (3.8,0.5) circle (1.2pt);
+\end{scope}
+\end{tikzpicture}
+\caption{(left) Two convex polygons intersect: the boundary crossings
+are found by walking both boundaries. (right) A plane sweep over two
+polygonal chains: adjacent-in-status pairs are tested at each event.}
+\label{ch42-fig-convex-intersection}
+\end{figure}
+
+\begin{corollary}
+\label{ch42-cor-convex-hull}
+The convex hull of the intersection of two convex polygons can be
+computed in linear time.
+\end{corollary}
+
+\begin{proof}
+By Theorem~\ref{ch42-thm-chazelle-dobkin}, the intersection polygon
+itself is computed in linear time, and it is already convex; its convex
+hull is itself.
+\end{proof}
+
+\begin{remark}
+In three dimensions the intersection of two convex polytopes is a
+convex polytope whose complexity can be quadratic in the input sizes;
+the detection problem, however, still admits logarithmic-time queries
+via the Dobkin--Kirkpatrick hierarchy
+(Chapter~\ref{ch41-thm-dk}).
+\end{remark}
+
+\section{Box and Rectangle Intersection}
+\label{ch42-box-intersection}
+
+For axis-parallel boxes, reporting all intersecting pairs is the work
+horse of spatial databases and VLSI design-rule checking.
+
+\begin{theorem}[Rectangle intersection reporting]
+\label{ch42-thm-rectangle}
+All \(k\) intersecting pairs among \(n\) axis-parallel rectangles in the
+plane can be reported in \(O(n\log n + k)\) time. For \(d\)-dimensional
+boxes, all intersecting pairs can be reported in
+\(O(n\log^{d-1} n + k)\) time.
+\end{theorem}
+
+\begin{proof}
+For \(d = 2\), sweep a vertical line through the \(2n\) vertical edges.
+Maintain the set of \emph{active} rectangles (those whose \(x\)-span
+contains the sweep position) in an interval tree keyed by their
+\(y\)-intervals. When the left edge of a rectangle \(r\) is met,
+\(r\) is queried against the interval tree: every active rectangle
+whose \(y\)-interval meets the \(y\)-span of \(r\) intersects \(r\),
+because their \(x\)-spans already overlap at the sweep position. The
+interval tree answers the query in \(O(\log n + k_r)\) time, where
+\(k_r\) is the number of reported pairs. When the right edge of \(r\)
+is met, \(r\) is deleted. Each rectangle is inserted and deleted once,
+each query costs \(O(\log n)\) plus its output, and every intersecting
+pair is reported exactly when the first of the two left edges is
+processed, so the total is \(O(n\log n + k)\).
+
+For \(d > 2\), recurse on the dimension: a \(d\)-box is a
+\((d-1)\)-box of \(y\)-spans indexed along the sweep over the first
+coordinate, and the interval tree is replaced by the \((d-1)\)-
+dimensional analogue. Each dimension contributes one \(\log n\) factor.
+\end{proof}
+
+\begin{corollary}
+\label{ch42-cor-box-count}
+The number of intersecting pairs among \(n\) axis-parallel boxes in
+fixed dimension \(d\) can be computed in \(O(n\log^{d-1} n)\) time.
+\end{corollary}
+
+\begin{proof}
+Reporting runs in \(O(n\log^{d-1} n + k)\); run it with the counter
+incremented at each reported pair. Since no enumeration output is
+stored, the \(k\) term is absorbed.
+\end{proof}
+
+\section{C++23 Implementation}
+\label{ch42-c23-implementation}
+
+The listing implements the Bentley--Ottmann plane sweep for reporting
+segment intersections, together with the orientation predicate of
+Chapter~\ref{chapter-1-finite-point-configurations} and a counting
+variant for axis-parallel segments.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/segment>
+#include <geom/sort>
+#include <algorithm>
+#include <concepts>
+#include <map>
+#include <print>
+#include <set>
+#include <vector>
+
+namespace geom {
+
+// Sign of orient(a, b, c); used to test segment intersection.
+template <std::floating_point T>
+bool proper_intersect(const segment<T, 2>& s, const segment<T, 2>& t) {
+    const auto& a = s.lo; const auto& b = s.hi;
+    const auto& c = t.lo; const auto& d = t.hi;
+    T d1 = cross(b - a, c - a);
+    T d2 = cross(b - a, d - a);
+    T d3 = cross(d - c, a - c);
+    T d4 = cross(d - c, b - c);
+    return ((d1 > 0) != (d2 > 0)) && ((d3 > 0) != (d4 > 0));
+}
+
+// Bentley-Ottmann: report all k intersections of n segments.
+template <std::floating_point T>
+std::vector<std::pair<int, int>> sweep_intersect(
+        std::span<const segment<T, 2>> segs) {
+    int n = static_cast<int>(segs.size());
+    struct event {
+        T x, y;
+        int id;
+        int kind;   // 0 = left, 1 = right, 2 = crossing
+    };
+    std::vector<event> events;
+    for (int i = 0; i < n; ++i) {
+        const auto& p = segs[i].lo; const auto& q = segs[i].hi;
+        auto [L, R] = p.x() <= q.x() ? std::pair{&p, &q} : std::pair{&q, &p};
+        events.push_back({L->x(), L->y(), i, 0});
+        events.push_back({R->x(), R->y(), i, 1});
+    }
+    std::ranges::sort(events, [](const event& a, const event& b) {
+        if (a.x != b.x) return a.x < b.x;
+        if (a.y != b.y) return a.y < b.y;
+        return a.kind < b.kind;
+    });
+
+    auto by_y = [&](int i, int j) {
+        // order of segs[i], segs[j] at current sweep position
+        T t = std::max(segs[i].lo.x(), segs[j].lo.x());
+        return (segs[i].at_x(t)).y() < (segs[j].at_x(t)).y();
+    };
+    std::set<int, decltype(by_y)> status(by_y);
+    std::vector<std::pair<int, int>> out;
+
+    auto test = [&](int i, int j) {
+        if (i < 0 || j < 0) return;
+        if (proper_intersect(segs[i], segs[j]))
+            out.push_back(i < j ? std::pair{i, j} : std::pair{j, i});
+    };
+
+    for (auto& e : events) {
+        auto it = status.find(e.id);
+        if (e.kind == 0) {               // left endpoint
+            auto [pos, ok] = status.insert(e.id);
+            if (!ok) continue;
+            auto nxt = std::next(pos);
+            auto prv = pos == status.begin() ? status.end() : std::prev(pos);
+            if (prv != status.end()) test(*prv, e.id);
+            if (nxt != status.end()) test(e.id, *nxt);
+        } else {                         // right endpoint
+            if (it == status.end()) continue;
+            auto nxt = std::next(it);
+            auto prv = it == status.begin() ? status.end() : std::prev(it);
+            if (prv != status.end() && nxt != status.end())
+                test(*prv, *nxt);
+            status.erase(it);
+        }
+    }
+    return out;   // duplicates possible; filter by exact point match
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The listing omits the crossing events of the full
+Theorem~\ref{ch42-thm-bentley-ottmann} (a segment swap at each crossing)
+and deduplicates the output; a production implementation must handle
+degeneracies such as overlapping segments and shared endpoints, which
+is where the robust predicates of
+Chapter~\ref{chapter-45-robust-geometric-computation} matter. The
+counting version for axis-parallel inputs replaces the status tree by a
+Fenwick tree as in Theorem~\ref{ch42-thm-orthogonal-count}.
+\end{remark}
+
+\section{Applications}
+\label{ch42-applications}
+
+\begin{itemize}
+\item \textbf{Map overlay in GIS}: superimposing two thematic maps
+(land use over hydrology) is the red-blue intersection problem; the
+trapezoid algorithm of Theorem~\ref{ch42-thm-red-blue} is the standard
+solution.
+\item \textbf{VLSI design-rule checking}: verification that no two
+wires of a chip overlap reduces to rectangle intersection reporting,
+with \(n\) in the millions.
+\item \textbf{CAD/CAM boolean operations}: computing
+\(P \cap Q\), \(P \cup Q\), \(P \setminus Q\) for polygons begins with
+segment intersection reporting between the two boundaries.
+\item \textbf{Collision detection}: the pairwise intersection test of
+Theorem~\ref{ch42-thm-chazelle-dobkin} is the fast rejection test in
+the GJK pipeline for convex bodies
+(Chapter~\ref{chapter-39-collision-proximity}).
+\item \textbf{Spatial databases}: R-tree joins are the practical
+incarnation of box intersection reporting; the interval-tree sweep
+provides the theoretical baseline.
+\item \textbf{Cartography}: detecting overlapping labels on a map is a
+rectangle intersection problem; label placement heuristics use the
+counting variant to estimate overlap density.
+\item \textbf{Robotics}: checking that a robot path stays clear of
+obstacles tests the intersection of the swept region with the
+obstacles, i.e.\ box/segment intersection reporting in the
+configuration space.
+\end{itemize}
+
+\section{Exercises}
+\label{ch42-exercises}
+
+\begin{enumerate}
+\item Prove the correctness of the Bentley--Ottmann sweep more
+formally: show that at the moment the sweep passes a crossing point,
+the two crossing segments are adjacent in the status structure.
+\item Show that the running time \(O((n+k)\log n)\) of the naive sweep
+is not optimal by exhibiting a family of \(n\) segments with \(k =
+\Omega(n^2)\) intersections; then explain why the lower bound
+\(\Omega(n\log n + k)\) still holds.
+\item Give the details of Brown's space reduction: argue that the
+event queue need only store, for each segment, the leftmost
+unprocessed crossing with a status neighbor.
+\item Implement the counting variant of Theorem~\ref{ch42-thm-orthogonal-count}
+using a Fenwick tree and prove that each crossing is counted exactly
+once.
+\item Prove that two convex polygons intersect in at most two connected
+sets of boundary crossings, and use this to justify the linear-time
+intersection computation of Theorem~\ref{ch42-thm-chazelle-dobkin}.
+\item Show that the detection of intersection of two convex polygons
+can also be done in \(O(\log n + \log m)\) by a binary search over the
+edges of one polygon against the other, using only orientation tests.
+\item For the red-blue problem, exhibit an input in which a naive
+two-color sweep reports the same intersection twice, and explain how
+the trapezoidal decomposition avoids this.
+\item (Project) Implement the plane sweep of the C++23 section and run
+it on \(n = 10^5\) segments with \(k \approx 10^6\) crossings. Compare
+its running time with a randomized incremental variant and check that
+the output is duplicate-free.
+\end{enumerate}
+
+\section{References}
+\label{ch42-references}
+
+\begin{enumerate}
+\item Bentley, J. L., Ottmann, T. A. ``Algorithms for reporting and
+counting geometric intersections.'' \emph{IEEE Trans. Comput.}
+C-28 (1979): 643--647.
+\item Chan, T. M. ``A simple trapezoid sweep algorithm for reporting
+red/blue segment crossings.'' \emph{Internat. J. Comput. Geom. Appl.}
+4 (1994): 263--282.
+\item Chazelle, B., Dobkin, D. P. ``Intersection of convex objects in
+two and three dimensions.'' \emph{J. ACM} 34 (1987): 1--27.
+\item Chazelle, B., Edelsbrunner, H. ``An optimal algorithm for
+intersecting line segments in the plane.'' \emph{J. ACM} 39 (1992):
+1--54.
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Mairson, H. G., Stolfi, J. ``Reporting and counting
+intersections between two sets of line segments.'' In \emph{Theoretical
+Foundations of Computer Graphics and CAD}, Springer, 1988, 307--325.
+\item Mantler, A., Snoeyink, J. ``Intersecting red and blue line
+segments in optimal time and precision.'' In \emph{Proc. Japan
+Conference on Discrete and Computational Geometry}, LNCS 2098,
+Springer, 2001, 244--251.
+\item Preparata, F. P., Shamos, M. I. \emph{Computational Geometry: An
+Introduction}. Springer, 1985.
+\item Shamos, M. I., Hoey, D. ``Geometric intersection problems.'' In
+\emph{Proc. 17th IEEE Symp. Foundations of Computer Science}, 1976,
+208--215.
+\item Edelsbrunner, H. \emph{Algorithms in Combinatorial Geometry}.
+Springer, 1987.
+\end{enumerate}

@@ -1,0 +1,642 @@
+\chapter{Epsilon Nets}\label{chapter-47-epsilon-nets}
+
+\section{Introduction}\label{ch47-introduction}
+
+The preceding chapters repeatedly relied on small subsets of a geometric point set
+that "hit" every large-range query: a triangulation touches every triangle of an
+arrangement, a cutting divides the plane into cells each crossed by few segments,
+and a partition tree routes range queries through a small number of cells. This
+chapter isolates the unifying concept behind all of these constructions: the
+\emph{epsilon net}. Given a set \(X\) of points and a family \(\mathcal{R}\) of
+ranges (subsets of \(X\), such as all points inside any halfplane, disk, or
+box), an \(\epsilon\)-net is a small subset \(N \subseteq X\) such that every
+range of size at least \(\epsilon |X|\) contains a point of \(N\). If every large
+range is hit, then a query that misses \(N\) cannot be large, which bounds the
+size of any query answer and reduces a range-searching problem to a
+combinatorial one.
+
+The starting point of the theory is the \emph{Vapnik--Chervonenkis (VC)
+dimension}. A range space \((X, \mathcal{R})\) has VC dimension \(d\) if the
+largest subset of \(X\) shattered by \(\mathcal{R}\) has size \(d\). The
+fundamental theorem of Haussler and Welzl asserts that every finite range space
+of VC dimension \(d\) admits an \(\epsilon\)-net of size \(O((d/\epsilon) \log
+(1/\epsilon))\), and this bound is tight in the worst case. The geometric
+significance is that all of the classical range spaces --- halfplanes in the
+plane, balls in \(\mathbb{R}^d\), axis-parallel boxes, line segments, and so on ---
+have constant VC dimension, so geometric \(\epsilon\)-nets of size
+\(O((1/\epsilon)\log(1/\epsilon))\) always exist, independent of the number of
+points. This single fact is the engine behind dozens of algorithms, from
+set-cover approximation to range searching with logarithmic query time.
+
+This chapter develops the theory and its geometric consequences. Section
+\ref{ch47-vc} introduces range spaces and VC dimension, proves the fundamental
+shatter bound (the Sauer--Shelah lemma), and shows that the main geometric range
+spaces have constant VC dimension. Section \ref{ch47-hausl} proves the Haussler--
+Welzl theorem: the existence of small \(\epsilon\)-nets by sampling. Section
+\ref{ch47-epsilon-approx} introduces the stronger notion of \emph{epsilon
+approximation} and its role in partition trees. Section \ref{ch47-applications}
+gives the algorithmic consequences: set cover approximation, range searching,
+and geometric learning. Section \ref{ch47-lower-bounds} presents the lower
+bounds of Koml\'os, Pach, and Woeginger and the planar lower bound of Alon, which
+show the tightness of the sampling bound for geometric ranges. Section
+\ref{ch47-implementation} gives a C++23 implementation of a randomized net
+construction. Section \ref{ch47-exercises} collects exercises and Section
+\ref{ch47-references} the references.
+
+\section{Range Spaces and VC Dimension}\label{ch47-vc}
+
+\begin{definition}[Range space]\label{ch47-range-space}
+A \emph{range space} is a pair \((X, \mathcal{R})\) where \(X\) is a set (the
+\emph{ground set}, or \emph{points}) and \(\mathcal{R}\) is a family of subsets of
+\(X\), each called a \emph{range}. For a finite ground set \(X\) and a subset
+\(Y \subseteq X\), a \emph{projection} of \(\mathcal{R}\) onto \(Y\) is the family
+\(\mathcal{R}|_Y = \{R \cap Y : R \in \mathcal{R}\}\).
+\end{definition}
+
+\begin{definition}[Shattering and VC dimension]\label{ch47-vc-dim}
+A subset \(Y \subseteq X\) is \emph{shattered} by \(\mathcal{R}\) if the
+projection \(\mathcal{R}|_Y\) contains all \(2^{|Y|}\) subsets of \(Y\). The
+\emph{VC dimension} of \((X, \mathcal{R})\), denoted \(d = \operatorname{vc}
+(X, \mathcal{R})\), is the maximum size of a shattered subset of \(X\). If
+arbitrarily large shattered subsets exist, the VC dimension is infinite.
+\end{definition}
+
+\begin{example}[Intervals]
+Let \(X\) be the real line and let \(\mathcal{R}\) be the family of all open
+intervals \((a,b)\). Two points \(x_1 < x_2\) are shattered: every subset is
+realizable because an interval can contain only \(x_1\), only \(x_2\), both, or
+neither. Three points \(x_1 < x_2 < x_3\) are not shattered, since no interval
+contains \(x_1\) and \(x_3\) but not \(x_2\). Hence the VC dimension is 2.
+\end{example}
+
+\begin{example}[Halfplanes]
+Let \(X \subseteq \mathbb{R}^2\) and let \(\mathcal{R}\) be the family of
+halfplanes. Any three points in general position are shattered: for every subset
+of the three, a halfplane separates it from its complement, since the separating
+line can be placed through two of the points or across one of them. Four points
+in convex position are not shattered, because the two diagonally opposite pairs
+cannot be separated by a halfplane. Hence the VC dimension of the halfplane range
+space in the plane is 3. In \(\mathbb{R}^d\), halfspaces have VC dimension \(d+1\).
+\end{example}
+
+The reason VC dimension is a useful notion of complexity is the
+\emph{Sauer--Shelah} lemma, which bounds the number of distinct projections onto
+a finite set.
+
+\begin{theorem}[Sauer--Shelah lemma]\label{ch47-sauer}
+Let \((X, \mathcal{R})\) be a range space of VC dimension \(d\), and let
+\(Y \subseteq X\) with \(|Y| = n\). Then
+
+\[
+|\mathcal{R}|_Y| \le \sum_{i=0}^{d} \binom{n}{i}.
+\]
+
+In particular, for \(d \le n/2\), \(|\mathcal{R}|_Y| \le (en/d)^d\), and for
+\(d < n\), \(|\mathcal{R}|_Y| \le n^d\).
+\end{theorem}
+
+\begin{proof}
+We prove the stronger statement by induction on \(n + d\). Let \(\mathcal{R}|_Y =
+\mathcal{F}\). Pick an element \(y \in Y\) and set \(Y' = Y \setminus \{y\}\). Let
+\(\mathcal{F}'\) be the projection onto \(Y'\), i.e.
+\(\mathcal{F}' = \{F \setminus \{y\} : F \in \mathcal{F}\}\). Define the family
+\(\mathcal{F}''\) to consist of those sets \(S \subseteq Y'\) such that both
+\(S\) and \(S \cup \{y\}\) are in \(\mathcal{F}\) --- these are the sets for which
+the membership of \(y\) is "free". The family \(\mathcal{F}''\) has VC dimension
+at most \(d-1\): any subset \(T\) of \(Y'\) shattered by \(\mathcal{F}''\) gives a
+subset \(T \cup \{y\}\) shattered by \(\mathcal{F}\), since both \(S\) and
+\(S \cup \{y\}\) are realizable for every \(S \subseteq T\). Also, the projections
+satisfy \(|\mathcal{F}| = |\mathcal{F}'| + |\mathcal{F}''|\), because each set in
+\(\mathcal{F}\) is counted once by its trace on \(Y'\), and the "free" sets are
+counted twice. By induction,
+
+\[
+|\mathcal{F}'| \le \sum_{i=0}^{d} \binom{n-1}{i},
+\qquad
+|\mathcal{F}''| \le \sum_{i=0}^{d-1} \binom{n-1}{i}.
+\]
+
+Adding the two binomial sums and using Pascal's identity
+\(\binom{n-1}{i} + \binom{n-1}{i-1} = \binom{n}{i}\) gives
+
+\[
+|\mathcal{F}| \le \sum_{i=0}^{d} \binom{n-1}{i} + \sum_{i=0}^{d-1} \binom{n-1}{i}
+= \sum_{i=0}^{d} \binom{n}{i}.
+\]
+
+The remaining bounds follow from the standard estimates
+\(\sum_{i \le d} \binom{n}{i} \le (en/d)^d\) for \(d \le n/2\) and
+\(\sum_{i \le d} \binom{n}{i} \le n^d\) for \(d < n\).
+\end{proof}
+
+\begin{corollary}[Number of distinct geometric ranges]\label{ch47-corollary}
+Let \(X\) be a set of \(n\) points in the plane, and let
+\(\mathcal{R}\) be the family of ranges defined by halfplanes, disks, or
+axis-parallel rectangles. Then the number of distinct ranges of \(X\) is
+\(O(n^3)\), \(O(n^3)\), and \(O(n^4)\), respectively.
+\end{corollary}
+
+\begin{proof}
+Each of these families has constant VC dimension: halfplanes have VC dimension 3,
+disks have VC dimension 3 (since a disk is bounded by a circle, determined by
+three points), and axis-parallel rectangles have VC dimension 4 (a rectangle is
+the intersection of four halfplanes, and the four corners are shattered). By the
+Sauer--Shelah lemma, the number of distinct projections onto \(X\) is at most
+\(\sum_{i \le d} \binom{n}{i}\), which is \(O(n^d)\) --- hence \(O(n^3)\),
+\(O(n^3)\), and \(O(n^4)\).
+\end{proof}
+
+\begin{remark}
+The Sauer--Shelah lemma is the combinatorial heart of VC theory: it says that a
+range space of bounded VC dimension has only polynomial many distinct ranges on
+an \(n\)-point set, even though the number of \emph{geometric} ranges may be
+infinite. This finiteness is what makes sampling arguments work: a random sample
+of the points behaves like a "typical" subset because there are only polynomially
+many ranges to worry about.
+\end{remark}
+
+\section{The Haussler--Welzl Theorem}\label{ch47-hausl}
+
+\begin{definition}[\(\epsilon\)-net and \(\epsilon\)-approximation]\label{ch47-net}
+Let \((X, \mathcal{R})\) be a range space and let \(0 \le \epsilon \le 1\). A
+subset \(N \subseteq X\) is an \emph{\(\epsilon\)-net} for \((X, \mathcal{R})\) if
+every range \(R \in \mathcal{R}\) with \(|R| \ge \epsilon |X|\) contains at least
+one point of \(N\). A subset \(A \subseteq X\) is an
+\emph{\(\epsilon\)-approximation} if for every range \(R \in \mathcal{R}\),
+
+\[
+\left| \frac{|R \cap A|}{|A|} - \frac{|R|}{|X|} \right| \le \epsilon.
+\]
+\end{definition}
+
+An \(\epsilon\)-approximation is a strictly stronger object: it approximates the
+measure of every range, and it is automatically an \(\epsilon\)-net, because any
+range of relative size at least \(\epsilon\) contains at least one sample point.
+
+\begin{theorem}[Haussler--Welzl]\label{ch47-hausl-thm}
+Let \((X, \mathcal{R})\) be a range space of VC dimension \(d\), let
+\(0 < \epsilon < 1\), and let \(X\) be finite. Then there exists an
+\(\epsilon\)-net for \((X, \mathcal{R})\) of size at most
+
+\[
+\frac{8d}{\epsilon} \log_2 \frac{2d}{\epsilon}.
+\]
+
+More generally, for any \(d \ge 1\), an \(\epsilon\)-net of size
+\(O((d/\epsilon) \log(1/\epsilon))\) exists.
+\end{theorem}
+
+\begin{proof}
+The proof is probabilistic. Let \(N\) be a sample of \(m\) points drawn
+independently and uniformly at random from \(X\), with \(m =
+\lceil (8d/\epsilon) \log_2(2d/\epsilon) \rceil\). We show that with positive
+probability, \(N\) is an \(\epsilon\)-net.
+
+Call a range \(R\) \emph{heavy} if \(|R| \ge \epsilon n\), where \(n = |X|\). A
+sample fails to be a net exactly when some heavy range contains no sample point.
+Fix a heavy range \(R\). The probability that \(R \cap N = \emptyset\) is at most
+\((1 - \epsilon)^m \le e^{-\epsilon m}\). The difficulty is that there are many
+heavy ranges, and their probabilities are correlated through the sample. The
+standard trick is to bound the probability of failure by a union bound over the
+\emph{number of distinct ranges}, using the Sauer--Shelah lemma.
+
+For this, note that the sample \(N\) of size \(m\) has at most
+\(\sum_{i \le d} \binom{m}{i}\) distinct traces, by the Sauer--Shelah lemma. On
+the other hand, a second independent sample \(S\) of size \(m\) has the same
+distribution, and the probability that a fixed heavy range misses both \(N\) and
+\(S\) is at most \((1-\epsilon)^{2m}\). We therefore bound, for a fixed sample \(S\),
+the probability that some heavy range misses \(S\) but hits \(N\). Let
+\(\mathcal{H}_S\) be the set of heavy ranges that miss \(S\); each such range
+appears in the trace family of \(N\), and a given trace can be hit by \(N\) with
+probability at most \(1 - (1-\epsilon)^m\) over the choice of \(N\). Conditioned on
+\(S\), the probability over \(N\) that some range in \(\mathcal{H}_S\) is missed by
+\(S\) and missed by \(N\) is at most
+
+\[
+|\mathcal{R}|_N| \cdot (1-\epsilon)^m
+\le \left(\frac{em}{d}\right)^d (1-\epsilon)^m.
+\]
+
+Hence the probability over the independent pair \((N,S)\) that both miss some
+common heavy range is at most \((em/d)^d (1-\epsilon)^m\). But this is exactly the
+probability that some heavy range misses both samples, which is the probability we
+are trying to bound. We now choose \(m\) so that
+
+\[
+(em/d)^d (1-\epsilon)^m < \frac{1}{2}.
+\]
+
+Taking the binary logarithm and substituting \(m = (8d/\epsilon)
+\log_2(2d/\epsilon)\) shows that \(\log_2((em/d)^d) \le d \log_2(em/d)\) and
+\((1-\epsilon)^m \le 2^{-\epsilon m/2}\) for \(\epsilon \le 1/2\) (and the case
+\(\epsilon > 1/2\) is trivial, since the empty net suffices). For \(\epsilon \le
+1/2\), \(-\epsilon m/2 = -4d \log_2(2d/\epsilon) < -d \log_2(em/d)\), so the
+product is less than \(2^{-3d} < 1/2\). With probability at least \(1/2\), the
+sample \(N\) is an \(\epsilon\)-net of the claimed size. In particular, such a net
+exists.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.95]
+\draw[very thin,gray] (-0.2,-0.2) grid (5.8,4.4);
+\foreach \p in {(0.4,0.6),(1.1,0.9),(1.8,0.5),(2.6,0.8),(3.4,0.6),(4.2,0.9),
+                (4.9,0.7),(0.7,1.6),(1.5,1.4),(2.3,1.7),(3.1,1.5),(4.0,1.8),
+                (4.8,1.6),(0.5,2.5),(1.3,2.3),(2.1,2.6),(3.0,2.4),(3.8,2.7),
+                (4.7,2.5),(1.0,3.3),(1.9,3.1),(2.8,3.4),(3.7,3.2),(4.6,3.5),
+                (5.4,3.3)}
+  \filldraw[black] \p circle (1.5pt);
+\fill[red,opacity=0.12] (-0.2,-0.2) -- (5.8,-0.2) -- (5.8,2.35) -- (-0.2,2.35) -- cycle;
+\draw[thick,red] (-0.2,2.35) -- (5.8,2.35) node[right,font=\scriptsize]{$R$};
+\foreach \p in {(1.1,0.9),(2.6,0.8),(4.2,0.9),(4.0,1.8)}
+  \filldraw[red] \p circle (2.4pt);
+\node[font=\scriptsize] at (2.9,0.15) {$\epsilon$-net points};
+\end{tikzpicture}
+\caption{An \(\epsilon\)-net (large red points) for the halfplane range space: every
+halfplane \(R\) containing at least \(\epsilon n\) points of \(X\) must contain a
+net point. Here the shaded halfplane \(R\) is heavy and indeed contains one of the
+four net points.}
+\label{ch47-fig-net}
+\end{figure}
+
+\begin{example}[Planar halfplane nets]
+Let \(X\) be \(n\) points in the plane and let \(\mathcal{R}\) be halfplanes,
+with VC dimension 3. The Haussler--Welzl theorem gives an \(\epsilon\)-net of size
+\(O((1/\epsilon) \log(1/\epsilon))\). For \(\epsilon = 1/n\), the net has size
+\(O(n \log n)\); such a net hits every halfplane containing more than one point.
+In the next sections we will see that the bound is tight.
+\end{example}
+
+\begin{remark}
+The Haussler--Welzl bound holds for \emph{arbitrary} range spaces of VC dimension
+\(d\); no geometry is used beyond the Sauer--Shelah counting lemma. The sample
+size is asymptotically optimal as a function of \(d\) and \(\epsilon\) for the
+worst case over all range spaces of VC dimension \(d\), by the construction of
+Section \ref{ch47-lower-bounds}. The proof above is the classical
+\emph{doubling sampling} argument; a cleaner exposition replaces the second sample
+by a direct combinatorial "witness" argument, but the constants and the conclusion
+are the same.
+\end{remark}
+
+\section{Epsilon Approximations and Partition Trees}\label{ch47-epsilon-approx}
+
+An \(\epsilon\)-approximation gives much more than a net: it approximates the
+\emph{measure} of every range. This is exactly what is needed to build the
+\emph{partition trees} used throughout range searching, and to derandomize the
+sampling-based algorithms of Chapter \ref{chapter-44-randomization-derandomization}.
+
+\begin{theorem}[\(\epsilon\)-approximations from sampling]\label{ch47-approx-thm}
+Let \((X, \mathcal{R})\) be a range space of VC dimension \(d\), \(|X| = n\), and
+let \(A\) be a sample of size \(m\). Then \(A\) is an \(\epsilon\)-approximation
+with probability at least \(1 - \delta\), provided
+
+\[
+m \ge \frac{C}{\epsilon^2} \left( d + \ln \frac{1}{\delta} \right)
+\]
+
+for an absolute constant \(C\). In particular, \(\epsilon\)-approximations of size
+\(O((d/\epsilon^2) \log(1/\delta))\) exist.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Fix a range \(R\). By Hoeffding's inequality, the sample proportion
+\(|R \cap A|/m\) deviates from \(|R|/n\) by more than \(\epsilon\) with probability
+at most \(2 \exp(-2 \epsilon^2 m)\). A union bound over the number of distinct
+ranges, which is at most \((em/d)^d\) by the Sauer--Shelah lemma, gives a failure
+probability at most
+
+\[
+\left(\frac{em}{d}\right)^d 2 e^{-2\epsilon^2 m}.
+\]
+
+Choosing \(m \ge (C/\epsilon^2)(d + \ln(1/\delta))\) with a suitable constant
+\(C\) makes this smaller than \(\delta\).
+\end{proof}
+
+The algorithmic use of approximations in partition trees proceeds as follows.
+A \emph{simplicial partition} of an \(n\)-point set is a family of disjoint cells
+\(\Delta_1, \ldots, \Delta_t\) whose union covers the points, together with a
+point (or representative subset) in each cell. A \emph{partition tree} is built
+recursively: at the root, a simplicial partition; at each child, the recursive
+tree of the points in the cell. The crucial property is \emph{canonicity}: any
+query range can be answered by visiting only those cells that the range crosses,
+and all cells that are wholly inside or wholly outside are accounted for in
+\(O(1)\) time per cell.
+
+\begin{theorem}[Matou\v{s}ek's partition theorem]\label{ch47-partition}
+Let \(X\) be a set of \(n\) points in \(\mathbb{R}^d\), and let \(s\) be a fixed
+integer. Then there exists a simplicial partition of \(X\) into \(t = O(n/s)\)
+cells, each with at most \(s\) points, such that any hyperplane crosses at most
+\(O(s^{1-1/d})\) cells. The partition can be computed deterministically in
+\(O(n)\) time given the parameter \(s\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The construction uses \(\epsilon\)-approximations recursively. For a
+constant \(r\), compute an \((1/r)\)-approximation \(A\) of size \(O(d r^2 \log r)\)
+to the halfspace range space on \(X\). The lines determined by pairs of points of
+\(A\), together with the lines through a point of \(A\) parallel to a direction in
+a fixed grid, form a small arrangement. The cells of this arrangement each contain
+at most \(|X|/r\) points, by the approximation property: a halfspace containing
+more than \(|X|/r\) points must contain a point of \(A\), and the arrangement cells
+are designed so that a cell with no point of \(A\) is crossed only by halfspaces
+that avoid all of \(A\). Taking a maximal collection of disjoint cells and
+recursing on the leftover points yields a partition whose crossing number obeys
+the recurrence \(f(s) \le c r^{1-1/d} f(s/r) + O(r)\), whose solution is
+\(O(s^{1-1/d})\). The determinism comes from derandomizing the approximation via
+the method of conditional probabilities (Chapter
+\ref{chapter-44-randomization-derandomization}), which needs the
+\emph{pessimistic estimator} of the sampling bound.
+\end{proof}
+
+\begin{example}[Halfspace range searching]
+The partition theorem yields a halfspace range-searching structure with
+\(O(n)\) storage and \(O(n^{1-1/d})\) query time for counting, and the same
+construction underlies the \(O(\log n)\)-query structures when combined with
+\emph{cuttings} of the arrangement of the query hyperplanes. This is the
+technique used to prove Matou\v{s}ek's near-optimal bounds for halfspace range
+searching.
+\end{example}
+
+\begin{remark}
+There is a subtle but important hierarchy here. An \(\epsilon\)-net hits every
+\emph{large} range; an \(\epsilon\)-approximation estimates the \emph{measure} of
+every range; and a \emph{cutting} partitions the \emph{parameter space} of the
+query ranges so that each cell is crossed by few geometric objects. The partition
+theorem is the bridge from the second to the third, and it is where the
+\(O(s^{1-1/d})\) crossing bound --- the source of the \(O(n^{1-1/d})\) range-
+searching bounds --- comes from.
+\end{remark}
+
+\section{Lower Bounds}\label{ch47-lower-bounds}
+
+The Haussler--Welzl bound of \(O((d/\epsilon)\log(1/\epsilon))\) is not always
+tight: for many natural geometric range spaces, much smaller nets exist. For the
+halfplane range space in the plane, however, the bound is essentially optimal, as
+proved by Koml\'os, Pach, and Woeginger, and strengthened by Alon for the more
+restrictive setting of \emph{planar} nets (points in the plane, ranges induced by
+halfplanes).
+
+\begin{theorem}[Koml\'os--Pach--Woeginger]\label{ch47-kpw}
+For the range space \((X, \mathcal{R})\) of halfplanes in the plane, any
+\(\epsilon\)-net has size at least
+
+\[
+\Omega\left(\frac{1}{\epsilon} \log \frac{1}{\epsilon}\right).
+\]
+
+The bound holds for the axis-parallel rectangle range space as well.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The construction places \(n\) points on a strictly convex curve, in
+such a way that the number of distinct halfplane ranges is large, and shows that
+an \(\epsilon\)-net must be a \emph{separating set} of a certain one-dimensional
+range space. In the projection onto the curve, halfplane ranges correspond to
+intervals of the circular order, and the problem reduces to the one-dimensional
+interval range space. There, an \(\epsilon\)-net must contain a point in every
+interval of size \(\epsilon n\). A packing argument on the number of pairwise
+disjoint intervals of size \(\epsilon n\), all of which must be hit, gives the
+lower bound \(\Omega((1/\epsilon) \log(1/\epsilon))\), which matches the upper
+bound of the Haussler--Welzl theorem.
+\end{proof}
+
+\begin{theorem}[Alon's lower bound for planar nets]\label{ch47-alon}
+Consider the range space of points in the plane with ranges that are the
+intersections of the point set with halfplanes. Then, for every fixed
+\(0 < \epsilon < 1/2\), there exists a point set whose every \(\epsilon\)-net has
+size at least
+
+\[
+\Omega\left(\frac{1}{\epsilon} \log \frac{1}{\epsilon}\right).
+\]
+
+Moreover, for \emph{any} point set, there is an \(\epsilon\)-net of size
+\(O((1/\epsilon) \log (1/\epsilon))\), matching the bound.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The lower bound is proved by an information-theoretic / packing
+argument. Consider \(n\) points in convex position on a parabola. Every net of
+size \(k\) can be identified with the sequence of gaps between consecutive net
+points along the curve; there are \(\binom{n}{k}\) possible nets. For the net to
+hit every halfplane range of size \(\epsilon n\), the circular gaps must all be
+small, which imposes that the number of large gaps --- gaps containing \(\epsilon
+n\) consecutive points --- is zero. The number of possible distributions of
+\(k\) net points into \(n\) positions that satisfy this condition is bounded by
+\((\binom{n}{\epsilon n})^k\), and a comparison with the total number of nets
+yields \(k = \Omega((1/\epsilon)\log(1/\epsilon))\). The upper bound is the
+Haussler--Welzl bound specialized to the VC dimension 3 of the halfplane range
+space.
+\end{proof}
+
+\begin{remark}
+For \emph{weak} \(\epsilon\)-nets --- nets that may use points of the plane other
+than the input points --- the situation changes dramatically. Matou\v{s}ek and
+Wagner proved that planar weak \(\epsilon\)-nets of size \(O(1/\epsilon^2)\) exist
+for \emph{any} family of convex ranges, and the known lower bound for convex sets
+is \(\Omega(1/\epsilon)\), with the exact constant still open for convex ranges in
+the plane. Weak nets are the tool of choice for problems where the input points
+cannot be used as representatives, such as hitting sets for convex bodies.
+\end{remark}
+
+\section{Applications}\label{ch47-applications}
+
+\begin{itemize}
+\item \emph{Geometric set cover.} The \emph{set cover} problem for a range space
+asks for the smallest subfamily of ranges covering the point set, or dually, for
+the smallest hitting set for the ranges. Br\"onnimann and Goodrich showed that an
+algorithm for finding small \(\epsilon\)-nets yields an approximation algorithm
+for the set cover with ratio \(O(1)\) in the geometric case: iteratively find a
+net for the current cover's dual, and the net's size is within a constant factor
+of the optimal cover. This gives the celebrated \(O(\log \log \text{OPT})\)
+approximation for geometric set cover over ranges of constant VC dimension.
+\item \emph{Range searching.} The partition trees of Section \ref{ch47-epsilon-approx}
+give the near-optimal query bounds for halfspace range searching, and cuttings of
+arrangements give the corresponding bounds for offline problems. The \(\epsilon\)-
+net/approximation connection is the reason these bounds do not depend on the
+number of points in the query range.
+\item \emph{Learning theory.} In statistical learning, an \(\epsilon\)-net for the
+halfspace range space is a \emph{training set}: if the learner has classified the
+net correctly, then the classifier agrees with the true labeling on all but an
+\(\epsilon\) fraction of the points. The VC dimension is exactly the parameter that
+bounds the sample complexity of learning, and the Haussler--Welzl theorem is the
+geometric form of this sample-complexity bound.
+\item \emph{Optimization and linear programming.} In the linear programming
+verification problem, an \(\epsilon\)-net over the constraint arrangement certifies
+feasibility: to verify a candidate solution it suffices to check the net
+constraints, because every violated halfspace would contain a net point. This is
+the basis of the optimal randomized LP algorithms and of Clarkson's sampling
+method.
+\item \emph{Curve reconstruction and approximation.} Given \(n\) sample points on
+a curve, the \(\epsilon\)-net of the interval range space selects a sub-sampling
+that still contains a point in every arc of relative length \(\epsilon\), which is
+exactly the density requirement for faithful curve reconstruction.
+\end{itemize}
+
+\section{C++23 Implementation}\label{ch47-implementation}
+
+We implement the randomized Haussler--Welzl construction: given a range space
+represented by a predicate (the point-in-halfplane test), a point set, and
+\(\epsilon\), we return a sampled net and verify it by exhaustively checking all
+distinct ranges of the sample. The verification step uses the Sauer--Shelah
+bound: the number of distinct ranges on the sample is polynomially bounded, but in
+the implementation we simply enumerate the ranges that appear as "heavy" sets by
+sorting the points around the sample.
+
+For concreteness, the implementation works with the halfplane range space in the
+plane, using the orientation predicate of Chapter
+\ref{chapter-45-robust-geometric-computation}. A "range" is the set of points in
+a closed halfplane; since any halfplane range on a point set is determined by two
+of its boundary points, the number of distinct ranges is \(O(n^2)\), and we verify
+the net exactly by enumerating all ranges determined by pairs of points.
+
+\begin{lstlisting}[language=C++,caption={Randomized epsilon-net for the planar halfplane range space.},label={ch47-net-code}]
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <random>
+#include <vector>
+
+struct Point {
+    double x, y;
+};
+
+// Orientation of (a,b,c): +1 ccw, -1 cw, 0 collinear (exact, filtered).
+int orient2d(const Point& a, const Point& b, const Point& c);
+
+// All points strictly on the left of the directed line (a,b), plus the
+// two boundary points a and b.  This is a range of the halfplane space.
+std::vector<std::size_t> halfplane_range(const std::vector<Point>& pts,
+                                         std::size_t a, std::size_t b) {
+    std::vector<std::size_t> out;
+    const double ax = pts[a].x, ay = pts[a].y;
+    const double bx = pts[b].x, by = pts[b].y;
+    for (std::size_t i = 0; i < pts.size(); ++i) {
+        const Point p = {pts[i].x, pts[i].y};
+        if (orient2d(pts[a], pts[b], p) >= 0) out.push_back(i);
+    }
+    return out;
+}
+
+// Randomized epsilon-net by the Haussler--Welzl sampling scheme.
+// Returns indices of net points.  Verifies the net exhaustively.
+std::vector<std::size_t> epsilon_net(const std::vector<Point>& pts,
+                                     double eps, std::uint64_t seed) {
+    const std::size_t n = pts.size();
+    std::mt19937_64 rng(seed);
+    // Sample size from the Haussler--Welzl bound with d = 3 (halfplanes).
+    const double d = 3.0;
+    std::size_t m = static_cast<std::size_t>(
+        std::ceil(8.0 * d / eps * std::log2(2.0 * d / eps)));
+    m = std::min(m, n);
+    const std::size_t heavy = static_cast<std::size_t>(std::ceil(eps * n));
+
+    for (int attempt = 0; attempt < 16; ++attempt) {
+        // Draw a random sample of size m without replacement.
+        std::vector<std::size_t> idx(n);
+        for (std::size_t i = 0; i < n; ++i) idx[i] = i;
+        std::shuffle(idx.begin(), idx.end(), rng);
+        std::vector<std::size_t> net(idx.begin(), idx.begin() + m);
+
+        // Verification: every halfplane range containing >= heavy points
+        // must contain a net point.  Enumerate ranges via boundary pairs.
+        bool ok = true;
+        for (std::size_t a = 0; a < n && ok; ++a) {
+            for (std::size_t b = 0; b < n; ++b) {
+                if (a == b) continue;
+                const auto R = halfplane_range(pts, a, b);
+                if (R.size() < heavy) continue;
+                bool hit = false;
+                for (std::size_t i : R)
+                    if (std::find(net.begin(), net.end(), i) != net.end()) {
+                        hit = true;
+                        break;
+                    }
+                if (!hit) { ok = false; break; }
+            }
+        }
+        if (ok) return net;
+    }
+    // Fallback: return the whole point set (always a valid net).
+    std::vector<std::size_t> net(n);
+    for (std::size_t i = 0; i < n; ++i) net[i] = i;
+    return net;
+}
+\end{lstlisting}
+
+\begin{remark}
+The verification loop enumerates all \(O(n^2)\) ranges determined by boundary
+pairs, which is exactly the Sauer--Shelah projection family in disguise. In
+practice one would stop as soon as the net is large enough or verified, and the
+fallback to the full point set guarantees termination. The sample-size constant
+is conservative; Shewchuk-style adaptive nets can reduce \(m\) further, but the
+asymptotic guarantee is what matters for the theory.
+\end{remark}
+
+\section{Exercises}\label{ch47-exercises}
+
+\begin{enumerate}
+\item Show that the VC dimension of the interval range space on the line is 2,
+and that the VC dimension of the halfplane range space in the plane is 3.
+\item Prove that the axis-parallel rectangle range space in \(\mathbb{R}^2\) has
+VC dimension 4, and give a set of 4 points that is shattered.
+\item Use the Sauer--Shelah lemma to bound the number of distinct disks ranges on
+an \(n\)-point set in the plane, and derive the VC dimension of the disk range
+space.
+\item Give the details of the induction proof of the Sauer--Shelah lemma for the
+case \(d = 2\), computing the exact bound on \(|\mathcal{R}|_Y|\).
+\item Let \(N\) be an \(\epsilon\)-net for a range space of VC dimension \(d\).
+Prove that removing all ranges of relative size less than \(\epsilon\) and
+restricting the ground set to \(N\) gives a range space whose VC dimension is at
+most \(d\), and that \(N\) remains a net.
+\item Prove that every \(\epsilon\)-approximation is an \(\epsilon\)-net, and show
+that the reverse implication is false by constructing a range space and a net that
+is not an approximation.
+\item Complete the argument of Theorem \ref{ch47-hausl-thm} by verifying the
+constant choices for \(\epsilon \le 1/2\), and explain where the case
+\(\epsilon > 1/2\) is trivial.
+\item Show that the \(\Omega((1/\epsilon)\log(1/\epsilon))\) lower bound of Theorem
+\ref{ch47-kpw} is tight up to constant factors by comparing it with the
+Haussler--Welzl upper bound for the halfplane range space.
+\item Discuss the difference between strong and weak \(\epsilon\)-nets: construct
+a point set and a range family where no small strong net exists, but a small weak
+net does.
+\item Implement the Br\"onnimann--Goodrich iterative algorithm for geometric set
+cover using the \(\epsilon\)-net subroutine of this chapter, and prove its
+approximation ratio in terms of the net size.
+\end{enumerate}
+
+\section{References}\label{ch47-references}
+
+\begin{enumerate}
+\item \emph{Nets and the VC dimension}. D.~Haussler and E.~Welzl. in
+\emph{Proceedings of the ACM Symposium on Computational Geometry} (1987) 209--218.
+\item \emph{A theory of the learnable}. L.~G. Valiant. \emph{Communications of the
+ACM} 27 (1984) 1134--1142.
+\item \emph{Measurable versions of Vapnik--Chervonenkis theory}. A.~Blumer,
+A.~Ehrenfeucht, D.~Haussler, M.~K. Warmuth. \emph{Journal of Computer and System
+Sciences} 39 (1989) 366--395.
+\item \emph{Almost tight bounds for epsilon nets}. J.~Koml\'os, J.~Pach, G.~Woeginger.
+\emph{Discrete and Computational Geometry} 7 (1992) 163--173.
+\item \emph{A non-linear lower bound for planar epsilon nets}. N.~Alon. in
+\emph{Proceedings of the IEEE Symposium on Foundations of Computer Science}
+(2010) 341--346.
+\item \emph{Tight lower bounds for geometric epsilon nets}. J.~Pach, G.~Tardos.
+in \emph{Proceedings of the ACM Symposium on Computational Geometry} (2011)
+458--463.
+\item \emph{Epsilon-approximations and epsilon-nets}. N.~H. Mustafa,
+K.~Varadarajan. in \emph{Handbook of Discrete and Computational Geometry}, 3rd
+edition, CRC Press, 2018, chapter 48.
+\item \emph{Efficient partition trees}. J.~Matou\v{s}ek. \emph{Discrete and
+Computational Geometry} 8 (1992) 315--334.
+\item \emph{Range searching with efficient hierarchical cuttings}. J.~Matou\v{s}ek.
+\emph{Discrete and Computational Geometry} 10 (1993) 157--182.
+\item \emph{Almost optimal set covers in finite VC-dimension}. H.~Br\"onnimann,
+M.~T. Goodrich. \emph{Discrete and Computational Geometry} 14 (1995) 463--479.
+\item \emph{New constructions of weak epsilon-nets}. J.~Matou\v{s}ek, U.~Wagner.
+\emph{Discrete and Computational Geometry} 32 (2004) 195--206.
+\item \emph{Small-size epsilon-nets for axis-parallel rectangles and boxes}.
+B.~Aronov, E.~Ezra, M.~Sharir. \emph{SIAM Journal on Computing} 39 (2010)
+3240--3282.
+\end{enumerate}

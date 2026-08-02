@@ -1,0 +1,726 @@
+\chapter{Motion Planning}
+\label{chapter-50-motion-planning}
+
+\section{Introduction}
+\label{ch50-introduction}
+
+Motion planning is the algorithmic problem of moving an object through a
+cluttered workspace without colliding with the obstacles: a mobile robot
+navigating a warehouse, a manipulator arm reaching behind an obstacle, a
+virtual agent in a computer game avoiding walls, or a molecule docking
+into a protein. Formalized by Lozano--Pérez as the \emph{piano mover's
+problem}, the question is deceptively simple to state---find a continuous
+motion from a start configuration to a goal configuration that keeps the
+robot inside the free space---yet it is among the most influential and
+technically richest problems of computational geometry. The subject
+fuses topology (is the free space connected?), computational geometry
+(build a one-dimensional skeleton of the free space), and probability
+(sampling-based roadmaps), and it connects directly to the robotics
+chapter that follows (Chapter~\ref{chapter-51-robotics}).
+
+The central idea, due to Lozano--Pérez, is to separate the robot from
+its motion: instead of planning the trajectory of points of the robot
+in the workspace, one plans the trajectory of a single point in the
+\emph{configuration space}, the space of all placements of the robot.
+In configuration space every obstacle expands to a region of forbidden
+configurations, the free space is the complement, and the motion
+planning problem becomes a classical shortest-path or connectivity
+problem for a single point---at the price that the configuration space
+has dimension equal to the number of degrees of freedom of the robot and
+can have enormous combinatorial complexity. Exact methods, which build
+one-dimensional \emph{roadmaps} of the free space, are complete but
+exponential in the dimension; sampling-based methods, which probabilistically
+probe the free space with a graph, trade completeness for practical
+efficiency and work astonishingly well in high dimensions.
+
+This chapter develops the theory and the algorithms. Section~\ref{ch50-configuration-space}
+defines configuration spaces and computes their geometry. Section~\ref{ch50-roadmaps}
+presents the exact combinatorial methods: the visibility graph and the
+general roadmap theorems. Section~\ref{ch50-prm} treats sampling-based
+methods, the probabilistic roadmaps (PRM) and rapidly exploring random
+trees (RRT), and proves their probabilistic completeness. Section~\ref{ch50-potential}
+develops potential fields and navigation functions, the continuous
+duality of roadmap methods. Section~\ref{ch50-complexity} discusses the
+computational complexity of the piano mover's problem, which is
+PSPACE-complete. Section~\ref{ch50-c23-implementation} gives a C++23
+implementation of a probabilistic roadmap, followed by applications,
+exercises, and references.
+
+\section{Configuration Space}
+\label{ch50-configuration-space}
+
+\begin{definition}
+A \textbf{robot} \(A\) is a compact subset of the \textbf{workspace}
+\(W \subseteq \mathbb{R}^d\) (\(d = 2\) or \(3\)), together with a
+distinguished reference point. A \textbf{configuration} \(q\) is a
+specification of the position and orientation of \(A\), i.e.\ a rigid
+motion (translation, rotation, and possibly joint angles) applied to the
+robot. The set of all configurations is the \textbf{configuration
+space} \(\mathcal{C}\). The robot in configuration \(q\) occupies the
+set \(A(q) \subseteq W\). Given obstacles \(O_1,\dots,O_m \subseteq W\),
+the \textbf{obstacle region} in configuration space is
+\[
+\mathcal{C}_{\text{obs}} = \bigcup_{i=1}^m \{\, q \in \mathcal{C} :
+A(q) \cap O_i \neq \emptyset \,\},
+\]
+and the \textbf{free space} is \(\mathcal{C}_{\text{free}} =
+\mathcal{C} \setminus \mathcal{C}_{\text{obs}}\).
+\end{definition}
+
+\begin{example}
+A point robot in the plane has configuration space \(\mathbb{R}^2\), and
+\(\mathcal{C}_{\text{obs}}\) is the union of the obstacles. A robot that
+translates without rotating and whose shape is a fixed set \(A\)
+(containing the reference point) has configuration space
+\(\mathbb{R}^d\) as well. A planar arm with \(k\) rotational joints has
+configuration space the torus \((\mathbb{S}^1)^k\): each configuration
+is a tuple of joint angles.
+\end{example}
+
+The key geometric fact about translating robots is that forbidden
+configurations are described by a Minkowski sum.
+
+\begin{theorem}[Configuration obstacles for translating robots]
+\label{ch50-thm-minkowski}
+Let \(A \subset \mathbb{R}^d\) be a robot that translates without
+rotating, with its reference point at the origin, and let \(O\) be an
+obstacle. The configuration obstacle of \(O\) is the Minkowski sum
+\[
+\mathcal{CO}(O) = O \oplus (-A) = \{\, o - a : o \in O,\ a \in A \,\},
+\]
+i.e.\ the obstacle expanded by the reflection of the robot. In
+particular, a configuration \(t \in \mathbb{R}^d\) is forbidden if and
+only if \(t \in O \oplus (-A)\).
+\end{theorem}
+
+\begin{proof}
+The configuration \(t\) places the robot at \(A + t = \{ a + t :
+a \in A \}\). A collision with \(O\) occurs exactly when \((A + t) \cap
+O \neq \emptyset\), i.e.\ when there exist \(a \in A\), \(o \in O\)
+with \(a + t = o\), i.e.\ \(t = o - a \in O \oplus (-A)\). Conversely,
+if \(t \in O \oplus (-A)\) then \(t = o - a\) for some \(o,a\) and the
+point \(a + t = o\) lies in both \(A + t\) and \(O\).
+\end{proof}
+
+\begin{example}
+For a disk robot of radius \(\rho\) moving amid polygonal obstacles in
+the plane, \((-A)\) is the same disk, so every configuration obstacle is
+the offset (outer parallel body) of the obstacle at distance \(\rho\).
+For a rectangle robot translating amid an obstacle, the configuration
+obstacle is the Minkowski sum of the rectangle and the reflected
+obstacle, a polygon with at most \(O(n+m)\) vertices for obstacles with
+\(m\) vertices. In both cases the free space is the complement of a
+polygonal union of configuration obstacles, and the connectivity
+question becomes a planar problem.
+\end{example}
+
+For robots that also rotate, the configuration space is
+three-dimensional (position and heading) and the configuration
+obstacles are generally curved: the configuration obstacle of a
+polygonal obstacle with respect to a translating-and-rotating robot is
+a set bounded by circular arcs. This is the first sign of the central
+trade-off of the field: the configuration space has the right dimension
+for planning, but it is expensive to represent exactly. It is exactly
+this observation that motivates the sampling-based methods of
+Section~\ref{ch50-prm}.
+
+\section{Roadmaps and Exact Methods}
+\label{ch50-roadmaps}
+
+\begin{definition}
+A \textbf{roadmap} of a free space \(\mathcal{C}_{\text{free}}\) is a
+graph \(\mathcal{R} = (V, E)\) embedded in \(\mathcal{C}_{\text{free}}\)
+such that
+\begin{enumerate}
+\item \textbf{(Accessibility)} from every configuration
+\(q \in \mathcal{C}_{\text{free}}\) there is a short path to a vertex of
+\(\mathcal{R}\);
+\item \textbf{(Connectivity)} two configurations \(q, q'\) are
+connected in \(\mathcal{C}_{\text{free}}\) if and only if their connected
+vertices in \(\mathcal{R}\) are connected in the graph.
+\end{enumerate}
+A roadmap is \textbf{complete} if it satisfies both properties; the
+motion planning problem then reduces to searching a graph.
+\end{definition}
+
+For a point robot in a planar polygonal environment, the classic
+complete roadmap is the \textbf{visibility graph}, whose vertices are
+the obstacle vertices together with the start and goal and whose edges
+connect visible pairs. The following theorem is the classical result of
+computational geometry that justifies it.
+
+\begin{theorem}[Visibility graph and shortest paths]
+\label{ch50-thm-visibility}
+Let \(\mathcal{P}\) be a set of pairwise disjoint polygonal obstacles in
+the plane and let \(s, t\) be two free points. The Euclidean shortest
+path from \(s\) to \(t\) avoiding \(\mathcal{P}\) is a polygonal path
+whose intermediate vertices are vertices of the obstacles. Consequently
+it appears as a path in the visibility graph of \(s, t\), and the
+obstacle vertices.
+\end{theorem}
+
+\begin{proof}
+A shortest path cannot have a bend at a point in the interior of the
+free space: two free points are joined by the straight segment, which
+is shorter than any detour through a bend, and any subpath of a
+shortest path is itself a shortest path between its endpoints. Hence
+every bend of a shortest path lies on the boundary of some obstacle.
+Consider a bend \(x\) in the relative interior of an obstacle edge
+\(e\). The two incident segments make equal angles with \(e\)
+(otherwise reflecting the shorter of the two across \(e\) shortens the
+path). Replacing the two segments by the reflection of one of them
+across \(e\) yields a path of the same length that misses the obstacle;
+iterating, one obtains a valid path that is no longer and whose bend
+count decreases until every bend is at a vertex of an obstacle. Hence
+the shortest path has all intermediate vertices among obstacle
+vertices, and every consecutive pair is visible, so the path is a path
+of the visibility graph.
+\end{proof}
+
+\begin{corollary}
+The visibility graph of \(n\) obstacle vertices can be constructed in
+\(O(n \log n + k)\) time (rotational sweep) or in \(O(n^2)\) time
+(naively), where \(k\) is the number of visible pairs, and the shortest
+path between two points amid \(n\) polygonal obstacle vertices is
+computed by Dijkstra's algorithm on the visibility graph in
+\(O(n^2)\) time.
+\end{corollary}
+
+\begin{proof}
+The visibility graph has \(O(n^2)\) edges, one per visible pair. A
+rotational sweep around each vertex classifies the angular order of all
+other vertices in \(O(n \log n)\) total time per vertex, or \(O(n^2
+\log n)\) overall; with the arrangement-based sweep the bound improves
+to \(O(n \log n + k)\). Dijkstra's algorithm on a graph with \(O(n^2)\)
+edges runs in \(O(n^2)\) time.
+\end{proof}
+
+For general configuration spaces, the same connectivity question is
+answered by the \textbf{roadmap theorems} of Schwartz--Sharir and
+Canny. The most general form is due to Canny, who showed that the free
+space of a robot with \(d\) degrees of freedom, defined by polynomial
+constraints of total degree \(D\), admits a roadmap of small
+combinatorial size that captures all connectivity.
+
+\begin{theorem}[Canny's roadmap theorem]
+\label{ch50-thm-roadmap}
+Let \(\mathcal{C}_{\text{free}} \subset \mathbb{R}^d\) be a
+semialgebraic set defined by \(n\) polynomial equalities and
+inequalities of total degree \(D\). There is an algorithm that computes
+a roadmap of \(\mathcal{C}_{\text{free}}\), of size
+\(O(n^d D^{O(d^2)})\), in time polynomial in this size, provided the
+input is in general position. In particular, the roadmap has
+\(O(n^d)\) vertices for fixed degree.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Canny's construction projects the free space to a generic
+two-dimensional plane. The \emph{silhouette} of the projection of the
+free space, the locus where the projection has critical rank, is a
+one-dimensional semialgebraic set whose components connect up to the
+boundary of the projection; following the fibers of the projection
+over the silhouette yields a roadmap. Recursive decomposition of the
+silhouette over the two projection coordinates, with a generic
+\emph{push} to avoid degenerate critical points, produces a graph whose
+connected components match those of \(\mathcal{C}_{\text{free}}\).
+The bound on the size follows from the arrangement complexity of the
+constraints and the Jacobian conditions defining the silhouette; the
+general position assumption avoids the measure-zero degeneracies where
+the silhouette is singular.
+\end{proof}
+
+\begin{remark}
+Canny's roadmap is the best-known general exact method: it is complete
+and works in any dimension, but its \(O(n^d)\) complexity makes it
+practical only for small \(d\). For \(d = 2\) and \(3\) the classical
+cell decompositions of Schwartz and Sharir and of de Berg and
+others provide simpler complete roadmaps, including the \emph{Voronoi
+roadmap}, which is the medial axis of the free space and has the
+advantage of maximizing clearance.
+\end{remark}
+
+\section{Sampling-Based Motion Planning}
+\label{ch50-prm}
+
+Exact roadmaps are exponential in the dimension of the configuration
+space, which for a robot with, say, ten joints is ten. Sampling-based
+methods give up exactness and instead build a roadmap by randomly
+probing the free space. The \textbf{probabilistic roadmap} (PRM)
+algorithm of Kavraki, Švestka, Latombe, and Overmars is the paradigm.
+
+\begin{description}
+\item[\textbf{Sampling:}] draw a set \(S\) of \(N\) configurations
+uniformly at random from \(\mathcal{C}\); keep those in
+\(\mathcal{C}_{\text{free}}\).
+\item[\textbf{Local planning:}] for every pair of free samples at
+distance at most \(\rho\), test whether the straight segment between
+them lies in \(\mathcal{C}_{\text{free}}\); if so, add the edge.
+\item[\textbf{Query:}] connect \(q_{\text{start}}\) and
+\(q_{\text{goal}}\) to the graph (by the same local planner) and search
+for a connecting path.
+\end{description}
+
+The central property is \textbf{probabilistic completeness}: as the
+number of samples grows, the roadmap captures the connectivity of the
+free space with probability tending to one. The cleanest formulation
+uses the \emph{expansiveness} of the free space, due to Hsu, Latombe,
+and Motwani.
+
+\begin{definition}
+A connected free space \(\mathcal{C}_{\text{free}}\) is
+\(\beta\)\textbf{-expansive} for a function \(\beta\) if for every
+connected subset \(S \subseteq \mathcal{C}_{\text{free}}\), the set of
+configurations that can see a large part of the reachable set contains
+a subregion of measure at least \(\beta\) times the measure of the
+reachable set, where \emph{see} means that the straight segment between
+the two configurations lies in \(\mathcal{C}_{\text{free}}\). A
+\emph{lookout} of a set \(S\) is a subset of \(\mathcal{C}_{\text{free}}
+\setminus S\) whose configurations can see all of some fixed
+measure of \(S\)'s neighborhood.
+\end{definition}
+
+\begin{theorem}[Probabilistic completeness of PRM]
+\label{ch50-thm-prm}
+Let \(\mathcal{C}_{\text{free}}\) be \(\beta\)-expansive and let
+\(q_{\text{start}}, q_{\text{goal}}\) be free configurations connected
+by a path in \(\mathcal{C}_{\text{free}}\). For every \(\delta > 0\)
+there is a constant \(N_0\) such that the PRM with \(N \ge N_0\)
+samples, a local planner that succeeds whenever the straight segment is
+free, and a connection radius chosen from the expansion parameters
+connects \(q_{\text{start}}\) to \(q_{\text{goal}}\) with probability at
+least \(1 - \delta\). In particular the success probability converges to
+\(1\) as \(N \to \infty\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Let \(S\) be the set of free samples already connected to
+\(q_{\text{start}}\) in the roadmap, and let \(R\) be the set of free
+configurations that can be reached from \(q_{\text{start}}\) by a path
+of free segments through the samples. Consider a sample \(q\) drawn in
+a lookout of \(S\). By the definition of expansiveness, the measure of
+the lookout is at least \(\beta \mu(R)\), so a random sample lands in
+the lookout with probability at least \(\beta \mu(R)/\mu(\mathcal{C})\).
+Once in the lookout, the local planner connects \(q\) to the roadmap,
+and the reached set \(R\) grows by a fixed fraction of its current
+measure. Hence, while \(R\) has not covered the goal, each successful
+sample expands \(R\) by a constant factor, and the probability that a
+given sample is successful is bounded below by a constant times the
+expansion factor. Standard Chernoff-type bounds then show that after
+\(O(\log(1/\delta))\) such rounds the reached set contains
+\(q_{\text{goal}}\), and the total number of samples is \(O(\log(1/\delta)/
+\beta)\) up to constants.
+\end{proof}
+
+\begin{remark}
+The theorem is the reason PRM is used on robots with many degrees of
+freedom, where no exact method is feasible. Its guarantees depend on
+the geometry only through the expansion function \(\beta\), which is
+favorable for corridor-free free spaces and can be poor for narrow
+passages---the famous \emph{narrow passage} problem. The
+\textbf{rapidly exploring random tree} (RRT) of LaValle and Kuffner,
+which grows a tree toward random configurations by extending the
+nearest node by a fixed step, has an analogous probabilistic
+completeness theorem and is favored for single-query problems and for
+kinodynamic planning, where the motion must respect dynamics
+constraints.
+\end{remark}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.75]
+\draw[thick] (0,0) rectangle (10,7);
+\fill[gray!30] (2,1.5) rectangle (3.5,3.5);
+\fill[gray!30] (6,3.5) rectangle (8,5);
+\foreach \p in {(0.8,3.5),(1.6,4.6),(4.2,4.8),(5,3),(7.2,1.6),(9.2,2)}
+  \filldraw[black] \p circle (2.2pt);
+\draw[gray,thin] (1.6,4.6)--(5,3);
+\draw[gray,thin] (5,3)--(9.2,2);
+\draw[gray,thin] (1.6,4.6)--(7.2,1.6);
+\draw[gray,thin] (4.2,4.8)--(7.2,1.6);
+\draw[red,thick] (0.8,3.5)--(1.6,4.6)--(4.2,4.8)--(5,3)--(7.2,1.6)--(9.2,2);
+\node[above,font=\scriptsize] at (0.8,3.5) {$s$};
+\node[below,font=\scriptsize] at (9.2,2) {$t$};
+\node[below,font=\scriptsize] at (2.5,2.5) {$O_1$};
+\node[above,font=\scriptsize] at (7,4.25) {$O_2$};
+\end{tikzpicture}
+\caption{A probabilistic roadmap in a planar free space with two
+obstacles \(O_1, O_2\). Samples (black dots) are connected by the local
+planner when the straight segment is free; the red path joins the start
+\(s\) to the goal \(t\). Probabilistic completeness
+(Theorem~\ref{ch50-thm-prm}) guarantees that the roadmap captures the
+connectivity of the free space as the number of samples grows.}
+\label{ch50-fig-roadmap}
+\end{figure}
+
+\section{Potential Fields and Navigation Functions}
+\label{ch50-potential}
+
+An alternative to building a graph is to design a function on the free
+space whose descent leads to the goal. An \textbf{artificial potential
+field} combines an attractive term that vanishes at the goal with
+repulsive terms that grow to infinity near obstacles; following the
+negative gradient is then a reactive (and trivially real-time) planner.
+The classical obstruction is that arbitrary combinations of attraction
+and repulsion create \emph{local minima} away from the goal, where
+gradient descent gets stuck. Rimon and Koditschek showed that local
+minima can be avoided altogether by a careful construction.
+
+\begin{definition}
+A \textbf{navigation function} for a free space
+\(\mathcal{C}_{\text{free}}\) with goal \(q^*\) is a real-valued smooth
+function \(\varphi\) on \(\mathcal{C}_{\text{free}}\) such that
+\begin{enumerate}
+\item \(\varphi\) is smooth and \(\varphi \to \infty\) as \(q\) tends
+to the boundary of \(\mathcal{C}_{\text{free}}\);
+\item \(\varphi(q^*) = 0\), and \(q^*\) is the unique critical point of
+\(\varphi\) in \(\mathcal{C}_{\text{free}}\);
+\item the Hessian of \(\varphi\) at \(q^*\) is positive definite.
+\end{enumerate}
+The \textbf{gradient descent} system \(\dot q = -\nabla \varphi(q)\)
+then converges to \(q^*\) from every initial configuration.
+\end{definition}
+
+\begin{theorem}[Rimon and Koditschek, 1992]
+\label{ch50-thm-navigation}
+Let \(\mathcal{C}_{\text{free}}\) be a smooth compact manifold with
+boundary whose interior is diffeomorphic to an open ball, and let
+\(q^*\) be an interior point. Then \(\mathcal{C}_{\text{free}}\) admits
+an analytic navigation function.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Write the free space as a \emph{sphereworld}: after a
+diffeomorphism, \(\mathcal{C}_{\text{free}}\) is the unit ball with a
+finite number of disjoint open balls (obstacles) removed. For each
+configuration \(q\) let \(\gamma_d(q)\) be the squared distance to the
+goal, and let \(\beta(q) = \prod_i b_i(q)\), where each obstacle
+potential \(b_i\) is positive in the free space and vanishes on the
+\(i\)-th obstacle boundary. Define, for an integer parameter \(k\),
+\[
+\varphi_k(q) = \frac{\gamma_d(q)}{\bigl(\gamma_d(q)^k +
+\beta(q)\bigr)^{1/k}} .
+\]
+Then \(0 \le \varphi_k \le 1\), \(\varphi_k\) tends to \(1\) at every
+obstacle and at the outer boundary, and \(\varphi_k(q^*) = 0\). A
+direct computation of the gradient shows that every critical point in
+the interior satisfies \(\nabla \varphi_k = 0\) only where a
+determinantal condition involving \(\nabla \gamma_d\), \(\nabla \beta\),
+and their Hessians holds; by Sard's theorem the set of parameter values
+\(k\) for which these \emph{degenerate} critical points exist is
+measure zero. For a generic large \(k\), the only critical point in the
+interior is the goal, whose Hessian is positive definite, so
+\(\varphi_k\) is a navigation function and gradient descent converges.
+\end{proof}
+
+\begin{remark}
+The theorem resolves the local-minima problem in principle, but its
+construction requires an explicit map of the free space, which is
+precisely what is unavailable in high dimensions. In practice one uses
+potential fields with a hybrid escape: a local gradient descent with a
+random restarts or a wavefront, or a combination with a sampling-based
+planner that first builds the roadmap and then smooths it by potential
+descent. The navigation function remains the theoretical yardstick
+against which reactive planners are measured.
+\end{remark}
+
+\section{Computational Complexity}
+\label{ch50-complexity}
+
+How hard is motion planning in the worst case? The problem was shown to
+be computationally intractable in the sense of PSPACE by Reif in 1979,
+in one of the earliest hardness results for a geometric problem.
+
+\begin{theorem}[Reif, 1979]
+\label{ch50-thm-reif}
+The motion planning problem is PSPACE-hard: given a robot consisting of
+an open chain of links (a planar articulated arm with many joints)
+moving in \(\mathbb{R}^3\) amid polyhedral obstacles, deciding whether
+a path exists between two given configurations is PSPACE-hard. If the
+robot is a chain in \(\mathbb{R}^2\), the problem is PSPACE-hard as
+well, for sufficiently many links.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The reduction simulates a polynomial-space-bounded Turing
+machine. The workspace is tiled by \emph{corridors} and \emph{rooms}
+whose dimensions and openings are narrow passages that force the chain
+to assume configurations encoding the tape content and the head
+position of the machine; joints of the chain slide through the narrow
+passages one at a time, and each full sweep of the chain across the
+board corresponds to one step of the machine. The chain can traverse a
+passage only in one direction (a ratchet gadget enforces this by
+geometry), so the existence of a motion plan is equivalent to the
+existence of a computation of the machine that reaches an accepting
+state. Since the machine is PSPACE-bounded, the reduction is
+polynomial in the input size, and the problem is PSPACE-hard. The
+details of the gadgets are intricate; we omit them.
+\end{proof}
+
+\begin{theorem}[Canny, 1988]
+\label{ch50-thm-canny}
+The motion planning problem for a robot whose configuration space is a
+semialgebraic set defined by \(n\) polynomial constraints of total
+degree \(D\) in dimension \(d\) is decidable in
+\(\operatorname{PSPACE}\), in time \((nD)^{O(d^2)}\). In particular, the
+piano mover's problem is in PSPACE, hence PSPACE-complete in the
+dimension range covered by Reif's reduction.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The inclusion in PSPACE uses Canny's roadmap
+(Theorem~\ref{ch50-thm-roadmap}) as a certificate: a motion plan exists
+if and only if the start and goal are in the same connected component
+of the roadmap, and the roadmap itself has size bounded by a polynomial
+in the input for fixed dimension. Existentially quantifying over the
+roadmap and existentially over the path in it, connectivity in a
+semialgebraic set of this description is decidable within
+polynomial space by quantifier elimination machinery; the exponential
+bound in \(d\) matches the size of the roadmap.
+\end{proof}
+
+\begin{remark}
+The complexity results are dimension-sensitive in a precise sense. In
+the plane, motion planning for a robot with a fixed (bounded) number of
+degrees of freedom is solvable in polynomial time by the cell
+decompositions of Schwartz--Sharir; the hardness only appears when the
+number of links is part of the input. This is exactly the regime in
+which the exponential-in-dimension exact algorithms become useless and
+sampling-based planners, though only probabilistically complete, are
+the only viable option.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch50-c23-implementation}
+
+The listing implements the probabilistic roadmap of
+Section~\ref{ch50-prm} for a point robot amid circular obstacles in the
+plane: uniform sampling, a segment-clearance local planner, and
+Dijkstra's shortest path in the roadmap. It uses the hypothetical
+\emph{geom} library for points, graphs, and random sampling.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/random>
+#include <geom/graph>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <limits>
+#include <queue>
+#include <random>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// A circular obstacle; the free space is the complement of the union.
+struct circle {
+    point<double, 2> c;
+    double r;
+};
+
+bool in_free(const point<double, 2>& p, std::span<const circle> obs) {
+    for (auto& o : obs)
+        if (squared_distance(p, o.c) <= o.r * o.r)
+            return false;
+    return true;
+}
+
+// Local planner: the straight segment [a, b] avoids every obstacle.
+bool local_planner(const point<double, 2>& a, const point<double, 2>& b,
+                   std::span<const circle> obs) {
+    const point<double, 2> d = b - a;
+    const double len2 = dot(d, d);
+    for (auto& o : obs) {
+        double t = dot(d, o.c - a) / len2;
+        t = std::clamp(t, 0.0, 1.0);
+        point<double, 2> p = a + d * t;
+        if (squared_distance(p, o.c) <= o.r * o.r)
+            return false;
+    }
+    return true;
+}
+
+// Build a probabilistic roadmap from N uniform samples in the box
+// [lo, hi]^2, connecting samples within radius rho by a free segment.
+graph build_prm(std::size_t n, double rho,
+                std::span<const circle> obs,
+                const point<double, 2>& lo, const point<double, 2>& hi,
+                std::uint64_t seed) {
+    std::mt19937_64 rng(seed);
+    std::uniform_real_distribution<double> ux(lo.x(), hi.x());
+    std::uniform_real_distribution<double> uy(lo.y(), hi.y());
+
+    std::vector<point<double, 2>> pts;
+    std::vector<std::size_t> to_free;
+    for (std::size_t i = 0; i < n; ++i) {
+        point<double, 2> p{ux(rng), uy(rng)};
+        if (in_free(p, obs)) {
+            to_free.push_back(i);
+            pts.push_back(p);
+        }
+    }
+    graph g(pts.size());
+    for (std::size_t i = 0; i < pts.size(); ++i)
+        for (std::size_t j = i + 1; j < pts.size(); ++j) {
+            double d2 = squared_distance(pts[i], pts[j]);
+            if (d2 <= rho * rho && local_planner(pts[i], pts[j], obs)) {
+                g.add_edge(i, j, std::sqrt(d2));
+            }
+        }
+    return g;
+}
+
+// Dijkstra from s to t on the roadmap; returns the path length, or
+// infinity if the roadmap does not connect them.
+double roadmap_distance(const graph& g, std::size_t s, std::size_t t) {
+    std::vector<double> dist(g.size(), std::numeric_limits<double>::infinity());
+    using pq_t = std::pair<double, std::size_t>;
+    std::priority_queue<pq_t, std::vector<pq_t>, std::greater<pq_t>> pq;
+    dist[s] = 0.0;
+    pq.push({0.0, s});
+    while (!pq.empty()) {
+        auto [d, u] = pq.top();
+        pq.pop();
+        if (d > dist[u]) continue;
+        if (u == t) break;
+        for (auto [v, w] : g.weighted_neighbors(u))
+            if (dist[v] > dist[u] + w) {
+                dist[v] = dist[u] + w;
+                pq.push({dist[v], v});
+            }
+    }
+    return dist[t];
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The implementation is deliberately minimal: the local planner checks
+each obstacle segment by segment, and the connection radius \(\rho\)
+is a parameter rather than being derived from the expansion of the free
+space. A production PRM precomputes a spatial index (a uniform grid or a
+\(k\)d-tree, Chapters~\ref{ch38-point-location} and
+\ref{ch40-range-searching}) so that the local planner touches only
+nearby obstacles and the neighbor search is near-linear in the number
+of samples, and it connects the query configurations by
+Algorithmic detail of the same local planner.
+\end{remark}
+
+\section{Applications}
+\label{ch50-applications}
+
+\begin{itemize}
+\item \textbf{Robot manipulators.} PRM and RRT are the standard
+solvers for the inverse-kinematics-and-pick task of industrial arms
+with six or seven joints, where the configuration space is six- or
+seven-dimensional and exact roadmaps are hopeless; the connections to
+kinematics are developed in Chapter~\ref{chapter-51-robotics}.
+\item \textbf{Autonomous vehicles and mobile robots.} Roadmap planning
+over sensor point clouds, together with potential-field smoothing,
+routes wheeled robots through dynamic environments; the visibility graph
+of Section~\ref{ch50-roadmaps} computes the shortest path in the static
+case.
+\item \textbf{Computer games and animation.} Navigation meshes and
+sampling-based roadmaps move virtual agents through game levels and
+animations; the free space is replaced by a coarse cell decomposition
+for speed.
+\item \textbf{Assembly and disassembly planning.} Deciding whether a
+sequence of parts can be removed from an assembly, one by one along
+collision-free motions, is a sequence of motion planning problems;
+each step is solved by PRM with the remaining parts as obstacles.
+\item \textbf{Molecular docking and protein folding.} The motion of a
+ligand relative to a protein pocket and the folding pathways of a
+polypeptide are motion planning problems in six- and high-dimensional
+configuration spaces, solved by sampling-based planners with
+energy functions replacing hard collision tests.
+\item \textbf{Surgical planning.} Inserting a catheter or a needle
+through anatomical structures is planned with roadmap methods on
+reconstructed free spaces, where the clearance-maximizing Voronoi
+roadmap is preferred for safety.
+\end{itemize}
+
+\section{Exercises}
+\label{ch50-exercises}
+
+\begin{enumerate}
+\item Prove that the configuration obstacle of a convex polygon with
+respect to a convex translating robot is a convex polygon, and give a
+bound on its number of vertices in terms of the two input sizes.
+\item Show that the configuration space of a planar arm with \(k\)
+rotational joints is the torus \((\mathbb{S}^1)^k\), and describe the
+preimage of a point obstacle under the forward-kinematics map.
+\item Prove that the shortest path amid disjoint polygonal obstacles is
+unique unless a degenerate tie occurs, and characterize the
+degeneracies (four mutually visible obstacle vertices forming a
+rectangle, etc.).
+\item Show that a visibility graph may have \(\Omega(n^2)\) edges but
+that the shortest path between two fixed points can be computed in
+\(O(n \log n)\) time when all obstacles are convex and disjoint (using
+the \emph{continuous Dijkstra} method).
+\item Complete the proof of Theorem~\ref{ch50-thm-prm}: formalize the
+expansiveness condition and derive the bound \(N = O((1/\beta)\log(1/
+\delta))\) on the number of samples.
+\item Prove that gradient descent on a navigation function converges to
+the goal from every interior configuration, using the positive
+definiteness of the Hessian at the goal and the absence of other
+critical points (Theorem~\ref{ch50-thm-navigation}).
+\item Show that the planar motion planning problem for a robot with a
+constant number of degrees of freedom is solvable in polynomial time,
+by triangulating the free space and searching the dual graph.
+\item Implement the listing of Section~\ref{ch50-c23-implementation}
+and measure the success probability and the roadmap size as functions
+of the number \(N\) of samples and of the connection radius \(\rho\), on
+the environment of Figure~\ref{ch50-fig-roadmap}.
+\item (Project) Extend the PRM to a two-link arm: replace the point
+robot by the configuration space of Section~\ref{ch50-configuration-space},
+use the collision test of the arm with the obstacles, and compare the
+sampling distribution with the workspace distribution.
+\item (Project) Implement the RRT of Remark~4 with a fixed extension
+step and verify its probabilistic completeness empirically on a
+narrow-passage environment, comparing the number of samples needed with
+the PRM.
+\end{enumerate}
+
+\section{References}
+\label{ch50-references}
+
+\begin{enumerate}
+\item Canny, J. \emph{The Complexity of Robot Motion Planning}. MIT
+Press, Cambridge, MA, 1988.
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Hsu, D., Latombe, J.-C., Motwani, R. ``Path planning in expansive
+configuration spaces.'' \emph{Internat.\ J. Comput. Geom. Appl.} 9
+(1999): 495--512.
+\item Kavraki, L. E., Švestka, P., Latombe, J.-C., Overmars, M. H.
+``Probabilistic roadmaps for path planning in high-dimensional
+configuration spaces.'' \emph{IEEE Trans.\ Robotics and Automation} 12
+(1996): 566--580.
+\item Karaman, S., Frazzoli, E. ``Sampling-based algorithms for optimal
+motion planning.'' \emph{Internat.\ J. Robotics Research} 30 (2011):
+846--894.
+\item Latombe, J.-C. \emph{Robot Motion Planning}. Kluwer Academic
+Publishers, 1991.
+\item LaValle, S. M. \emph{Planning Algorithms}. Cambridge University
+Press, 2006.
+\item LaValle, S. M., Kuffner, J. J. ``Randomized kinodynamic
+planning.'' \emph{Internat.\ J. Robotics Research} 20 (2001):
+378--400.
+\item Lozano--Pérez, T. ``Spatial planning: a configuration space
+approach.'' \emph{IEEE Trans.\ Computers} 32 (1983): 108--120.
+\item Reif, J. H. ``Complexity of the mover's problem and
+generalizations.'' \emph{Proc.\ IEEE Sympos.\ Foundations of Computer
+Science (FOCS)}, 1979: 421--427.
+\item Rimon, E., Koditschek, D. E. ``Exact robot navigation using
+artificial potential functions.'' \emph{IEEE Trans.\ Robotics and
+Automation} 8 (1992): 501--518.
+\item Schwartz, J. T., Sharir, M. ``On the piano movers' problem: I.\
+The case of a two-dimensional rigid polygonal body moving amidst
+polygonal barriers.'' \emph{Comm.\ Pure Appl.\ Math.} 36 (1983):
+345--398.
+\end{enumerate}

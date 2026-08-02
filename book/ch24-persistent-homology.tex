@@ -1,0 +1,617 @@
+\chapter{Persistent Homology}
+\label{chapter-24-persistent-homology}
+
+\section{Introduction}
+\label{ch24-introduction}
+
+Persistent homology is the computational workhorse of topological data
+analysis. Given a growing family of geometric objects---a \emph{filtration}
+of simplicial complexes built from a point cloud, a gray-scale image, or
+a function on a surface---persistent homology records the birth and death
+of topological features (connected components, loops, voids) across the
+scale parameter. The output is a multiset of points in the plane, the
+\emph{persistence diagram}, together with a stability theorem asserting
+that small perturbations of the input produce small perturbations of the
+diagram.
+
+The subject was introduced by Edelsbrunner, Letscher, and Zomorodian in
+the early 2000s and placed on a firm algebraic footing by Zomorodian and
+Carlsson. This chapter develops the machinery: simplicial homology,
+filtrations, the persistence pairing computed by Gaussian elimination on
+boundary matrices, and the stability theory of Cohen--Steiner,
+Edelsbrunner, and Harer. The algorithmic core---the reduction of the
+boundary matrix---is a remarkable case in which a textbook linear algebra
+procedure, applied to a carefully chosen matrix, extracts precisely the
+topological information of interest.
+
+\section{Simplicial Homology and Filtrations}
+\label{ch24-homology}
+
+\begin{definition}
+An (abstract) \textbf{simplicial complex} on a vertex set \(V\) is a
+collection \(K\) of finite nonempty subsets of \(V\) that is closed under
+taking nonempty subsets: if \(\sigma \in K\) and \(\emptyset \neq \tau
+\subseteq \sigma\), then \(\tau \in K\). A member \(\sigma\) of
+cardinality \(k+1\) is a \textbf{\(k\)-simplex}, and a nonempty subset of
+\(\sigma\) is a \textbf{face} of \(\sigma\).
+\end{definition}
+
+A geometric realization \(|\sigma|\) of a \(k\)-simplex is the convex hull
+of \(k+1\) affinely independent points. Gluing the realizations of the
+simplices of \(K\) along their common faces produces the
+\textbf{geometric realization} \(|K|\) of the complex. Homology is an
+algebraic measure of the connectivity of \(|K|\).
+
+\begin{definition}
+Let \(K\) be a finite simplicial complex. The \textbf{chain group}
+\(C_k(K)\) is the vector space over a field \(\mathbb{F}\) with basis the
+\(k\)-simplices of \(K\), and the \textbf{boundary homomorphism}
+\(\partial_k : C_k(K) \to C_{k-1}(K)\) is the linear map sending an
+ordered \(k\)-simplex \([\sigma] = [v_0,\dots,v_k]\) to
+\[
+\partial_k[\sigma] = \sum_{i=0}^{k} (-1)^i
+[v_0,\dots,\widehat{v_i},\dots,v_k] .
+\]
+\end{definition}
+
+\begin{theorem}[\(\partial^2 = 0\)]
+\label{thm:ch24-boundary-square}
+For every \(k \ge 1\), \(\partial_{k-1} \circ \partial_k = 0\).
+\end{theorem}
+
+\begin{proof}
+Apply the boundary twice to the ordered simplex
+\([\sigma] = [v_0,\dots,v_k]\). The second boundary sums over pairs
+\(i < j\) of removed vertices. The term where \(v_i\) is removed first
+and then \(v_j\) carries the sign \((-1)^{i+j}\), while the term where
+\(v_j\) is removed first and then \(v_i\) carries the sign
+\((-1)^{i+j-1}\). The two cancel pairwise, leaving zero.
+\end{proof}
+
+Because \(\partial^2 = 0\), the image \(\operatorname{im}\partial_{k+1}\)
+is contained in \(\ker \partial_k\), and the following quotient is well
+defined.
+
+\begin{definition}
+The \textbf{\(k\)-th homology group} of \(K\) is
+\[
+H_k(K) = \ker \partial_k \,/\, \operatorname{im} \partial_{k+1},
+\]
+and its dimension \(\beta_k(K) = \dim H_k(K)\) is the \textbf{\(k\)-th
+Betti number} of \(K\).
+\end{definition}
+
+\begin{theorem}[Euler--Poincaré]
+\label{thm:ch24-euler-poincare}
+For a finite simplicial complex \(K\),
+\[
+\sum_{k \ge 0} (-1)^k \beta_k(K) = \sum_{k \ge 0} (-1)^k c_k ,
+\]
+where \(c_k\) is the number of \(k\)-simplices of \(K\).
+\end{theorem}
+
+\begin{proof}
+Write \(n_k = \dim C_k\), \(b_k = \dim \ker \partial_k\), and
+\(\beta_k = b_k - \operatorname{rank}\partial_{k+1}\). The rank--nullity
+theorem applied to \(\partial_k : C_k \to C_{k-1}\) gives
+\(n_k = b_k + \operatorname{rank}\partial_k\). Summing the alternating
+combination yields a telescoping sum of ranks:
+\[
+\sum_k (-1)^k n_k = \sum_k (-1)^k (b_k + \operatorname{rank}\partial_k)
+= \sum_k (-1)^k b_k
+\]
+because the rank terms cancel in pairs. Substituting
+\(b_k = \beta_k + \operatorname{rank}\partial_{k+1}\) and telescoping
+again gives \(\sum_k (-1)^k \beta_k\), as claimed.
+\end{proof}
+
+\begin{example}
+\label{ex:ch24-betti-circle}
+The circle \(S^1\), realized as the boundary of a triangle, has
+\(c_0 = 3\) vertices and \(c_1 = 3\) edges. Its homology is
+\(H_0 = \mathbb{F}\) and \(H_1 = \mathbb{F}\), so
+\(\beta_0 = \beta_1 = 1\) and the Euler--Poincaré formula reads
+\(1 - 1 = 3 - 3\). The torus triangulated as a cell complex has
+\(\beta_0 = 1, \beta_1 = 2, \beta_2 = 1\).
+\end{example}
+
+\begin{remark}
+\label{rem:ch24-fields}
+Over a field, homology groups are vector spaces and all Betti numbers are
+merely dimensions; in particular the universal-coefficient torsion that
+complicates integral homology is invisible. Persistent homology is almost
+always computed over the field \(\mathbb{Z}_2\), where signs vanish and
+the boundary of a simplex is simply the sum of its codimension-one faces.
+\end{remark}
+
+\section{Persistent Homology Groups}
+\label{ch24-persistent-groups}
+
+\begin{definition}
+A \textbf{filtration} of a finite simplicial complex \(K\) is a nested
+sequence of subcomplexes
+\[
+\emptyset = K_0 \subseteq K_1 \subseteq \cdots \subseteq K_m = K .
+\]
+The \(i\)-th \textbf{filtration step} adds a single simplex \(\sigma_i\);
+by relabeling we may always arrange this. The \textbf{\(p\)-persistent
+homology group} at filtration index \(i\) is the image of the induced
+map
+\[
+H_k^{(i,p)} = \operatorname{im}\big( H_k(K_i) \to H_k(K_{i+p}) \big),
+\]
+and the \textbf{persistent Betti number}
+\(\beta_k^{(i,p)} = \dim H_k^{(i,p)}\) counts the homology classes born at
+or before step \(i\) and still alive at step \(i+p\).
+\end{definition}
+
+\begin{definition}
+A class \(\alpha \in H_k(K_i)\) is \textbf{born} at step \(i\) if it is not
+in the image of \(H_k(K_{i-1}) \to H_k(K_i)\). A class born at \(i\)
+\textbf{dies} at step \(j > i\) if the image of \(\alpha\) in
+\(H_k(K_{j})\) is killed, i.e.\ if the class is not in the image of the
+map \(H_k(K_{i-1}) \to H_k(K_j)\) but is in the image of
+\(H_k(K_{i}) \to H_k(K_j)\). Classes born at \(i\) and never dying are
+\emph{essential}; we record their death as \(\infty\). Each
+birth--death pair \((i,j)\) is a point of the \textbf{persistence
+diagram} \(\operatorname{Dgm}(K)\), drawn in the plane above the
+diagonal, with a point at infinity for each essential class.
+\end{definition}
+
+The algebraic structure underlying persistence is the \textbf{persistence
+module}: the graded vector space
+\(\mathbb{V} = \bigoplus_{i \ge 0} H_k(K_i)\) together with the
+linear maps \(v_i^j : H_k(K_i) \to H_k(K_j)\) induced by inclusion.
+Persistence modules admit a complete discrete classification.
+
+\begin{theorem}[Structure theorem for persistence modules, Zomorodian--Carlsson]
+\label{thm:ch24-structure}
+Let \(K\) be a filtration of a finite simplicial complex and fix a
+homological dimension \(k\). Over a field \(\mathbb{F}\) there is a
+unique decomposition of the persistence module into \textbf{interval
+modules}, each supported on a single interval \([b,d] \subset
+\mathbb{Z}\) (possibly \(d = \infty\)):
+\[
+\mathbb{V} \cong \bigoplus_{\ell} I[b_\ell, d_\ell] .
+\]
+The intervals are exactly the birth--death pairs of
+Theorem~\ref{thm:ch24-pairing}, counted with multiplicity, and the
+persistence diagram is the multiset of intervals.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) A persistence module over a filtration of \(m+1\) steps is a
+finitely generated graded module over the polynomial ring
+\(\mathbb{F}[t]\), where \(t\) shifts the grading: each simplex
+\(\sigma_i\) defines the generator that appears at step \(i\), and the
+module is \(\bigoplus_{\sigma} \mathbb{F}[t] \cdot \sigma\) modulo the
+relations imposed by the boundary maps. Because \(\mathbb{F}[t]\) is a
+principal ideal domain, the structure theorem for finitely generated
+modules over a PID applies: the module splits as a direct sum of free
+and cyclic torsion modules, each of which corresponds to an interval
+\([b,d]\) or \([b,\infty)\). The uniqueness follows from the invariance
+of the multiset of invariant factors.
+\end{proof}
+
+\begin{example}
+\label{ex:ch24-two-clusters}
+Consider a filtration of a two-vertex, single-edge complex: the edge \(e\)
+with endpoints \(a, b\), where step 1 adds \(a\), step 2 adds \(b\), and
+step 3 adds \(e\). In dimension \(0\) there are two classes born at steps
+1 and 2; the edge merges them at step 3, killing the younger class
+\((2,3)\) while the older class \((1,\infty)\) persists. The diagram of
+\(\beta_0\) contains the pair \((2,3)\) and an essential point
+\((1,\infty)\). The rule that the \emph{younger} class dies is not a
+convention but forced by the definition of persistence: the older class
+is the one that remains.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.95]
+\draw[->,thick] (-0.3,0) -- (5.2,0) node[right,font=\scriptsize] {birth};
+\draw[->,thick] (0,-0.3) -- (0,5.2) node[above,font=\scriptsize] {death};
+\draw[thick] (0,0) -- (5,5);
+\filldraw[black] (2,3) circle (2pt);
+\filldraw[black] (1,1.8) circle (2pt);
+\filldraw[black] (3.5,4.2) circle (2pt);
+\node[below,font=\scriptsize] at (2,3) {$(2,3)$};
+\node[below left,font=\scriptsize] at (1,1.8) {$(1,1.8)$};
+\node[above,font=\scriptsize] at (3.5,4.2) {$(3.5,4.2)$};
+\node[font=\scriptsize] at (4.6,4.6) {$\infty$};
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=0.95]
+\filldraw[black] (0,0) circle (1.5pt) node[below,font=\scriptsize] {$a$};
+\filldraw[black] (2,0) circle (1.5pt) node[below,font=\scriptsize] {$b$};
+\filldraw[black] (4,0) circle (1.5pt) node[below,font=\scriptsize] {$c$};
+\draw[thick] (0,0)--(2,0);
+\draw[thick, gray] (2,0)--(4,0);
+\node[font=\scriptsize] at (1,0.3) {step 3};
+\node[font=\scriptsize] at (3,0.3) {step 4};
+\end{tikzpicture}
+\caption{Left: a persistence diagram, with the diagonal \(y=x\)
+recording the infinitely persistent classes at infinity. Right: the
+filtration step at which two components merge; the younger of the two
+component classes dies.}
+\label{ch24-fig-diagram}
+\end{figure}
+
+\begin{remark}
+\label{rem:ch24-diagram-invariants}
+The persistence diagram determines the Betti numbers of every complex in
+the filtration: \(\beta_k(K_i)\) counts the pairs \((b,d)\) in
+\(\operatorname{Dgm}_k\) with \(b \le i < d\). In this sense the diagram
+is a strictly finer invariant than the ordinary Betti number sequence,
+and the Euler--Poincaré formula of
+Theorem~\ref{thm:ch24-euler-poincare} is the shadow of a bookkeeping
+statement about diagrams.
+\end{remark}
+
+\section{The Persistence Algorithm}
+\label{ch24-algorithm}
+
+The persistence pairs of a filtration are computed by reducing the
+\textbf{boundary matrix}, the \((m \times m)\) matrix \(D\) whose entry
+\(D[i][j]\) is the coefficient of simplex \(\sigma_{i-1}\) in the
+boundary of \(\sigma_{j-1}\). Persistence theory rests on the following
+structural result.
+
+\begin{theorem}[Pairing via matrix reduction]
+\label{thm:ch24-pairing}
+Let \(D\) be the boundary matrix of a filtration and let \(R\) be the
+result of left-to-right column reduction of \(D\): columns are added to
+each other so that the \textbf{low} function
+\[
+\operatorname{low}(j) = \max\{ i : R[i][j] \neq 0 \}
+\]
+becomes injective on columns with \(\operatorname{low}(j) \neq 0\), with
+the proviso that a column whose low becomes negative (zero column) is
+left unpaired. Then each nonzero column \(j\) with
+\(\operatorname{low}(j) = i\) records the persistence pair \((i, j)\),
+and the reduced matrix is of the form \(R = D V\) for an invertible
+matrix \(V\).
+\end{theorem}
+
+\begin{proof}
+The column reduction is Gaussian elimination: a column \(j\) with
+\(\operatorname{low}(j) = i\) is added to the current column whenever the
+target column already has a column with low \(i\), which is exactly the
+standard elimination step. Each addition is a column operation and hence
+\(R = D V\) with \(V\) a product of elementary (shear) matrices, so \(V\)
+is invertible. Termination is guaranteed because each nonzero column has
+a unique lowest nonzero row, and a column whose low index is already
+taken is either eliminated to zero or acquires a new, lower low; the
+process can only move lows downward and terminates in finitely many
+steps.
+
+That the pairs \((i,j)\) so obtained are the persistence pairs follows
+from the algebraic interpretation of the reduction as choosing, for each
+birth time \(i\), a canonical representative in the kernel of the
+boundary maps. Writing \(\partial = D\) and tracking the effect of the
+column operations on the basis, one proves by induction on \(j\) that
+the set of columns with low index at most \(i\) spans
+\(\ker \partial_i\), and that the column \(j\) pairs with \(i\) exactly
+when the cycle \(\sigma_{i}\) is killed by the simplex \(\sigma_j\). The
+details are the content of the correctness proof of the standard
+persistence algorithm; see the notes by Edelsbrunner and Harer.
+\end{proof}
+
+\begin{example}
+\label{ex:ch24-reduction}
+Let a filtration add, in order, the edges \(e_1 = ab, e_2 = bc, e_3 = ca\)
+of a triangle. Over \(\mathbb{Z}_2\) the boundary matrix has columns
+\(e_1, e_2, e_3\) with entries supported on the vertices \(a, b, c\):
+\[
+D = \begin{bmatrix}
+1 & 0 & 1 \\
+1 & 1 & 0 \\
+0 & 1 & 1
+\end{bmatrix}
+\]
+with rows ordered \(a, b, c\). The first two columns have distinct lows,
+but column 3 has the same low as column 1, so we add column 1 to column
+3, annihilating row \(a\) and leaving column 3 with low \(c\); a second
+elimination clears it to zero. The nonzero columns give the pairs
+\((a,e_1)\) and \((b,e_2)\), and the zero column 3 records the birth of
+the essential one-dimensional cycle. Each connected component is born at
+a vertex and dies at the edge merging it, and the cycle born at step 3
+never dies: \((\text{c},\infty)\).
+\end{example}
+
+\begin{remark}
+\label{rem:ch24-complexity}
+The naive reduction of an \(m \times m\) boundary matrix costs
+\(O(m^3)\) field operations and dominates the persistence pipeline; the
+matrix is sparse, and with sparse-matrix techniques (typically
+implemented via doubly linked "clear and compress" strategies) the
+practical cost is far smaller. Computing the full homology of the final
+complex alone is a strict subproblem, and no algorithm is known that
+improves on the cubic worst case in general.
+\end{remark}
+
+\section{Stability}
+\label{ch24-stability}
+
+Persistence would be of little use for noisy data if the diagram depended
+sensitively on the input. The key ingredient is a metric on diagrams.
+
+\begin{definition}
+For two persistence diagrams \(A, B\), the \textbf{bottleneck distance}
+is
+\[
+d_B(A, B) = \inf_{\gamma} \max_{p \in A} \| p - \gamma(p) \|_\infty ,
+\]
+where \(\gamma\) ranges over all bijections between the multiset \(A\)
+and the multiset \(B\) after adding to each diagram the diagonal with
+infinite multiplicity, and \(\|\cdot\|_\infty\) is the Chebyshev norm on
+pairs. The \textbf{\(q\)-Wasserstein distance} is the same infimum with
+the maximum replaced by a \(q\)-th-power sum, raised to \(1/q\).
+\end{definition}
+
+The fundamental stability result asserts that persistence is a
+Lipschitz map from the space of tame functions to the space of
+diagrams.
+
+\begin{theorem}[Stability of persistence diagrams, Cohen--Steiner--Edelsbrunner--Harer]
+\label{thm:ch24-stability}
+Let \(f, g : X \to \mathbb{R}\) be tame functions on a triangulable space
+\(X\), and let \(K^f_t = f^{-1}((-\infty, t])\) and \(K^g_t\) be the
+sublevel filtrations. Then
+\[
+d_B\big(\operatorname{Dgm}(f), \operatorname{Dgm}(g)\big) \le \| f - g \|_\infty .
+\]
+\end{theorem}
+
+\begin{proof}
+(Sketch.) For \(\delta = \| f - g \|_\infty\), the sublevel sets are
+nested up to the error \(\delta\):
+\[
+f^{-1}((-\infty, t]) \subseteq g^{-1}((-\infty, t + \delta]) \subseteq
+f^{-1}((-\infty, t + 2\delta]) ,
+\]
+so the two filtrations are \emph{interleaved}: the maps induced by the
+inclusions are compatible with shifts of the parameter by \(\delta\).
+One shows, by an algebraic lemma on persistence modules, that a
+\(\delta\)-interleaving forces the diagrams to be \(\delta\)-close in the
+bottleneck distance: the interleaving maps furnish a candidate
+matching between the interval decompositions of
+Theorem~\ref{thm:ch24-structure}, and each interval \([b,d]\) of one
+module is matched to an interval of the other whose endpoints differ
+from \((b,d)\) by at most \(\delta\) in the Chebyshev norm. The matching
+extends to a bijection by matching leftover intervals to the diagonal.
+\end{proof}
+
+\begin{corollary}
+\label{cor:ch24-wasserstein}
+For a continuous function \(f\) on a compact domain and a
+uniformly convergent sequence of approximations \(g_n \to f\),
+the persistence diagrams converge to \(\operatorname{Dgm}(f)\) in the
+bottleneck distance.
+\end{corollary}
+
+\begin{proof}
+Continuity of \(f\) and \(g_n\) gives tameness, and uniform convergence
+gives \(\| f - g_n \|_\infty \to 0\); the theorem then forces
+\(d_B(\operatorname{Dgm}(f), \operatorname{Dgm}(g_n)) \to 0\).
+\end{proof}
+
+\begin{remark}
+\label{rem:ch24-stability-remarks}
+The stability theorem is what licenses the entire pipeline of
+Chapter~\ref{chapter-25-topological-data-analysis}: replacing an unknown
+shape by a finite point sample and a triangulation changes the diagram
+by at most the sampling error. For the sublevel filtrations of functions
+the statement is sharp, and for the Vietoris--Rips filtrations of
+Chapter~\ref{chapter-25-topological-data-analysis} the analogous
+statement holds with the interleaving distance between filtered spaces.
+The Wasserstein analogues of the theorem were established later by
+Cohen--Steiner, Edelsbrunner, Harer, and Mileyko.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch24-c23-implementation}
+
+The following code reduces the boundary matrix of a filtration and
+recovers the persistence pairs, following Theorem~\ref{thm:ch24-pairing}.
+It works over the field \(\mathbb{Z}_2\), so boundary entries are stored
+as sets of row indices and column addition is symmetric difference.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/complex>
+#include <algorithm>
+#include <cstdint>
+#include <map>
+#include <print>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace geom {
+
+// A boundary matrix over Z_2, stored column-wise as bit sets.
+// Column j records which simplices appear in the boundary of
+// the j-th simplex of the filtration.
+using column = std::uint64_t;
+
+class boundary_matrix {
+    std::vector<column> cols_;
+public:
+    explicit boundary_matrix(std::size_t m) : cols_(m, 0) {}
+
+    void set_bit(std::size_t col, std::size_t row) {
+        cols_[col] |= (column{1} << row);
+    }
+
+    // Index of the lowest set bit, or -1 for the zero column.
+    static int low(column c) {
+        if (c == 0) return -1;
+        int i = 0;
+        while ((c & 1) == 0) { c >>= 1; ++i; }
+        return i;
+    }
+
+    // Standard reduction: R = D V with injective lows.
+    std::vector<std::pair<int, int>> reduce() {
+        const std::size_t m = cols_.size();
+        std::vector<int> low_of(m, -1);     // low index per column
+        std::vector<std::pair<int, int>> pairs;
+        for (std::size_t j = 0; j < m; ++j) {
+            int lowj = low(cols_[j]);
+            while (lowj >= 0 && low_of[static_cast<std::size_t>(lowj)] >= 0) {
+                // add column with the same low to eliminate this row
+                cols_[j] ^= cols_[static_cast<std::size_t>(low_of[lowj])];
+                lowj = low(cols_[j]);
+            }
+            if (lowj >= 0) {
+                low_of[static_cast<std::size_t>(lowj)] = static_cast<int>(j);
+                pairs.emplace_back(lowj, static_cast<int>(j));
+            }
+        }
+        // Zero columns are the negative simplices: births of
+        // essential classes, reported with death = infinity.
+        std::vector<std::pair<int, int>> result;
+        std::vector<char> paired(m, 0);
+        for (auto [b, d] : pairs) { paired[static_cast<std::size_t>(b)] = 1; result.emplace_back(b, d); }
+        for (std::size_t j = 0; j < m; ++j) {
+            if (!paired[j] && low(cols_[j]) == -1)
+                result.emplace_back(static_cast<int>(j), -1);   // infinite death
+        }
+        return result;
+    }
+};
+
+// Build the boundary matrix of a filtration given by the library's
+// simplicial_complex type: each simplex carries an index equal to
+// its position in the filtration order.
+boundary_matrix from_filtration(const simplicial_complex& K) {
+    const std::size_t m = K.size();
+    boundary_matrix D(m);
+    for (std::size_t j = 0; j < m; ++j) {
+        for (int face : K.boundary_of(j))     // face indices in the same order
+            D.set_bit(j, static_cast<std::size_t>(face));
+    }
+    return D;
+}
+
+// Convenience wrapper: persistence pairs of a filtration.
+std::vector<std::pair<int, int>> persistence_pairs(const simplicial_complex& K) {
+    return from_filtration(K).reduce();
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+\label{rem:ch24-cpp-remarks}
+The reduction above uses packed 64-bit columns and runs in
+\(O(m^2 \cdot w)\) time, where \(w\) bounds the boundary size; a
+production implementation replaces the set bits with sparse sorted
+lists, applies the \emph{clearing} optimization (deleting the column of
+each positive simplex as soon as it is paired), and processes each
+homological dimension separately. The `geom/complex` header supplies the
+`simplicial_complex` type, the filtration order, and the boundary
+generator used above.
+\end{remark}
+
+\section{Applications}
+\label{ch24-applications}
+
+\begin{itemize}
+\item \textbf{Shape and image analysis}: the persistence diagram of the
+sublevel filtration of a scalar field (e.g.\ a distance transform)
+summarizes the bump structure of a shape and is stable under
+deformations by Theorem~\ref{thm:ch24-stability}.
+\item \textbf{Sensor and network coverage}: given the coverage regions of
+a set of sensors, persistent homology of the union of balls detects
+uncovered holes and certifies coverage even with unreliable
+localization.
+\item \textbf{Molecular structure}: persistent homology of the union of
+Voronoi cells of a biomolecule, filtered by atom radius, identifies
+cavities, channels, and binding pockets from molecular dynamics
+trajectories.
+\item \textbf{Time series and signal analysis}: the \emph{persistence
+landscape} and other functional summaries of the diagram turn the
+discrete diagram into a normed function space suitable for
+statistical learning.
+\item \textbf{Cluster stability}: the \(0\)-dimensional diagram of a
+distance filtration records the merging hierarchy of clusters, and the
+persistence of a merge quantifies the robustness of each
+cluster split, complementing the methods of
+Chapter~\ref{chapter-25-topological-data-analysis}.
+\item \textbf{Discretization of spaces}: the optimal choice of a mesh
+for a domain can be guided by the persistence of the topological
+features of the underlying continuous object, as sampled and
+triangulated in Chapters~\ref{chapter-29-triangulations-mesh-generation}
+and~\ref{chapter-35-curve-surface-reconstruction}.
+\end{itemize}
+
+\section{Exercises}
+\label{ch24-exercises}
+
+\begin{enumerate}
+\item Verify that the boundary of the boundary of a tetrahedron is zero
+both by direct computation and by the sign-cancellation argument of
+Theorem~\ref{thm:ch24-boundary-square}.
+\item Compute the Betti numbers of the torus directly from a cell
+decomposition with one vertex, two edges, and one face, and check the
+Euler--Poincaré formula.
+\item Show that over a field, \(H_k(K \sqcup K') \cong H_k(K) \oplus
+H_k(K')\) for disjoint complexes, and deduce that
+\(\beta_0\) counts the connected components.
+\item Give a filtration of a complex whose persistence diagram contains
+the pair \((2,5)\), and reduce its boundary matrix by hand to verify the
+pairing of Theorem~\ref{thm:ch24-pairing}.
+\item Prove that in the reduction of Theorem~\ref{thm:ch24-pairing},
+whenever a simplex \(\sigma_j\) is a positive simplex (the boundary of a
+cell), its column becomes zero after reduction; when is the converse
+false?
+\item Let a filtration consist of a single edge. Show that the diagram
+contains the pair \((b,e)\) in dimension \(0\) and explain why the
+companion essential class is born at the older endpoint.
+\item Show directly from the definition that the bottleneck distance
+satisfies the triangle inequality.
+\item Prove the interleaving bound used in
+Theorem~\ref{thm:ch24-stability}: a \(\delta\)-interleaving of two
+persistence modules implies \(d_B \le \delta\), in the special case of
+modules that decompose into two interval modules.
+\item Compute the persistence diagram of the filtration that adds the
+vertices and edges of a pentagon in the order of a walk around its
+boundary, and identify which pairs are \(0\)-dimensional.
+\item (Project) Implement the reduction of the code above for
+\(\mathbb{Z}_p\), \(p \in \{2, 3, 5\}\), and compare the persistence
+diagrams of a small filtration across fields. In which cases do the
+diagrams differ?
+\end{enumerate}
+
+\section{References}
+\label{ch24-references}
+
+\begin{enumerate}
+\item Edelsbrunner, H., Harer, J. \emph{Computational Topology: An
+Introduction}. AMS, 2010.
+\item Edelsbrunner, H., Letscher, D., Zomorodian, A. ``Topological
+persistence and simplification.'' \emph{Discrete Comput. Geom.} 28
+(2002): 511--533.
+\item Zomorodian, A., Carlsson, G. ``Computing persistent homology.''
+\emph{Discrete Comput. Geom.} 33 (2005): 249--274.
+\item Zomorodian, A., Carlsson, G. ``Localized homology.''
+\emph{Comput. Geom.} 41 (2008): 126--148.
+\item Cohen-Steiner, D., Edelsbrunner, H., Harer, J. ``Stability of
+persistence diagrams.'' \emph{Discrete Comput. Geom.} 37 (2007):
+103--120.
+\item Cohen-Steiner, D., Edelsbrunner, H., Harer, J., Mileyko, Y.
+``Lipschitz functions have \(L_p\)-stable persistence.'' \emph{Found.
+Comput. Math.} 10 (2010): 127--139.
+\item Dey, T. K., Wang, Y. \emph{Computational Topology for Data
+Analysis}. Cambridge University Press, 2022.
+\item Munkres, J. R. \emph{Elements of Algebraic Topology}.
+Addison--Wesley, 1984.
+\item Otter, N., Porter, M. A., Tillmann, U., Grindrod, P.,
+Harrington, H. A. ``A roadmap for the computation of persistent
+homology.'' \emph{EPJ Data Science} 6 (2017): 17.
+\item Edelsbrunner, H., Harer, J. ``Persistent homology: a survey.'' In
+\emph{Surveys on Discrete and Computational Geometry}, Contemporary
+Mathematics 453, AMS, 2008: 257--282.
+\end{enumerate}

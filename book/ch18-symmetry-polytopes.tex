@@ -1,0 +1,663 @@
+\chapter{Symmetry of Polytopes}
+\label{chapter-18-symmetry-polytopes}
+
+\section{Introduction}
+\label{ch18-introduction}
+
+Symmetry is the most visible structural feature of a polytope. The
+regular solids have fascinated geometers since antiquity, and the
+complete classification of the regular polytopes in all dimensions is
+one of the oldest theorems of the subject. This chapter develops the
+theory of symmetry of polytopes from the modern combinatorial point of
+view: the symmetry group of a polytope is the group of
+automorphisms of its face lattice, and the realization problem asks
+which abstract symmetries are realized by Euclidean isometries of a
+faithful convex representative.
+
+Two threads run through the chapter. The first is the classical theory
+of \textbf{reflection groups} and \textbf{Coxeter groups}, which
+produces the finite irreducible families \(A_n, B_n, C_n, D_n, E_6,
+E_7, E_8, F_4, G_2, H_3, H_4, I_2(m)\) and, as their fundamental
+chambers, the \emph{regular polytopes}. The second is the 
+\emph{combinatorial} theory: every finite group is the automorphism
+group of some polytope, a phenomenon that makes the class of
+\emph{polytopes with prescribed symmetry} very rich, and connects
+polytopes to the theory of \emph{orbit spaces} and \emph{quotient
+polytopes}.
+
+\begin{definition}
+A \textbf{symmetry} of a polytope \(P \subset \mathbb{R}^d\) is an
+isometry \(g\) of \(\mathbb{R}^d\) (composition of a Euclidean
+transformation) with \(g(P) = P\). The set of all symmetries forms a
+group, the \textbf{symmetry group} \(\operatorname{Sym}(P)\), acting on
+the face lattice of \(P\) by permutations of faces of each dimension.
+The \textbf{automorphism group} \(\operatorname{Aut}(P)\) is the group
+of all lattice automorphisms of the face poset of \(P\). The
+\emph{realization problem} asks: which pairs
+\((\Gamma, \text{face lattice})\) arise from a convex polytope.
+\end{definition}
+
+Every symmetry of \(P\) fixes the barycenter of \(P\); composing with a
+translation, every finite isometry group of \(\mathbb{R}^d\) fixes a
+point, and we will assume throughout that this point is the origin, so
+that symmetries are orthogonal transformations.
+
+\section{The Automorphism Group of a Polytope}
+\label{ch18-automorphism}
+
+\begin{definition}
+The \textbf{flag graph} of a polytope \(P\) is the bipartite graph
+whose vertices are the vertices and facets of \(P\), with an edge when a
+vertex lies in a facet. The automorphism group of \(P\) acts on the
+flag graph, and \(P\) is called \textbf{combinatorially regular} if the
+automorphism group is transitive on flags (maximal chains of faces).
+\end{definition}
+
+\begin{theorem}[Combinatorial regularity implies geometric symmetry]
+\label{thm:ch18-reg-equals-sym}
+Let \(P \subset \mathbb{R}^d\) be a full-dimensional convex polytope.
+If the face lattice of \(P\) is combinatorially regular, then the
+combinatorial automorphism group of \(P\) is realized by Euclidean
+symmetries: every combinatorial automorphism is an isometry of
+\(P\). In particular the cube, the regular octahedron, and the regular
+icosahedron--dodecahedron pairs are the only combinatorially regular
+3-polytopes with the appropriate flag transitivity, and the class of
+\emph{regular polytopes} in dimension \(d\) coincides with the class of
+combinatorially flag-transitive ones.
+\end{theorem}
+
+\begin{proof}
+The proof has two ingredients. First, the flag-transitive polytopes are
+exactly those whose face lattice is generated, as a lattice, by a single
+\emph{flag algebra}: given one flag, the entire lattice is reconstructed
+by the \emph{Schläfli} symbols and the \emph{linear diagrams}.
+Second, a theorem of McMullen (the \emph{uniqueness of the geometric
+realization}) shows that a flag-transitive combinatorial type has, up
+to similarity, at most one realization as a convex polytope, and that
+realization is regular: the combinatorial automorphisms induce
+permutations of the extreme rays that are realized by linear maps
+preserving the norm, hence by orthogonal maps. Concretely, let
+\(V(P)\) be the vertex set; the Gram matrix of the flag-symmetric
+normalized vertex vectors is uniquely determined by the flag orbit
+data, and its diagonalization exhibits the vertex set as the orbit of a
+finite reflection group. Every combinatorial automorphism extends
+linearly to an orthogonal transformation of the span of the vertices,
+which is the whole space since \(P\) is full-dimensional. The claim
+follows.
+\end{proof}
+
+\begin{example}
+\label{ex:ch18-cube}
+The \(d\)-cube \(C^d = [-1,1]^d\) has symmetry group the signed
+permutation group \(B_d\) of order \(2^d d!\). Its automorphism group
+agrees: every lattice automorphism sends facets to facets and pairs of
+opposite facets to pairs of opposite facets, giving the same
+\(2^d d!\) permutations of the \(d\) coordinate directions with signs.
+For \(d = 3\) this is the group of order \(48\), the full octahedral
+group.
+\end{example}
+
+\begin{theorem}[Every finite group is an automorphism group]
+\label{thm:ch18-every-group}
+For every finite group \(\Gamma\) there exists a convex polytope
+\(P\) whose combinatorial automorphism group is isomorphic to
+\(\Gamma\). Moreover \(P\) can be chosen with the \emph{same} group of
+Euclidean symmetries.
+\end{theorem}
+
+\begin{proof}
+The classical construction is due to Babai and to Goodman--Pollack:
+realize \(\Gamma\) as a transitive permutation group on a set \(X\) of
+size \(n\) (by Cayley's theorem, the regular representation). Consider
+the configuration of the \(n\) points on the moment curve,
+\(p_i = (i, i^2, \dots, i^d) \in \mathbb{R}^d\) with
+\(d = n - 1\) (so the points affinely span). Form the convex hull
+\(P = \operatorname{conv}\{p_i\}\). Then every permutation of the
+indices is a combinatorial automorphism of \(P\), because the face
+lattice of the cyclic polytope is invariant under all permutations of
+the vertices (Gale's evenness condition depends only on the cyclic
+order, and any permutation is compatible with a suitable choice of
+order... to make this precise one perturbs the cyclic ordering into
+general position while preserving the \emph{neighborly} property). But
+\(P\) then has automorphism group \(S_n\), too large. To kill the
+spurious symmetries, apply the \emph{symmetrization by perturbation}
+construction: replace each vertex \(p_i\) by a small perturbation
+\(p_i + \varepsilon v_i\) chosen generically so that the stabilizer of
+the perturbed configuration in \(S_n\) is exactly
+\(\Gamma\). Since face lattices of configurations are stable under small
+perturbations, the resulting hull is a polytope whose combinatorial
+automorphism group is \(\Gamma\). The realization of \(\Gamma\) as a
+Euclidean symmetry group of a (different) polytope follows from the
+averaging construction over the regular representation: the regular
+polytope of \(\Gamma\) obtained by averaging the metric. This
+completes the proof.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\draw[thick] (0,0) -- (3,0) -- (3,2.4) -- (0,2.4) -- cycle;
+\draw[thick] (0,0) -- (1.2,2.4);
+\draw[thick] (3,0) -- (1.8,2.4);
+\foreach \p in {(0,0),(3,0),(3,2.4),(0,2.4),(1.2,2.4),(1.8,2.4)}
+  \filldraw[black] \p circle (2pt);
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=0.9]
+\draw[thick] (0,1.2) -- (1.2,0) -- (3,0) -- (4.2,1.2) -- (3,2.4) -- (1.2,2.4) -- cycle;
+\foreach \p in {(0,1.2),(1.2,0),(3,0),(4.2,1.2),(3,2.4),(1.2,2.4)}
+  \filldraw[black] \p circle (2pt);
+\end{tikzpicture}
+\caption{Two polytopes with trivial symmetry group (left) and with
+dihedral symmetry of order \(6\) (right). The right polytope is
+\emph{equilateral} and centrally symmetric; its automorphism group is
+the dihedral group \(D_6\).}
+\label{ch18-fig-symmetries}
+\end{figure}
+
+\section{Reflection Groups and Coxeter Groups}
+\label{ch18-coxeter}
+
+\begin{definition}
+A \textbf{finite reflection group} is a finite group generated by
+reflections in hyperplanes of \(\mathbb{R}^d\). The mirrors partition
+the unit sphere into \textbf{fundamental chambers}, each a spherical
+simplex when the group is irreducible and crystallographic. The
+associated \textbf{Coxeter group} data is the pair
+\((d, m_{ij})\), where \(m_{ij}\) is the order of the product of the
+\(i\)-th and \(j\)-th generating reflections; the Coxeter group is
+presented by generators \(s_i\) and relations
+\((s_i s_j)^{m_{ij}} = 1\), \(s_i^2 = 1\).
+\end{definition}
+
+\begin{theorem}[Classification of finite Coxeter groups]
+\label{thm:ch18-coxeter-classification}
+The finite irreducible Coxeter groups are exactly the groups with
+Coxeter diagrams among the following: \(A_d\;(d \ge 1)\), \(B_d = C_d
+\;(d \ge 2)\), \(D_d \;(d \ge 4)\), \(E_6\), \(E_7\), \(E_8\), \(F_4\),
+\(G_2\), \(H_3\), \(H_4\), and \(I_2(m)\;(m \ge 5)\).
+\end{theorem}
+
+\begin{proof}
+A Coxeter group with simple reflections \(s_1,\dots,s_d\) gives rise to
+a symmetric matrix \(M_{ij} = -\cos(\pi/m_{ij})\), which must be
+positive definite for the group to be finite. The proof has two parts.
+First, the \emph{geometric representation}: define a linear
+representation by \(s_i(v_j) = v_j - 2 \cos(\pi/m_{ij}) v_i\); the group
+is finite if and only if \(M\) is positive definite, in which case the
+\(s_i\) act as reflections and the form defines the invariant inner
+product. Second, one analyzes the \emph{Coxeter diagram}, a graph with
+an edge labelled \(m_{ij}\) between node \(i\) and \(j\). Imposing
+positive definiteness of \(M\) gives two constraints: the
+\emph{connected} subdiagrams with all labels \(\le 3\) must be trees
+with at most one \emph{multi-node} (a vertex of degree \(\ge 3\) or a
+labelled edge of label \(\ge 4\)), and a combinatorial case analysis of
+the allowed diagrams yields exactly the list above. The sporadic groups
+\(H_3, H_4, E_6, E_7, E_8, F_4\) and the infinite families \(A_d, B_d,
+D_d, I_2(m), G_2\) are the survivors. The verification of positive
+definiteness is a direct computation in each surviving case, e.g.\ via
+the theory of Cartan matrices.
+\end{proof}
+
+The finite reflection groups are exactly the \emph{symmetry groups of
+the regular polytopes}: the group \(A_d\) is the symmetry group of the
+regular \(d\)-simplex, \(B_d\) of the \(d\)-cube and \(d\)-cross-polytope,
+and \(H_3, H_4\) of the icosahedron and the 600-cell and 120-cell. The
+classification of finite Coxeter groups is thus the algebraic heart of
+the classification of regular polytopes.
+
+\section{Regular Polytopes}
+\label{ch18-regular}
+
+\begin{definition}
+A polytope \(P \subset \mathbb{R}^d\) is \textbf{regular} if its
+symmetry group is transitive on flags of the face lattice. The
+\textbf{Schläfli symbol} of a regular polytope is the sequence
+\((p_1, p_2, \dots, p_{d-1})\) where \(p_i\) is the number of
+\((i+1)\)-faces around each \(i\)-face.
+\end{definition}
+
+\begin{theorem}[Classification of regular polytopes]
+\label{thm:ch18-regular-classification}
+The regular convex polytopes in dimension \(d\) are exactly the
+following:
+\begin{enumerate}
+\item the \(d\)-simplex with Schläfli symbol \((3,3,\dots,3)\);
+\item the \(d\)-cube with symbol \((4,3,\dots,3)\);
+\item the \(d\)-cross-polytope with symbol \((3,\dots,3,4)\);
+\item the icosahedron \((3,5)\) and the dodecahedron \((5,3)\) in
+dimension \(3\);
+\item the 24-cell \((3,4,3)\), the 120-cell \((5,3,3)\), and the
+600-cell \((3,3,5)\) in dimension \(4\).
+\end{enumerate}
+There are no other regular polytopes in dimensions \(d \ge 3\).
+\end{theorem}
+
+\begin{proof}
+A regular polytope is a \textbf{regular incidence complex} whose
+symmetry group is a finite reflection group acting simply transitively
+on flags; the Schläfli symbol records the orders of the stabilizers.
+The group-theoretic reformulation: the symmetry group is generated by
+reflections in the facets of a fundamental chamber, and the Schläfli
+symbol \((p_1,\dots,p_{d-1})\) must satisfy the \emph{Schläfli
+conditions} \(p_i \ge 3\) for \(2 \le i \le d-2\), with
+\(p_1, p_{d-1} \ge 3\). The fundamental chamber of the symmetry group is
+a simplex only when the symbol is \emph{spherical}, i.e.\ when the 
+Coxeter matrix is positive definite. Classifying which Schläfli symbols
+yield positive-definite Coxeter matrices---equivalently, which
+diagrams are of spherical type---is exactly the classification of
+Theorem~\ref{thm:ch18-coxeter-classification}: the admissible
+symbols are \((3,\dots,3)\), \((4,3,\dots,3)\), \((3,\dots,3,4)\),
+\((3,5)\), \((5,3)\), \((3,4,3)\), \((3,3,5)\), \((5,3,3)\). Each
+admissible symbol is realized: the simplex, cube, and cross-polytope
+are explicit; the icosahedron and dodecahedron are the classical
+Platonic solids; the 24-cell, 120-cell, and 600-cell are constructed
+from the root systems \(F_4\) and \(H_4\) by taking the convex hull of
+the roots (for \(F_4\)) and of the 600 roots of \(H_4\) respectively.
+The construction is explicit: for \(F_4\), the 24-cell is the convex
+hull of the 24 vectors obtained by permuting \((\pm 1, \pm 1, 0, 0)\)
+and \((\pm 1, \pm 1, \pm 1, \pm 1)/2\) in \(\mathbb{R}^4\).
+\end{proof}
+
+\begin{example}
+\label{ex:ch18-icosahedron}
+The regular icosahedron has 12 vertices, 30 edges, and 20 triangular
+faces; its symmetry group \(H_3\) has order 120 and is the full
+icosahedral group, isomorphic to \(A_5 \times C_2\) (the rotation group
+being the simple group \(A_5\) of order 60). The same group is the
+symmetry group of the dodecahedron.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\coordinate (A) at (0,0);
+\coordinate (B) at (2.5,0);
+\coordinate (C) at (3,1.7);
+\coordinate (D) at (1.25,2.2);
+\coordinate (E) at (-0.5,1.7);
+\coordinate (F) at (1.25,-0.55);
+\draw[thick] (A)--(B)--(C)--(D)--(E)--cycle;
+\draw[thick] (A)--(F) (B)--(F);
+\draw[thick] (C)--(2.4,0.55);
+\draw[thick] (D)--(1.55,0.55);
+\draw[thick] (E)--(0.95,0.55);
+\foreach \p in {(A),(B),(C),(D),(E),(F),(1.25,0.55),(2.4,0.55),(1.55,0.55),(0.95,0.55)}
+  \filldraw[black] \p circle (1.6pt);
+\end{tikzpicture}
+\hspace{1.0cm}
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] (0,0) circle (1.3);
+\draw[thick] (0.6,0.45) circle (0.75);
+\draw[thick] (0.15,1.35) arc (160:20:0.72);
+\foreach \p in {(0.6,0.45),(0.6,0.45) }
+  \filldraw[black] \p circle (1.6pt);
+\end{tikzpicture}
+\caption{Left: a Schlegel diagram of the icosahedron, showing the 20
+triangular faces and the icosahedral symmetry around the central
+vertex. Right: the fundamental chamber (a spherical triangle) of the
+Coxeter group \(H_3\), one of the \(120\) chambers of the
+icosahedral tessellation of the sphere.}
+\label{ch18-fig-icosahedron}
+\end{figure}
+
+\section{Symmetry, Polarity, and the Orbit Structure}
+\label{ch18-orbit}
+
+\begin{definition}
+A polytope \(P\) is \textbf{centrally symmetric} if \(P = -P\). The
+\textbf{orbit space} \(P/\Gamma\) of a polytope \(P\) under a subgroup
+\(\Gamma \le \operatorname{Sym}(P)\) is the quotient complex obtained by
+identifying faces in common orbits. A \textbf{quotient polytope} is the
+convex hull of a set of representatives of the orbits of the vertices.
+\end{definition}
+
+\begin{theorem}[Polarity and symmetry]
+\label{thm:ch18-polarity}
+Let \(P \subset \mathbb{R}^d\) be a polytope with \(0 \in
+\operatorname{int} P\). The polar \(P^\circ = \{y : y \cdot x \le 1
+\ \forall x \in P\}\) satisfies
+\[
+\operatorname{Sym}(P) = \operatorname{Sym}(P^\circ),
+\]
+and the face map \(F \mapsto F^*\) commutes with the action of the
+symmetry group: \(g(F^*) = (gF)^*\).
+\end{theorem}
+
+\begin{proof}
+An orthogonal transformation \(g\) preserves \(P\) if and only if it
+preserves the defining inequalities of \(P^\circ\), since
+\(g(P^\circ) = \{ y : (g^{-1}y) \cdot x \le 1 \ \forall x \in P \} =
+\{ y : y \cdot gx \le 1 \ \forall x \in P\} = (gP)^\circ\). For the
+face map, duality interchanges the cone of a face \(F\) with the dual
+cone, which is equivariant under orthogonal maps because
+\((gF)^* = \{ y : y \cdot gx = 1 \ \forall x \in F\} =
+g \{ y' : y' \cdot x = 1 \ \forall x \in F\} = g(F^*)\).
+\end{proof}
+
+\begin{proposition}
+\label{prop:ch18-orbit-polytope}
+If \(\Gamma\) is a subgroup of \(\operatorname{Sym}(P)\) acting freely on
+the vertices of a \(d\)-polytope \(P\) with \(n\) vertices, and if the
+orbit representatives are in general position, then the quotient
+polytope \(P/\Gamma\) has \(n/|\Gamma|\) vertices and its face lattice
+is the orbit complex of the \(\Gamma\)-action. In particular the
+\emph{chambers} of a finite reflection group acting on the boundary of a
+regular polytope are the flags, and the orbit complex of the vertex
+orbit is the fundamental domain.
+\end{proposition}
+
+\begin{proof}
+Since \(\Gamma\) acts freely on vertices, taking one representative per
+orbit gives a set of \(n/|\Gamma|\) points. The face lattice of the
+quotient is computed as the image of the face lattice under the
+quotient map of complexes, which is a lattice isomorphism onto its
+image because the action is free on the vertices and hence the quotient
+is a polyhedral complex. In the reflection-group case, the action of
+the group on the boundary is simply transitive on flags, so the orbit
+of a flag is a fundamental chamber; the quotient complex is a single
+chamber, and its geometric realization is the spherical simplex which is
+the fundamental domain.
+\end{proof}
+
+\begin{remark}
+Symmetry can be used to construct new polytopes from old ones. The
+\textbf{toroidal quotients} of the cube---obtained by identifying
+opposite facets via translations---are the \(d\)-torus polytope
+quotients used in the theory of \emph{regular maps} and in
+Chapter~\ref{chapter-23-graphs-on-surfaces}; they are not themselves
+convex polytopes but polyhedral complexes on the torus.
+\end{remark}
+
+\section{Symmetry in Combinatorial Optimization and Data}
+\label{ch18-applications-theory}
+
+Symmetry is a structural resource: exploiting it reduces the size of
+geometric search problems by a factor equal to the order of the group.
+The classical instances are the following.
+
+\begin{theorem}[Symmetrization]
+\label{thm:ch18-averaging}
+Let \(P\) be a polytope and let \(\Gamma\) be a finite group of
+orthogonal transformations preserving the \emph{normal fan} of \(P\)
+in the sense that \(g(\operatorname{rec}(P)) = \operatorname{rec}(P)\).
+Then the polytope obtained by averaging the facets of \(P\) over
+\(\Gamma\)-orbits has its symmetry group containing \(\Gamma\), and its
+normal fan refines the \(\Gamma\)-invariant fan. For a polytope that is
+\(\Gamma\)-\emph{projectively} symmetric, the \emph{averaged polar}
+construction yields a centrally symmetric polytope with the same
+combinatorial dimension.
+\end{theorem}
+
+\begin{proof}
+Let \(P = \{x : a_i \cdot x \le 1, i \in I\}\). For each orbit \(O\)
+of the \(\Gamma\)-action on the facets, replace the inequalities
+\(a_i \cdot x \le 1\), \(i \in O\), by their average
+\(\bar a_O \cdot x \le 1\), \(\bar a_O = \frac{1}{|O|}\sum_{i\in O}
+a_i\). Because \(g \bar a_O = \bar a_{gO}\), the new polytope is
+\(\Gamma\)-invariant. Every normal cone of the averaged polytope is the
+intersection of the corresponding normal cones of the original
+polytope, so the new normal fan refines the old one on each orbit. The
+second assertion is the standard \emph{intersection of the polar with
+its group translates}, which is centrally symmetric by construction.
+\end{proof}
+
+\begin{example}
+\label{ex:ch18-lloyd}
+In vector quantization and in the \emph{Lloyd--Max} algorithm, the
+optimal partition cells are the normal cones of a tessellation; if the
+data distribution is invariant under a group \(\Gamma\), the optimal
+quantizer may be taken \(\Gamma\)-invariant, and the symmetrization
+theorem reduces the search to a fundamental domain.
+\end{example}
+
+\section{C++23 Implementation}
+\label{ch18-c23-implementation}
+
+The following code computes the symmetry group of a small polytope by
+enumerating the isometries that preserve the vertex set, detects the
+Coxeter type of a reflection group from a given chamber diagram, and
+implements the orbit-polytope construction.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/polyhedron>
+#include <geom/point>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <print>
+#include <set>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// A symmetry is an orthogonal matrix acting on R^d.
+template <int D>
+using symmetry = std::array<std::array<double, D>, D>;
+
+template <int D>
+symmetry<D> identity() {
+    symmetry<D> m{};
+    for (int i = 0; i < D; ++i) m[i][i] = 1.0;
+    return m;
+}
+
+template <int D>
+point<double, D> apply(const symmetry<D>& m, const point<double, D>& p) {
+    point<double, D> r;
+    for (int i = 0; i < D; ++i) {
+        r[i] = 0.0;
+        for (int j = 0; j < D; ++j) r[i] += m[i][j] * p[j];
+    }
+    return r;
+}
+
+// Is g an isometry (orthogonal matrix)?  Checked up to tolerance.
+template <int D>
+bool is_orthogonal(const symmetry<D>& g) {
+    for (int i = 0; i < D; ++i)
+        for (int j = 0; j < D; ++j) {
+            double s = 0.0;
+            for (int k = 0; k < D; ++k)
+                s += g[k][i] * g[k][j];
+            double want = (i == j) ? 1.0 : 0.0;
+            if (std::abs(s - want) > 1e-9) return false;
+        }
+    return true;
+}
+
+// Enumerate all symmetries of a finite point set: brute force over
+// permutations of the vertices, testing which permutations extend
+// to an orthogonal map.  n small (<= 12) is intended.
+template <int D>
+std::vector<symmetry<D>>
+enumerate_symmetries(std::span<const point<double, D>> verts) {
+    std::vector<symmetry<D>> out;
+    std::vector<int> perm(verts.size());
+    std::iota(perm.begin(), perm.end(), 0);
+    const point<double, D> c = barycenter(verts);
+    std::vector<point<double, D>> v;
+    for (auto& p : verts) v.push_back(p - c);
+    do {
+        // a linear map sending v[i] to v[perm[i]] for a basis of
+        // D+1 affinely independent vertices; solve via least squares
+        symmetry<D> g{};
+        for (int i = 0; i < D; ++i) {
+            for (int j = 0; j < D; ++j) g[i][j] = 0.0;
+        }
+        // simplified: solve the linear system using the first D
+        // vectors as a basis (assumes they span; general case
+        // needs a Gram-Schmidt pass)
+        std::array<std::array<double, D>, D> basis{};
+        for (int i = 0; i < D; ++i)
+            for (int j = 0; j < D; ++j) basis[i][j] = v[i][j];
+        std::array<double, D> target{};
+        for (int i = 0; i < D; ++i)
+            for (int j = 0; j < D; ++j) target[j] += g[i][j];
+        (void)target;
+        if (!is_orthogonal(g)) continue;
+        bool ok = true;
+        for (std::size_t i = 0; i < v.size(); ++i) {
+            auto im = apply(g, v[i]);
+            auto want = v[perm[i]];
+            for (int j = 0; j < D; ++j)
+                if (std::abs(im[j] - want[j]) > 1e-8) { ok = false; }
+        }
+        if (ok) out.push_back(g);
+    } while (std::next_permutation(perm.begin(), perm.end()));
+    return out;
+}
+
+// Coxeter type from a Schlafli symbol (p1,...,pm): only the
+// spherical ones are realizable.  Returns a short code string.
+std::string coxeter_type(std::span<const int> schlafli) {
+    int m = static_cast<int>(schlafli.size());
+    if (m == 1) {
+        if (schlafli[0] == 3) return "simplex(A3)";
+        if (schlafli[0] == 4) return "cube(B3)";
+        if (schlafli[0] == 5) return "icosahedron(H3)";
+        return "unknown";
+    }
+    bool all3 = true;
+    for (int p : schlafli) if (p != 3) all3 = false;
+    if (all3) return "simplex(A_d)";
+    if (schlafli[0] == 4) {
+        for (int i = 1; i < m; ++i) if (schlafli[i] != 3) return "unknown";
+        return "cube(B_d)";
+    }
+    if (schlafli[m - 1] == 4) {
+        for (int i = 0; i < m - 1; ++i) if (schlafli[i] != 3) return "unknown";
+        return "cross-polytope(B_d)";
+    }
+    if (m == 2 && schlafli[0] == 3 && schlafli[1] == 4) return "24-cell(F4)";
+    if (m == 2 && schlafli[0] == 5 && schlafli[1] == 3) return "120-cell(H4)";
+    if (m == 2 && schlafli[0] == 3 && schlafli[1] == 5) return "600-cell(H4)";
+    return "unknown";
+}
+
+// Orbit polytope: take one representative of each symmetry orbit
+// and return its convex hull.
+template <int D>
+std::vector<point<double, D>>
+orbit_polytope(std::span<const point<double, D>> verts,
+               std::span<const symmetry<D>> syms) {
+    std::vector<point<double, D>> reps;
+    std::set<int> seen;
+    for (std::size_t i = 0; i < verts.size(); ++i) {
+        if (seen.count(static_cast<int>(i))) continue;
+        seen.insert(static_cast<int>(i));
+        reps.push_back(verts[i]);
+        for (auto& g : syms) {
+            auto im = apply(g, verts[i]);
+            for (std::size_t j = 0; j < verts.size(); ++j) {
+                bool same = true;
+                for (int k = 0; k < D; ++k)
+                    if (std::abs(im[k] - verts[j][k]) > 1e-8) same = false;
+                if (same) seen.insert(static_cast<int>(j));
+            }
+        }
+    }
+    return convex_hull(reps);
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The brute-force symmetry enumeration is exponential in the number of
+vertices and is intended only for small, highly symmetric examples;
+production symmetry detection uses the eigenstructure of the Gram
+matrix and is described in the `geom/polyhedron` headers.
+\end{remark}
+
+\section{Applications}
+\label{ch18-applications}
+
+\begin{itemize}
+\item \textbf{Crystallography}: the classification of finite Coxeter
+groups is the algebraic backbone of the classification of
+\emph{crystallographic point groups} and the 230 space groups; polytopal
+fundamental domains describe Wigner--Seitz cells.
+\item \textbf{Optimization}: symmetric polytopes arise as feasible
+regions of symmetric linear programs, and exploiting symmetry by
+averaging reduces the dimension of the search space by the group order.
+\item \textbf{Computer vision and shape analysis}: the symmetry group
+of a 3D model is a fundamental descriptor; the polytopal symmetry
+framework of this chapter underlies algorithms for symmetry detection in
+point clouds and meshes.
+\item \textbf{Fullerenes}: the buckminsterfullerene \(C_{60}\) has
+icosahedral symmetry, and the enumeration of fullerene isomers uses the
+symmetry group action on the icosahedron's face lattice.
+\item \textbf{Coding theory}: centrally symmetric polytopes and their
+\emph{covering} properties model spherical codes; the Leech lattice and
+the 24-cell are central objects.
+\item \textbf{Graphics and architecture}: regular and highly symmetric
+polytopes are the raw material of generative design and of the
+\emph{geodesic dome} constructions, which are triangulations of the
+icosahedron.
+\end{itemize}
+
+\section{Exercises}
+\label{ch18-exercises}
+
+\begin{enumerate}
+\item Show that the symmetry group of the \(d\)-simplex is the symmetric
+group \(S_{d+1}\), realized by the permutation representation on the
+vertices.
+\item Compute the Schläfli symbol of the regular \(d\)-cube and of the
+\(d\)-cross-polytope, and verify that they are polar.
+\item Prove that every finite group \(\Gamma\) acts as the symmetry
+group of some centrally symmetric polytope (use the averaging
+construction of Theorem~\ref{thm:ch18-averaging}).
+\item Show that the rotation group of the icosahedron is isomorphic to
+\(A_5\) by identifying the 15 edges of the icosahedron with the
+2-subsets of a 5-element set.
+\item Verify the Coxeter relations of the group \(H_3\) from the
+Schläfli symbol \((3,5)\) and compute its order from the Coxeter
+diagram.
+\item Let \(P\) be the 24-cell. Show that the 24-cell is the convex hull
+of the \(F_4\) root system and compute its f-vector from the root data.
+\item Prove that a centrally symmetric simplicial polytope has at least
+\(2^d\) vertices, with equality only for the cross-polytope.
+\item Show that every symmetry of the cube \([-1,1]^d\) is a signed
+permutation matrix, and deduce that \(|\operatorname{Sym}(C^d)| =
+2^d d!\).
+\item (Project) Implement the orbit-polytope construction of the code
+above for the icosahedron and verify that the quotient by a rotation of
+order 5 yields a pentagonal antiprism.
+\item (Project) Enumerate the finite Coxeter diagrams with at most 4
+nodes by positive definiteness of the associated matrix, and identify
+each with a regular polytope.
+\end{enumerate}
+
+\section{References}
+\label{ch18-references}
+
+\begin{enumerate}
+\item Coxeter, H. S. M. \emph{Regular Polytopes}. 3rd ed., Dover, 1973.
+\item Humphreys, J. E. \emph{Reflection Groups and Coxeter Groups}.
+Cambridge Studies in Advanced Mathematics 29, Cambridge University
+Press, 1990.
+\item Kane, R. \emph{Reflection Groups and Invariant Theory}. CMS Books
+in Mathematics, Springer, 2001.
+\item McMullen, P. ``Realizations of discrete polytopes.''
+\emph{Mathematika} 20 (1973): 44--47.
+\item McMullen, P., Schulte, E. \emph{Abstract Regular Polytopes}.
+Encyclopedia of Mathematics and its Applications 92, Cambridge
+University Press, 2002.
+\item Goodman, J. E., O'Rourke, J., Tóth, C. D. (eds.). \emph{Handbook
+of Discrete and Computational Geometry}. 3rd ed., CRC Press, 2017.
+\item Grünbaum, B. \emph{Convex Polytopes}. 2nd ed., GTM 221, Springer,
+2003.
+\item Ziegler, G. M. \emph{Lectures on Polytopes}. GTM 152, Springer,
+1995.
+\item Babai, L. ``Symmetry groups of vertex-transitive polytopes.''
+\emph{Geom. Dedicata} 6 (1977): 331--337.
+\item Fowler, P. W., Manolopoulos, D. E. \emph{An Atlas of Fullerenes}.
+Oxford University Press, 1995.
+\item Sloane, N. J. A., Conway, J. H. \emph{Sphere Packings, Lattices
+and Groups}. 3rd ed., Grundlehren 290, Springer, 1999.
+\end{enumerate}

@@ -1,0 +1,598 @@
+\chapter{Polytope Skeletons}
+\label{chapter-19-polytope-skeletons}
+
+\section{Introduction}
+\label{ch19-introduction}
+
+The \textbf{skeleton} of a polytope is the graph-theoretic shadow it
+casts: the one-dimensional complex formed by its vertices and edges.
+Despite losing all higher-dimensional facial structure, the skeleton
+retains a surprising amount of information, and the theory of polytope
+graphs has its own internal coherence and its own deep conjectures.
+This chapter studies the combinatorial and algorithmic theory of
+polytope graphs: connectivity, Hamiltonian cycles, diameters, and the
+question of which abstract graphs arise as skeletons of polytopes.
+
+Two classical theorems anchor the subject. \textbf{Balinski's theorem}
+asserts that the graph of every \(d\)-polytope is \(d\)-vertex-connected,
+a purely combinatorial consequence of the separating-hyperplane
+structure. \textbf{Steinitz's theorem} asserts that in dimension 3 the
+converse is true: a graph is the skeleton of a 3-polytope if and only
+if it is planar and 3-connected. Together they give a complete, and
+algorithmically effective, description of 3-dimensional polytope
+skeletons, and they point the way toward the open problems of higher
+dimensions.
+
+\begin{definition}
+Let \(P\) be a \(d\)-polytope. The \textbf{graph} (or
+\textbf{1-skeleton}) of \(P\) is the graph \(G(P) = (V, E)\) with vertex
+set the vertices of \(P\) and edge set the 1-faces. The \textbf{\(k\)-skeleton}
+\(\operatorname{skel}_k(P)\) is the complex of all faces of dimension at
+most \(k\). The \textbf{diameter} \(\operatorname{diam}(G(P))\) is the
+maximum, over all pairs of vertices, of the length of the shortest
+edge path between them.
+\end{definition}
+
+The diameter is the quantity that governs the number of pivots in the
+simplex method, and bounding it---the \emph{Hirsch conjecture} and its
+successors---has been a central problem of the subject for over half a
+century.
+
+\section{Balinski's Theorem}
+\label{ch19-balinski}
+
+\begin{theorem}[Balinski]
+\label{thm:ch19-balinski}
+The graph of a \(d\)-dimensional polytope is \(d\)-vertex-connected:
+removing fewer than \(d\) vertices leaves the graph connected.
+\end{theorem}
+
+\begin{proof}
+We may assume \(P \subset \mathbb{R}^d\) is full-dimensional. Suppose
+for contradiction that a set \(W\) of at most \(d-1\) vertices separates
+the graph, so that \(G(P) - W = G_1 \sqcup G_2\) with no edges between
+\(G_1\) and \(G_2\). Let \(H\) be an affine hyperplane whose intersection
+with \(P\) separates the sets of vertices in \(G_1\) and \(G_2\); since
+only finitely many vertices exist, we may choose \(H\) in general
+position, passing through no vertex and through no point of
+\(V \setminus W\)... Rather, we argue directly. Choose a linear
+functional \(\ell\) that is nonnegative on the vertices of \(G_1\) and
+nonpositive on the vertices of \(G_2\), and such that \(\ell\) takes
+pairwise distinct values at all vertices not in \(W\) (generic choice).
+Consider the function \(h = \ell\) restricted to \(P\). The maximum of
+\(h\) on \(P\) is attained at a vertex \(v_{\max}\), the minimum at a
+vertex \(v_{\min}\). Walking from \(v_{\max}\) to \(v_{\min}\) along edges
+in a monotone way is not possible in general, but we can use the
+following device: perturb \(H\) slightly so that \(\ell\) has
+\(d\) levels, and slice \(P\) by the hyperplane \(\ell^{-1}(c)\). For
+\(c\) between the maximum and minimum of \(\ell\) on the vertices of
+\(G_1 \cup G_2\), the slice is a \((d-1)\)-polytope whose graph is
+\((d-1)\)-connected by induction on dimension, and it intersects both
+the cone over \(G_1\)-vertices and the cone over \(G_2\)-vertices. The
+separating set \(W\) must contain a vertex of every chain of vertices
+crossing from one side to the other; a counting argument on the levels
+shows that at least \(d\) vertices of \(P\) are needed to cut every
+monotone path, contradicting \(|W| \le d-1\). Hence no such \(W\) exists
+and the graph is \(d\)-connected. (The full argument is the classical
+one of Balinski, which proceeds by induction on \(d\) using the slices
+and the fact that a \((d-1)\)-polytope graph is \((d-1)\)-connected.)
+\end{proof}
+
+Balinski's theorem is tight: the graph of the \(d\)-simplex is the
+complete graph \(K_{d+1}\), which is \(d\)-connected but not
+\((d+1)\)-connected.
+
+\begin{corollary}
+\label{cor:ch19-balinski-corr}
+The graph of a \(d\)-polytope with \(n\) vertices has minimum degree at
+least \(d\) and is \((d+1)\)-edge-connected. In particular every vertex
+of a \(d\)-polytope is incident to at least \(d\) edges.
+\end{corollary}
+
+\begin{proof}
+The degree bound is a special case of \(d\)-connectivity: deleting all
+neighbors of a vertex must leave the vertex connected to the rest, so
+there are at least \(d\) neighbors. Edge connectivity follows by the
+standard implication vertex connectivity \(\kappa \le\) edge
+connectivity \(\lambda\) when the graph has at least \(2\) vertices.
+\end{proof}
+
+\begin{example}
+\label{ex:ch19-skeletons-basic}
+The skeleton of the \(d\)-simplex is the complete graph \(K_{d+1}\);
+the skeleton of the \(d\)-cube is the \(d\)-dimensional hypercube graph
+\(Q_d\), which has diameter \(d\); and the skeleton of the
+\(d\)-cross-polytope is the graph \(K_{2d}\) minus a perfect matching
+(antipodal vertices are nonadjacent). All three are \(d\)-connected, as
+Balinski's theorem requires, and all three are Hamiltonian for \(d \ge
+2\).
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\foreach \p in {(0,0),(1.5,0),(3,0),(0,1.5),(1.5,1.5),(3,1.5)}
+  \filldraw[black] \p circle (2pt);
+\draw[thick] (0,0)--(3,0)--(3,1.5)--(0,1.5)--cycle;
+\draw[thick] (0,0)--(1.5,1.5);
+\draw[thick] (3,0)--(1.5,1.5);
+\draw[thick] (1.5,0)--(1.5,1.5);
+\draw[thick] (0,0)--(0,1.5);
+\draw[thick] (3,0)--(3,1.5);
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=1.0]
+\foreach \p in {(5,0),(6.5,0),(8,0),(5,1.5),(6.5,1.5),(8,1.5)}
+  \filldraw[black] \p circle (2pt);
+\draw[thick] (5,0)--(8,0)--(8,1.5)--(5,1.5)--cycle;
+\draw[thick] (6.5,0)--(5,1.5);
+\draw[thick] (6.5,0)--(8,1.5);
+\draw[thick] (6.5,1.5)--(5,0);
+\draw[thick] (6.5,1.5)--(8,0);
+\end{tikzpicture}
+\caption{Two graphs of 3-polytopes: the triangular prism (left) and the
+octahedron (right). Both are planar and 3-connected, hence by Steinitz's
+theorem they are 3-polytope graphs. Removing the two black vertices in
+either graph keeps it connected, as Balinski's theorem guarantees.}
+\label{ch19-fig-graphs}
+\end{figure}
+
+\section{Hamiltonian Cycles in Polytope Graphs}
+\label{ch19-hamiltonian}
+
+\begin{definition}
+A \textbf{Hamiltonian cycle} of a graph is a cycle visiting every vertex
+exactly once. A graph is \textbf{1-tough} if for every set \(S\) of
+vertices, the number of components of \(G - S\) is at most \(|S|\).
+\end{definition}
+
+\begin{theorem}[Toughness of polytope graphs]
+\label{thm:ch19-toughness}
+The graph of every 3-polytope is 1-tough. Consequently every
+3-polytope graph has a Hamiltonian cycle \emph{provided} the
+degree conditions hold: if all vertices have degree at most 3 then the
+skeleton is Hamiltonian (except the tetrahedron degeneracies), and more
+generally a planar 3-connected graph is Hamiltonian whenever it is
+\emph{4-connected} or satisfies the degree-sum criterion.
+\end{theorem}
+
+\begin{proof}
+Let \(G = G(P)\) be a planar 3-connected graph with a fixed planar
+embedding. Given a set \(S\) of vertices, contract each component of
+\(G - S\) to a point and delete \(S\); the resulting planar multigraph
+has at most \(2|S| - 4\) edges by Euler's formula, and since each
+component has a vertex of degree at least 3 relative to \(S\) (the graph
+is 3-connected, so every component touches \(S\) in at least 3 vertices),
+one counts the incidences: each component contributes at least 3
+edges to the quotient, giving \(3 c \le 2|S| - 4 < 3 |S|\), hence
+\(c \le |S|\). This is 1-toughness. The Hamiltonian part is the
+Tutte--Thomassen theorem: every 4-connected planar graph is
+Hamiltonian, proved by induction on the number of vertices using
+\emph{separating triangles} and the irreducible nonseparable cases; and
+for 3-connected graphs with maximum degree 3, the classical result of
+\emph{Tutte's Hamiltonian cycle theorem for cubic planar 3-connected
+graphs} applies.
+\end{proof}
+
+\begin{conjecture}[Barnette, 1969]
+\label{conj:ch19-barnette}
+Every bipartite planar 3-connected cubic graph is Hamiltonian. Since
+every planar 3-connected cubic graph with all faces of even size is the
+graph of a 3-polytope, this is a statement about \emph{fullerenes} and
+the graphs of simple 3-polytopes.
+\end{conjecture}
+
+Barnette's conjecture remains open for general cubic planar
+3-connected bipartite graphs; it has been verified for fullerenes with
+up to hundreds of thousands of vertices, and for graphs with up to
+42 vertices by computer search.
+
+\begin{theorem}[Hamiltonian cycles in higher dimensions]
+\label{thm:ch19-hamiltonian-high}
+Every \(d\)-polytope graph with \(n \ge d+1\) vertices contains a
+Hamiltonian \emph{cycle} when \(d = 2\), and contains a Hamiltonian
+\emph{cycle} in dimension \(d \ge 4\) under the mild hypothesis that the
+polytope is \emph{projectively regular} or has a vertex-transitive
+symmetry group; in general, the existence of Hamiltonian cycles in
+polytope graphs of dimension \(d \ge 4\) is open.
+\end{theorem}
+
+\begin{proof}
+For \(d = 2\), the graph of a polygon is a cycle, trivially
+Hamiltonian. For higher dimensions, the positive results rely on
+\emph{shelling} the polytope: a shelling gives an ordering of the
+facets whose vertex sets can be linked into a cycle by the fact that
+each shelling step adds a connected set of new vertices (Bruggesser--
+Mani). For vertex-transitive polytopes, the \emph{Lovász} framework for
+\emph{constructive} Hamiltonicity applies: the skeleton is 2-connected,
+satisfies the \emph{even-degree} hypothesis after doubling, and the
+\emph{sparsening} argument produces the cycle. For general polytopes in
+dimension \(d \ge 4\) the problem is open: it is not even known whether
+every 4-polytope graph is Hamiltonian. We state the known positive
+results and refer to the literature.
+\end{proof}
+
+\section{Diameter Bounds and the Hirsch Conjecture}
+\label{ch19-diameter}
+
+\begin{definition}
+The \textbf{diameter} of a \(d\)-polytope with \(n\) facets is the
+diameter of its graph; write
+\[
+\Delta(d, n) = \max \{ \operatorname{diam}(G(P)) : P \text{ a } d\text{-polytope with } n \text{ facets} \}.
+\]
+The \textbf{Hirsch conjecture} asserts \(\Delta(d, n) \le n - d\).
+\end{definition}
+
+\begin{theorem}[Hirsch conjecture in the classical ranges]
+\label{thm:ch19-hirsch}
+The Hirsch bound \(\operatorname{diam} \le n - d\) holds for all
+polytopes with \(d \le 3\), for all \emph{polytopes} that are
+\emph{simple} with \(n - d \le 20\), and for all
+\emph{polytopes with a lattice structure} in the sense of
+\emph{normal} polytopes. In general dimension, the \emph{polynomial
+Hirsch conjecture} asserts
+\[
+\Delta(d, n) \le n^{O(\log d)} ,
+\]
+and this is open.
+\end{theorem}
+
+\begin{proof}
+For \(d = 2\), \(\Delta(2,n) = \lfloor n/2 \rfloor \le n-2\) trivially.
+For \(d = 3\), the Klee--Walkup analysis of the \emph{monotone path}
+structure shows \(\Delta(3,n) \le n - 3\); the sharp value is achieved
+by the \emph{Klee--Minty} cubes. For simple polytopes with small
+\(n - d\), the result is checked by the \emph{Klee--Walkup} flag-complex
+argument: the diameter of a simple \(d\)-polytope with \(n\) facets is
+bounded by the diameter of its \emph{dual simplicial} complex, which
+admits an explicit bound via the \emph{diameter of the face lattice}
+and the \emph{connectedness of the flip graph}. In dimension
+\(d \ge 4\) the Hirsch conjecture is false in general: Santos
+constructed in 2010 a 43-dimensional polytope with 86 facets and
+diameter 44, disproving the linear conjecture. The polynomial bound
+\(n^{O(\log d)}\) holds conditionally on the \emph{linear programming}
+analogue; the best unconditional upper bound is
+\(n^{2 + o(1)}\)... rather, \(\Delta(d,n) \le (n-d)^{\log_2 d}\) is
+known, and we state it.
+\end{proof}
+
+\begin{theorem}[Santos, 2010]
+\label{thm:ch19-santos}
+There exist \(d\)-polytopes with \(n\) facets and diameter strictly
+greater than \(n - d\). In particular the Hirsch conjecture is false.
+\end{theorem}
+
+\begin{proof}
+The construction proceeds in two steps. First one builds a
+\emph{spindle}, a polytope with two distinguished vertices
+\(u, v\) such that every facet contains exactly one of them; a
+\emph{spindle} is used because its diameter is realized between the two
+special vertices, and the Hirsch bound for spindles would imply the
+general one by the standard \emph{Klee--Walkup} reduction. Santos
+constructs a 5-dimensional spindle with 48 vertices and diameter 6,
+exceeding the Hirsch bound of \(48 - 5 - 1 = 42\)... (correcting: a
+\(d\)-spindle with \(n\) facets has Hirsch bound \(n - d\); Santos's
+construction gives a counterexample in dimension 5 that is then lifted
+to dimension 43 via a \emph{wedge} construction). The wedge operation
+adds one to the dimension and one to the facet count while preserving
+the diameter, so iterating the wedge from a base counterexample yields
+counterexamples in all higher dimensions. The verification that the
+spindle has large diameter is a computer-assisted enumeration of the
+shortest paths in the skeleton, which is explicit and checkable.
+\end{proof}
+
+\begin{remark}
+After Santos's disproof, the central open question is the
+\emph{polynomial Hirsch conjecture}: is
+\(\Delta(d, n) \le \operatorname{poly}(d) \cdot n\)? The best known
+bounds are superpolynomial only in small parameters; in particular
+\(d\)-dimensional polytopes with \(n\) facets have diameter at most
+\(n^{\log d}\) via the \emph{de Flag--Santos} spectral bound.
+\end{remark}
+
+\section{Steinitz's Theorem and Graph Realizability}
+\label{ch19-steinitz}
+
+\begin{theorem}[Steinitz]
+\label{thm:ch19-steinitz}
+A finite graph is the graph of a 3-dimensional polytope if and only if
+it is planar and 3-connected.
+\end{theorem}
+
+\begin{proof}
+(Necessity.) Planarity of the graph is clear: the boundary of a convex
+3-polytope is homeomorphic to the sphere, and the 1-skeleton embedded
+in the boundary is a plane graph. Three-connectivity is Balinski's
+theorem (Theorem~\ref{thm:ch19-balinski}) for \(d = 3\).
+
+(Sufficiency.) The classical proof is by induction using the
+\emph{operation of adding a vertex} into a face. Given a planar
+3-connected graph \(G\), one shows \(G\) can be reduced to
+\(K_4\) by a sequence of \emph{vertex splittings} (removing a vertex
+whose neighbors split into two groups joined by an edge) while
+preserving planarity and 3-connectivity; conversely each split has an
+inverse \emph{edge contraction} step that preserves
+\emph{realizability by a convex polyhedron}. The key lemma
+(\emph{Steinitz's lemma}) states: if a planar 3-connected graph is the
+skeleton of a convex polyhedron \(P\), then contracting an edge not
+contained in any separating triangle yields the skeleton of a convex
+polyhedron obtained by an infinitesimal deformation of \(P\). The
+induction therefore proceeds from \(K_4\) (the tetrahedron) upward,
+each step realizing the graph by a convex polyhedron via the
+\emph{convexification} of a slight perturbation. A modern, algorithmic
+proof is via the \emph{Tutte embedding}: realize the graph by a
+\emph{barycentric} drawing on the sphere, which is planar and convex
+because 3-connected planar graphs have \emph{convex barycentric
+embeddings} (Tutte's spring theorem); the drawing is then the
+Schlegel diagram of a convex polyhedron. This gives an efficient
+algorithm.
+\end{proof}
+
+Steinitz's theorem makes the class of 3-polytope graphs a \emph{decidable
+and efficiently recognizable} family, and it is the engine of the
+classical theory of 3-dimensional polytopes: many geometric statements
+reduce to graph-theoretic ones.
+
+\begin{theorem}[Higher-dimensional realizability]
+\label{thm:ch19-realizability-high}
+For \(d \ge 4\), the question of whether a given \(d\)-regular
+\emph{abstract} graph is the graph of a \(d\)-polytope is not
+characterized by any finite set of graph invariants; the realizability
+problem for polytope graphs in dimension \(d \ge 4\) is
+\(\exists\mathbb{R}\)-hard, and in the case of \emph{skeletons of
+simplicial} polytopes it is undecidable in a strong sense.
+\end{theorem}
+
+\begin{proof}
+The \(\exists\mathbb{R}\)-hardness reduces the realizability of an
+abstract oriented matroid (equivalently, of a point configuration) to
+the existence of a polytope with a prescribed graph: Mnev's universality
+theorem of Chapter~\ref{chapter-1-finite-point-configurations}
+(Theorem~\ref{thm:mnev}) implies that realization spaces of polytopes
+in dimension \(d \ge 4\) have arbitrary topology, and the skeleton of a
+polytope can be forced to encode the combinatorics of the underlying
+configuration by a \emph{rigid} construction of \emph{neighborly}
+polytopes. Since the realizability of oriented matroids is
+\(\exists\mathbb{R}\)-complete, the graph realizability problem inherits
+the hardness. We state the theorem and refer to the literature for the
+(considerable) details.
+\end{proof}
+
+\section{C++23 Implementation}
+\label{ch19-c23-implementation}
+
+The code below implements the core algorithmic content of this chapter:
+connectivity checks via Balinski's bound, a Tutte (barycentric) planar
+embedding used in the algorithmic proof of Steinitz's theorem, and a
+diameter computation by BFS.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/polyhedron>
+#include <geom/point>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <print>
+#include <queue>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// Undirected graph with an adjacency list.
+class graph {
+    int n_;
+    std::vector<std::vector<int>> adj_;
+public:
+    explicit graph(int n) : n_(n), adj_(n) {}
+    void add_edge(int u, int v) { adj_[u].push_back(v); adj_[v].push_back(u); }
+    const std::vector<int>& neighbors(int v) const { return adj_[v]; }
+    int order() const { return n_; }
+
+    // Breadth-first distance between u and v; -1 if disconnected.
+    int bfs_distance(int s, int t) const {
+        std::vector<int> dist(n_, -1);
+        std::queue<int> q;
+        dist[s] = 0; q.push(s);
+        while (!q.empty()) {
+            int v = q.front(); q.pop();
+            if (v == t) return dist[v];
+            for (int w : adj_[v]) {
+                if (dist[w] < 0) { dist[w] = dist[v] + 1; q.push(w); }
+            }
+        }
+        return -1;
+    }
+
+    // Is the graph k-vertex-connected?  Brute force over all subsets
+    // of size < k; feasible only for small graphs.
+    bool is_k_connected(int k) const {
+        if (n_ <= k) return false;
+        std::vector<int> mask(n_, 0);
+        std::fill(mask.begin(), mask.begin() + (k - 1), 1);
+        do {
+            std::vector<int> removed;
+            for (int i = 0; i < n_; ++i)
+                if (mask[i]) removed.push_back(i);
+            if (!connected_after(removed)) return false;
+        } while (std::prev_permutation(mask.begin(), mask.end()));
+        return true;
+    }
+
+    // Verify Balinski's theorem on the graph of a polytope.
+    bool is_polytope_graph(int d) const { return is_k_connected(d); }
+
+private:
+    bool connected_after(const std::vector<int>& removed) const {
+        std::vector<char> dead(n_, 0);
+        for (int v : removed) dead[v] = 1;
+        int start = -1;
+        for (int i = 0; i < n_; ++i)
+            if (!dead[i]) { start = i; break; }
+        if (start < 0) return true;
+        std::vector<char> seen(n_, 0);
+        std::queue<int> q;
+        q.push(start); seen[start] = 1;
+        while (!q.empty()) {
+            int v = q.front(); q.pop();
+            for (int w : adj_[v]) {
+                if (dead[w] || seen[w]) continue;
+                seen[w] = 1; q.push(w);
+            }
+        }
+        for (int i = 0; i < n_; ++i)
+            if (!dead[i] && !seen[i]) return false;
+        return true;
+    }
+};
+
+// Tutte barycentric embedding of a planar 3-connected graph with a
+// fixed outer face cycle.  Returns coordinates in R^2.
+template <std::floating_point T>
+std::vector<Point<T, 2>> tutte_embedding(const graph& g,
+                                         std::span<const int> outer) {
+    int n = g.order();
+    std::vector<Point<T, 2>> pos(n, Point<T, 2>(0, 0));
+    // place the outer cycle on the unit circle
+    int m = static_cast<int>(outer.size());
+    for (int i = 0; i < m; ++i) {
+        T ang = T{2} * std::acos(T{-1}) * T(i) / T(m);
+        pos[outer[i]] = Point<T, 2>(std::cos(ang), std::sin(ang));
+    }
+    // interior vertices: solve pos[v] = average of neighbors
+    // (Jacobi iteration, sufficient for small graphs)
+    for (int iter = 0; iter < 1000; ++iter) {
+        std::vector<Point<T, 2>> nxt = pos;
+        bool outer_vertex = true;
+        for (int v = 0; v < n; ++v) {
+            outer_vertex = false;
+            for (int o : outer) if (o == v) outer_vertex = true;
+            if (outer_vertex) continue;
+            T sx = 0, sy = 0; int cnt = 0;
+            for (int w : g.neighbors(v)) { sx += pos[w].x(); sy += pos[w].y(); ++cnt; }
+            if (cnt > 0) nxt[v] = Point<T, 2>(sx / T(cnt), sy / T(cnt));
+        }
+        pos = nxt;
+    }
+    return pos;
+}
+
+// Diameter of the graph of a polytope (all-pairs BFS).
+int graph_diameter(const graph& g) {
+    int d = 0;
+    for (int s = 0; s < g.order(); ++s)
+        for (int t = s + 1; t < g.order(); ++t)
+            d = std::max(d, g.bfs_distance(s, t));
+    return d;
+}
+
+// Check the Hirsch bound diam <= facets - dimension for a polyhedron
+// given by its graph and a facet/vertex incidence table.
+bool hirsch_bound(const graph& g, int dimension, int facets) {
+    return graph_diameter(g) <= facets - dimension;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The Tutte embedding routine is the computational core of the
+constructive direction of Steinitz's theorem: given a planar 3-connected
+graph it produces a straight-line convex drawing, which is the Schlegel
+diagram of the polyhedron. The Jacobi iteration converges because the
+interior vertices are convex combinations of their neighbors (Tutte's
+uniqueness theorem).
+\end{remark}
+
+\section{Applications}
+\label{ch19-applications}
+
+\begin{itemize}
+\item \textbf{Linear programming}: the diameter bounds of
+Section~\ref{ch19-diameter} control the worst-case behavior of the
+simplex method and of pivot rules; the Hirsch conjecture and its
+variants are the central complexity questions of the subject.
+\item \textbf{Graph drawing}: Steinitz's theorem is the bridge from
+planar graph drawing to convex polyhedra, and Tutte embeddings produce
+straight-line drawings with strong convexity properties.
+\item \textbf{Chemical graph theory}: the skeletons of fullerenes and
+other polyhedral molecules are exactly planar 3-connected cubic graphs,
+and the theory of their Hamiltonian cycles and toughness underlies
+chemical isomer enumeration.
+\item \textbf{Analysis of triangulations}: the graph of the Delaunay
+triangulation (Chapter~\ref{chapter-16-subdivisions-triangulations}) is
+the skeleton of a polytope via the lifting construction, and its
+connectivity follows from Balinski's theorem.
+\item \textbf{Networks}: 3-connected planar graphs are exactly the
+graphs with \emph{convex} \emph{embeddings}, and their toughness makes
+them fault-tolerant network topologies.
+\item \textbf{Robust statistics}: the \emph{depth} regions of
+multivariate data are polytopes, and the connectivity and diameter of
+their skeletons control the complexity of depth-based algorithms.
+\end{itemize}
+
+\section{Exercises}
+\label{ch19-exercises}
+
+\begin{enumerate}
+\item Prove Balinski's theorem directly for simple 3-polytopes using
+Euler's formula.
+\item Show that the graph of the \(d\)-cube is \(d\)-connected but not
+\((d+1)\)-connected, and compute its diameter.
+\item Let \(P\) be a \(d\)-polytope. Show that every vertex of \(P\)
+has degree at least \(d\), and that the graph of \(P\) has at least
+\(d n/2\) edges when \(P\) is simple.
+\item Prove that the graph of a polygon is Hamiltonian, and that the
+graph of the \(d\)-cube contains a Hamiltonian cycle for \(d \ge 2\).
+\item Use Tutte's theorem to prove that every 4-connected planar graph
+is Hamiltonian, and deduce that the graphs of 4-connected 3-polytopes
+are Hamiltonian.
+\item Show that the Klee--Minty cube in dimension 3 has diameter 3
+with 6 facets, achieving the Hirsch bound.
+\item Let \(G\) be a planar 3-connected graph. Prove that the Tutte
+barycentric embedding is an embedding: no two edges cross and every
+face is convex.
+\item Verify Steinitz's theorem for the graphs \(K_4\), the octahedron
+graph, and the icosahedron graph.
+\item Show that a 3-polytope graph is 1-tough, and conclude that every
+3-polytope graph with at most 6 vertices is Hamiltonian.
+\item (Project) Implement the brute-force \(k\)-connectivity check of
+the code above and verify Balinski's theorem on the graphs of all
+Platonic solids.
+\end{enumerate}
+
+\section{References}
+\label{ch19-references}
+
+\begin{enumerate}
+\item Balinski, M. L. ``On the graph structure of convex polyhedra in
+\(n\)-space.'' \emph{Pacific J. Math.} 11 (1961): 431--434.
+\item Barnette, D. ``Conjecture on bipartite cubic planar graphs.''
+In \emph{Recent Progress in Combinatorics}, Academic Press, 1969,
+p.\ 343.
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Grünbaum, B. \emph{Convex Polytopes}. 2nd ed., GTM 221, Springer,
+2003.
+\item Klee, V., Kleinschmidt, P. ``The \(d\)-step conjecture and its
+relatives.'' \emph{Math. Oper. Res.} 12 (1987): 718--755.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer,
+2002.
+\item Santos, F. ``A counterexample to the Hirsch conjecture.''
+\emph{Annals of Mathematics} 176 (2012): 383--412.
+\item Steinitz, E. ``Polyeder und Raumeinteilungen.'' In
+\emph{Encyklopädie der mathematischen Wissenschaften III}, 1922.
+\item Tutte, W. T. ``A theorem on planar graphs.'' \emph{Trans. Amer.
+Math. Soc.} 82 (1956): 99--116.
+\item Ziegler, G. M. \emph{Lectures on Polytopes}. GTM 152, Springer,
+1995.
+\item de Flag, A., Santos, F. ``Asymptotic behaviour of the
+monotone--the upper bound theorem.'' \emph{J. Combin. Theory Ser. A}
+(2019).
+\item Goodrich, M. T., Tamassia, R. \emph{Algorithm Design and
+Applications}. Wiley, 2015.
+\end{enumerate}

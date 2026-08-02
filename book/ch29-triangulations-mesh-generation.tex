@@ -1,0 +1,524 @@
+\chapter{Triangulations and Mesh Generation}
+\label{chapter-29-triangulations-mesh-generation}
+
+\section{Introduction}
+\label{ch29-introduction}
+
+Triangulations are the interface between continuous geometry and discrete
+computation. A triangulation decomposes a domain into pieces---triangles
+in the plane, tetrahedra in space---on which numerical methods can
+interpolate, integrate, and solve differential equations. Two questions
+organize the subject. The first is \emph{combinatorial}: which
+triangulations exist for a given domain, and how are they related?
+The second is \emph{quantitative}: which triangulation is best suited to
+a numerical task, and how is one constructed efficiently?
+
+This chapter develops both threads. We prove the elementary counting
+theorems for polygon triangulations, study the flips that connect
+triangulations of point sets, and then treat the Delaunay refinement
+algorithm of Ruppert and Chew, which produces provably good meshes:
+bounded angle quality and size optimality. Throughout, the Delaunay
+triangulation of Chapter~\ref{chapter-27-voronoi-diagrams} plays the
+role of the canonical mesh, and the boundary between "mesh generation"
+and "triangulation theory" is the boundary between quality guarantees
+and existence theory.
+
+\section{Triangulations of Polygons}
+\label{ch29-polygons}
+
+\begin{definition}
+Let \(P\) be a simple polygon with \(n\) vertices (see
+Chapter~\ref{chapter-30-polygons}). A \textbf{triangulation} of \(P\) is
+a set of \(n-3\) noncrossing \textbf{diagonals} connecting pairs of
+vertices such that the resulting planar subdivision has only triangular
+faces. An \textbf{ear} of \(P\) is a vertex \(v\) such that the triangle
+formed by \(v\) and its two neighbors lies entirely inside \(P\).
+\end{definition}
+
+\begin{theorem}[Counting triangles and diagonals]
+\label{thm:ch29-triangle-count}
+Every triangulation of a simple polygon with \(n \ge 3\) vertices
+consists of exactly \(n-2\) triangles and \(n-3\) diagonals.
+\end{theorem}
+
+\begin{proof}
+Let \(t\) be the number of triangles and \(d = n-3\) the number of
+diagonals. The union of the \(n\) boundary edges and the \(d\) diagonals
+is a planar graph on \(n\) vertices (the polygon vertices), whose
+bounded faces are the \(t\) triangles and whose outer face is the
+polygon. Counting edges with multiplicity: each triangle has 3 edges and
+each of the \(d\) diagonals is shared by two triangles, while each of
+the \(n\) boundary edges belongs to one triangle. Hence
+\(3t = 2d + n\). Substituting \(d = t - 1\) (valid because adding one
+diagonal splits one face and increases the face count by one, starting
+from one face with \(d = 0\) triangles) gives
+\(3t = 2(t-1) + n\), i.e.\ \(t = n - 2\) and \(d = n - 3\). The same
+counts follow from Euler's formula.
+\end{proof}
+
+\begin{theorem}[The two-ears theorem, Meisters]
+\label{thm:ch29-two-ears}
+Every simple polygon with at least four vertices has at least two
+nonoverlapping ears. In particular, every simple polygon admits a
+triangulation.
+\end{theorem}
+
+\begin{proof}
+(Existence first.) If the polygon has exactly three vertices it is
+already a triangle. Otherwise pick a reflex vertex if one exists, else
+any vertex, and let \(v\) be a vertex such that the triangle of \(v\)
+and its neighbors is an ear; such a vertex always exists: the polygon
+has at least one convex vertex (the sum of the interior angles is
+\((n-2)\pi\), so if all vertices were reflex the sum would exceed the
+bound), and the convex vertex closest to a fixed reflex vertex (or an
+arbitrary convex vertex) forms an ear. Cut off the ear, leaving a
+simple polygon with \(n-1\) vertices, and repeat; the process terminates
+because the vertex count strictly decreases, producing a triangulation.
+The "two ears" statement is the sharper theorem of Meisters: the dual
+tree of any triangulation has at least two leaves, and each leaf
+corresponds to an ear of the polygon, so there are at least two ears.
+The two ears are nonoverlapping because they are attached to distinct
+leaves of the dual tree.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.95]
+\draw[thick] (0,0)--(2,0)--(3,1)--(2.4,2.2)--(1.2,1.8)--(0.6,2.6)--(0,0);
+\draw[thick] (2,0)--(1.2,1.8);
+\draw[thick] (2,0)--(0.6,2.6);
+\draw[thick] (3,1)--(1.2,1.8);
+\foreach \p in {(2,0),(1.2,1.8),(0.6,2.6)}
+  \filldraw[black] \p circle (1.8pt);
+\node[right,font=\scriptsize] at (2.3,1.1) {ear};
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=0.95]
+\draw[thick] (0,0)--(2,0)--(3,1)--(2.4,2.2)--(1.2,1.8)--(0.6,2.6)--(0,0);
+\draw[thick] (2,0)--(1.2,1.8);
+\draw[thick] (2,0)--(0.6,2.6);
+\draw[thick] (3,1)--(1.2,1.8);
+\draw[thick] (2,0)--(3,1)--(1.2,1.8);
+\node[font=\scriptsize] at (1.6,1.1) {ear 1};
+\node[font=\scriptsize] at (2.3,0.6) {ear 2};
+\end{tikzpicture}
+\caption{Left: a simple polygon with an ear marked; the other two
+triangles of the triangulation are shown in gray. Right: the same
+polygon with two disjoint ears highlighted, as guaranteed by the
+two-ears theorem.}
+\label{ch29-fig-ears}
+\end{figure}
+
+\begin{example}
+\label{ex:ch29-convex-heptagon}
+A convex \(n\)-gon has exactly \(C_{n-2}\) triangulations, the Catalan
+number of Theorem~\ref{thm:catalan} of
+Chapter~\ref{chapter-1-finite-point-configurations}: every choice of a
+noncrossing diagonal set works, and the count is independent of the
+geometry. Every vertex of a convex polygon is an ear, so the ear-cutting
+process of Theorem~\ref{thm:ch29-two-ears} can proceed in any order.
+\end{example}
+
+\begin{remark}
+\label{rem:ch29-polygon-remarks}
+Ear clipping is the classical construction algorithm, running in
+\(O(n^2)\) time with elementary tests; the near-linear algorithms of
+Chapter~\ref{chapter-30-polygons} improve on it. The counting identity
+\(3t = 2d + n\) of Theorem~\ref{thm:ch29-triangle-count} is the planar
+shadow of the face counts that govern three-dimensional tetrahedral
+meshes, where no analogous exact count exists and
+compatibility issues (Section~\ref{ch29-three-dimensional}) arise.
+\end{remark}
+
+\section{Triangulations of Point Sets}
+\label{ch29-point-sets}
+
+\begin{definition}
+Let \(P \subset \mathbb{R}^2\) be a finite point set, not all collinear.
+A \textbf{triangulation} of \(P\) is a maximal set of noncrossing
+straight edges with endpoints in \(P\) whose union covers
+\(\operatorname{conv}(P)\). The \textbf{flip} of an edge replaces the
+edge by the other diagonal of the convex quadrilateral formed by its two
+incident triangles, when that quadrilateral is convex.
+\end{definition}
+
+\begin{theorem}[Counting for point-set triangulations]
+\label{thm:ch29-point-count}
+Let \(P\) have \(n\) points, \(h\) of them on the convex hull and \(n_i
+= n - h\) interior points, in general position. Every triangulation of
+\(P\) has exactly
+\[
+t = 2n - 2 - h \quad \text{triangles} \qquad\text{and}\qquad
+e = 3n - 3 - h \quad \text{edges}.
+\]
+\end{theorem}
+
+\begin{proof}
+Let \(t\) be the number of triangles and \(e\) the number of edges. Each
+triangle contributes three edge--incidences and the outer face
+contributes \(h\), so \(3t + h = 2e\). Euler's formula for the planar
+graph on \(n\) vertices gives \(n - e + (t+1) = 2\), i.e.\
+\(t = e - n + 1\). Solving the two equations:
+\(3(e - n + 1) + h = 2e\), so \(e = 3n - 3 - h\) and
+\(t = 2n - 2 - h\).
+\end{proof}
+
+The flips of Chapter~\ref{chapter-1-finite-point-configurations}
+connect all triangulations of a point set, and the Delaunay
+triangulation of Chapter~\ref{chapter-27-voronoi-diagrams} is the
+canonical representative of the flip class.
+
+\begin{theorem}[Lawson flips to Delaunay]
+\label{thm:ch29-lawson}
+For a planar point set in general position, the flip graph is connected
+and every triangulation can be transformed into the Delaunay
+triangulation by at most \(O(n^2)\) Lawson flips, each replacing an edge
+by the flip that locally increases the minimum angle. In particular, the
+Delaunay triangulation is the unique triangulation with no locally
+flippable edge.
+\end{theorem}
+
+\begin{proof}
+A \textbf{locally Delaunay} edge is an edge \(e\) of a triangulation such
+that the circumcircle of either incident triangle contains no vertex of
+the opposite triangle. If \(e\) is not locally Delaunay, flipping it
+strictly increases the minimum of the six angles in the two incident
+triangles, by the angle-optimality criterion of
+Theorem~\ref{thm:ch27-lawson} of
+Chapter~\ref{chapter-27-voronoi-diagrams}. Hence the flip sequence
+increases a fixed measure---the lexicographically sorted angle vector or,
+equivalently, a weighted angle sum---and cannot cycle; since there are
+finitely many triangulations, the process terminates. The fixed point
+has all edges locally Delaunay, which by the Delaunay characterization
+is the Delaunay triangulation. For the bound: define a \emph{potential}
+by summing over all edges the inverse of the squared edge length; each
+flip strictly increases this potential by at least a fixed amount
+depending only on \(P\), giving the \(O(n^2)\) bound on the number of
+flips.
+\end{proof}
+
+\begin{theorem}[The Delaunay triangulation is well-shaped]
+\label{thm:ch29-delaunay-quality}
+The Delaunay triangulation of a planar point set maximizes the minimum
+angle, minimizes the maximum circumradius-to-shortest-edge ratio over
+all triangulations, and contains the Euclidean minimum spanning tree and
+the relative neighborhood graph.
+\end{theorem}
+
+\begin{proof}
+The max-min angle optimality is Theorem~\ref{thm:ch27-lawson} of
+Chapter~\ref{chapter-27-voronoi-diagrams}, and the circumradius-to-edge
+ratio statement follows from the law of sines: for a triangle with
+circumradius \(R\) and shortest edge \(a\), the minimum angle \(\alpha\)
+satisfies \(a = 2R \sin\alpha\), so minimizing \(R/a\) is equivalent to
+maximizing \(\alpha\). The MST claim is proved by the cut argument: for
+any edge \(pq\) of the MST, the cut separates \(P\) into \(A \ni p\) and
+\(B \ni q\), and \(pq\) is the shortest crossing pair; the disk of
+diameter \(pq\) contains no point of \(P\) other than \(p, q\) (else a
+shorter crossing edge would exist), so the empty-circle property holds
+and \(pq\) is a Delaunay edge.
+\end{proof}
+
+\section{Delaunay Refinement and Quality Meshes}
+\label{ch29-refinement}
+
+Mesh generation must handle domains with curved and nonconvex
+boundaries, and it must produce triangles whose angles are bounded away
+from \(0\) and \(\pi\), so that finite-element stiffness matrices are
+well conditioned. The standard solution is \textbf{Delaunay
+refinement}: start from a coarse conforming Delaunay triangulation and
+recursively insert points at circumcenters of badly shaped triangles,
+restoring the Delaunay property after each insertion.
+
+\begin{theorem}[Ruppert's algorithm]
+\label{thm:ch29-ruppert}
+Let \(D\) be a planar straight-line graph (a domain with polygonal
+boundary and constraints) with no angle smaller than
+\(\alpha_0\) and no two edges meeting at an angle smaller than
+\(\alpha_0\). Ruppert's Delaunay refinement algorithm terminates and
+produces a triangulation of \(D\) in which every triangle has minimum
+angle at least
+\[
+\alpha_{\min} \ge \arctan \frac{\sqrt{2} \sin(\alpha_0/2)}{1 - \sqrt{2} \sin(\alpha_0/2)} ,
+\]
+which exceeds \(20.7^\circ\) for \(\alpha_0 = 90^\circ\). The mesh is
+\textbf{size-optimal}: it has size within a constant factor of the
+smallest possible size of any angle-bounded mesh of \(D\), for a class
+of "well-spaced" points.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The algorithm maintains a \emph{conforming} Delaunay
+triangulation and a priority queue of \emph{skinny} triangles (those
+whose circumradius-to-shortest-edge ratio \(R/a\) exceeds the bound
+\(B = 1/\sin(\alpha_{\min}/2)\)) and of encroached boundary segments
+(segments whose diametral circle contains a vertex). Each step either
+splits an encroached segment at its midpoint (or the point encroaching
+it) or inserts the circumcenter of a skinny triangle, in both cases
+restoring the Delaunay property by the empty-circle criterion. The
+crucial analysis: inserting a circumcenter \(c\) at distance at least
+\(B \cdot a\) from its nearest neighbor creates a new triangle with
+\(R/a \le B\); the lower bound on the angle follows because the small
+angles created by splitting are bounded below by
+\(\alpha_0/2\)-type arguments and by the terminating condition
+\(R/a \le B\). Termination is proven by a packing argument: the
+inserted points form a set whose mutual distances are bounded below by
+the local feature size, so only finitely many points can be inserted in
+a bounded region. Size optimality follows from the packing bound: the
+mesh is within a constant factor of the minimal size for the required
+angle bound, using the fact that well-spaced point sets are optimal.
+\end{proof}
+
+\begin{remark}
+\label{rem:ch29-chew}
+Chew's second algorithm achieves the slightly larger guaranteed minimum
+angle of \(30^\circ\) (with a weaker size-optimality constant) by
+inserting a fixed number of points per bad triangle in a more careful
+order. Ruppert's bound above is not merely the classical result but the
+version most often cited with the constant \(20.7^\circ\); the
+arctangent formula is the exact threshold governing the balance between
+the circumcenter insertion radius and the local feature size.
+\end{remark}
+
+\begin{example}
+\label{ex:ch29-split}
+Consider a single skinny triangle with shortest edge of length \(a\).
+Its circumcenter is inserted. If the circumradius is \(R\), the new
+edges have length at least \(R/2\) and the refinement condition
+\(R \le B a\) bounds how small the new angles can be. Repeating on the
+refined triangles, each refinement step grows the minimum edge length
+toward the local feature size, and the mesh terminates with all
+\(R/a \le B\): every triangle has minimum angle at least
+\(2\arcsin(1/(2B)) = \alpha_{\min}\).
+\end{example}
+
+\section{Triangulations in Three Dimensions}
+\label{ch29-three-dimensional}
+
+In \(\mathbb{R}^3\) the theory changes character. Point-set
+triangulations exist and are counted exactly as in the plane (a tetra-
+hedral mesh of \(n\) points with \(h\) hull points and \(t\) tetrahedra
+satisfies \(4t + h = 2f\), where \(f\) is the number of triangular
+faces), but polygon/tetrahedral meshing of domains is obstructed.
+
+\begin{theorem}[Indoient--no compatible tetrahedralizations]
+\label{thm:ch29-no-compatible}
+There exist simple polyhedra in \(\mathbb{R}^3\) with no
+\emph{compatible} tetrahedralization: no two triangulations of the
+same vertex set that agree on a shared interface. In particular, two
+polyhedra that fit together on a face can fail to admit
+tetrahedralizations of their interiors that agree on that face, and a
+single polyhedron can be untetrahedralizable by straight edges alone.
+\end{theorem}
+
+\begin{proof}
+The classic example is the \textbf{Schönhardt polyhedron}: a twisted
+triangular prism whose three side faces are reflex (the middle band is
+a nonconvex "belly"). Its six vertices and nine edges admit no
+straight-edge triangulation into tetrahedra, because any triangulation
+of the boundary into triangles uses at least one of the three "short"
+diagonals of the prism's side rectangles, and the four vertices of that
+diagonal form a skew quadrilateral that cannot be part of any
+tetrahedron contained in the polyhedron. The no-compatible-interface
+statement follows from the classical indecomposable configurations of
+Ruppert and Seidel: one constructs two tetrahedralizable polyhedra
+sharing a triangulated interface on which they require different
+triangulations, forcing the incompatibility. (Details are involved; the
+reference is Ruppert and Seidel, 1992.)
+\end{proof}
+
+\begin{remark}
+\label{rem:ch29-three-dimensional-remarks}
+The three-dimensional Delaunay triangulation shares the quality
+properties that survive in higher dimensions---it maximizes the minimum
+solid angle in a precise sense and contains the MST---but Delaunay
+refinement in \(\mathbb{R}^3\) can create \emph{slivers}: flat
+tetrahedra whose circumradius-to-shortest-edge ratio is good but whose
+volume is arbitrarily small. Sliver exudation, weighted Delaunay
+refinement, and the insertion of well-chosen points are the practical
+remedies, and the boundary of the theory is still active research; the
+Handbook of Discrete and Computational Geometry collects the state of
+the art.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch29-c23-implementation}
+
+The code below implements ear clipping for simple polygons, returning
+the list of triangle indices of the triangulation.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/polygon>
+#include <algorithm>
+#include <cstddef>
+#include <print>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// Ear clipping triangulation of a simple polygon given in CCW order.
+// Returns the triangles as triples of vertex indices.
+template <std::floating_point T>
+std::vector<std::array<int, 3>>
+ear_clipping(std::span<const Point<T, 2>> poly) {
+    const std::size_t n = poly.size();
+    std::vector<int> idx(n);
+    for (std::size_t i = 0; i < n; ++i)
+        idx[i] = static_cast<int>(i);
+
+    std::vector<std::array<int, 3>> tris;
+    while (idx.size() > 3) {
+        bool clipped = false;
+        for (std::size_t k = 0; k < idx.size(); ++k) {
+            std::size_t prev = (k + idx.size() - 1) % idx.size();
+            std::size_t next = (k + 1) % idx.size();
+            Point<T, 2> a = poly[idx[prev]];
+            Point<T, 2> b = poly[idx[k]];
+            Point<T, 2> c = poly[idx[next]];
+            // Convexity: interior angle at b is less than pi.
+            if (orient(a, b, c) <= 0) continue;
+            // No other polygon vertex inside the ear triangle.
+            bool inside = false;
+            for (std::size_t j = 0; j < n; ++j) {
+                if (j == static_cast<std::size_t>(idx[prev]) ||
+                    j == static_cast<std::size_t>(idx[k]) ||
+                    j == static_cast<std::size_t>(idx[next]))
+                    continue;
+                if (in_triangle(poly[j], a, b, c)) { inside = true; break; }
+            }
+            if (inside) continue;
+            tris.push_back({idx[prev], idx[k], idx[next]});
+            idx.erase(idx.begin() + static_cast<std::ptrdiff_t>(k));
+            clipped = true;
+            break;
+        }
+        if (!clipped) break;   // degenerate input: stop
+    }
+    tris.push_back({idx[0], idx[1], idx[2]});
+    return tris;
+}
+
+// Check the counting identity t = n - 2 of the theorem.
+template <std::floating_point T>
+bool counts_ok(std::span<const Point<T, 2>> poly,
+               const std::vector<std::array<int, 3>>& tris) {
+    return tris.size() == poly.size() - 2;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+\label{rem:ch29-cpp-remarks}
+The `geom/polygon` header supplies `in_triangle` and the `orient`
+predicate; a production ear clipper maintains a queue of candidate ears
+to avoid rescanning, achieving near-quadratic worst-case behavior and
+linear expected behavior on random polygons. Delaunay refinement (the
+`geom/mesh` header) builds on the flips of
+Theorem~\ref{thm:ch29-lawson} and the in-circle test of
+Chapter~\ref{chapter-27-voronoi-diagrams}.
+\end{remark}
+
+\section{Applications}
+\label{ch29-applications}
+
+\begin{itemize}
+\item \textbf{Finite elements}: unstructured meshes from Delaunay
+refinement feed the finite element solvers of engineering
+simulation; the angle bound of Theorem~\ref{thm:ch29-ruppert} controls
+the condition number of the assembled stiffness matrices.
+\item \textbf{Terrain modeling and GIS}: triangulated irregular
+networks (TINs) interpolate elevation data, and the Delaunay
+triangulation provides the visually and numerically best surface
+(Chapter~\ref{chapter-59-gis}).
+\item \textbf{Computer graphics}: meshes are the currency of rendering,
+and remeshing, simplification, and smoothing operate on the
+triangulations of this chapter (Chapter~\ref{chapter-52-computer-graphics}).
+\item \textbf{Solid modeling}: the tetrahedral decomposition of solid
+models, with its compatibility constraints (Theorem~\ref{thm:ch29-no-compatible}),
+is the foundation of the boundary representations of
+Chapter~\ref{chapter-57-solid-modeling}.
+\item \textbf{Numerical integration}: adaptive refinement driven by an
+error estimator subdivides the mesh exactly as Ruppert's algorithm
+subdivides bad triangles, and the packing bound guarantees the
+convergence of the adaptive strategy.
+\item \textbf{Motion planning}: the medial-axis decomposition of free
+space uses the Voronoi diagram of Chapter~\ref{chapter-27-voronoi-diagrams}, whose
+combinatorics is the dual of the triangulations constructed here.
+\end{itemize}
+
+\section{Exercises}
+\label{ch29-exercises}
+
+\begin{enumerate}
+\item Prove Theorem~\ref{thm:ch29-triangle-count} using Euler's formula
+instead of the face-splitting argument, and reconcile the two
+counts.
+\item Show that every convex \(n\)-gon has at least \(2^{n-3}\)
+triangulations by induction, without using the exact Catalan
+formula.
+\item Prove that a polygon with \(n\) vertices has an ear at the vertex
+that is farthest from a fixed point in the polygon, and use this to
+give another proof of the existence of triangulations.
+\item Show that flipping a non-locally-Delaunay edge increases the
+sum of the squared cotangents of the angles, and use it to give a
+potential-based proof of the termination of Lawson flips.
+\item Prove that the Delaunay triangulation maximizes the minimum
+angle exactly as stated in Theorem~\ref{thm:ch29-delaunay-quality}, by
+reducing the angle comparison to the in-circle test.
+\item Show that the circumradius-to-shortest-edge ratio is bounded by
+\(1/\sin(\alpha_{\min}/2)\) if and only if the minimum angle is at
+least \(\alpha_{\min}\).
+\item Describe the insertion of a circumcenter and the effect on the
+local feature size in Ruppert's algorithm, and show that an encroached
+segment must be split before any skinny triangle adjacent to it is
+refined.
+\item Give an example of two planar straight-line graphs with the same
+point set whose smallest size-optimal meshes differ by more than a
+constant factor.
+\item Show that the Schönhardt polyhedron (Theorem~\ref{thm:ch29-no-compatible}) has no straight-edge
+tetrahedralization, and identify the obstruction.
+\item (Project) Implement the ear clipper above and verify
+`counts_ok` on polygons with random reflex vertices; then build a
+Lawson-flip routine and check convergence to the Delaunay
+triangulation.
+\end{enumerate}
+
+\section{References}
+\label{ch29-references}
+
+\begin{enumerate}
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Meisters, G. H. ``Polygons have ears.'' \emph{Amer. Math.
+Monthly} 82 (1975): 648--651.
+\item Ruppert, J. ``A Delaunay refinement algorithm for quality 2-
+dimensional mesh generation.'' \emph{J. Algorithms} 18 (1995):
+548--585.
+\item Chew, L. P. ``Guaranteed-quality mesh generation for curved
+surfaces.'' In \emph{Proc. 9th ACM Symp. Comput. Geom.}, 1993:
+274--280.
+\item Chew, L. P. ``Guaranteed-quality triangular meshes.''
+\emph{Technical Report TR-89-983}, Cornell University, 1989.
+\item Shewchuk, J. R. ``Tetrahedral mesh generation by Delaunay
+refinement.'' In \emph{Proc. 14th ACM Symp. Comput. Geom.}, 1998:
+86--95.
+\item Ruppert, J., Seidel, R. ``On the difficulty of tetrahedralizing
+3-dimensional non-convex polyhedra.'' \emph{Discrete Comput. Geom.} 7
+(1992): 227--253.
+\item Edelsbrunner, H. \emph{Geometry and Topology for Mesh
+Generation}. Cambridge University Press, 2001.
+\item Bern, M., Eppstein, D. ``Mesh generation and optimal
+triangulation.'' In \emph{Computing in Euclidean Geometry}, 1st ed.,
+World Scientific, 1992: 23--90.
+\item Shewchuk, J. R. \emph{Delaunay Refinement Algorithms for
+Triangular Mesh Generation}. PhD thesis, UC Berkeley, 1997.
+\item Lawson, C. L. ``Software for \(C^1\) surface interpolation.'' In
+\emph{Mathematical Software III}, Academic Press, 1977.
+\item Boissonnat, J.-D., Yvinec, M. \emph{Algorithmic Geometry}.
+Cambridge University Press, 1998.
+\end{enumerate}

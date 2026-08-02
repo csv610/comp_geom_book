@@ -1,0 +1,796 @@
+\chapter{Splines and Modeling}
+\label{chapter-56-splines-modeling}
+
+\section{Introduction}
+\label{ch56-introduction}
+
+Splines are the workhorse of geometric modeling: piecewise polynomial
+curves and surfaces whose \emph{shape} is controlled by a small number of
+control points and a \emph{knot vector} that records where the pieces
+join. Their mathematical theory was developed in the 1940s and 1950s by
+Schoenberg, Curry, de Boor, and others, and their computational theory
+was perfected by the computer-aided geometric design (CAGD) community
+from the 1960s onward. This chapter develops the theory of B-splines and
+their multivariate relatives, and describes how they are used to model
+curves and surfaces.
+
+The central object is the \textbf{B-spline basis}, a basis of the space
+of splines that is well suited to computation because each basis
+function has \emph{compact support} and is \emph{nonnegative}. The
+control points of a spline curve act as weights on this basis, and the
+resulting \emph{control polygon} gives a faithful, intuitive, and
+geometrically meaningful description of the curve.
+
+\begin{definition}
+A \textbf{spline of order \(k\)} (equivalently, of \textbf{degree}
+\(k-1\)) with \textbf{knots} \(t_1 \le t_2 \le \dots \le t_m\) is a
+function \(s : \mathbb{R} \to \mathbb{R}\) that is a polynomial of
+degree at most \(k-1\) on each interval \([t_i, t_{i+1}]\) and is
+\(k-2\) times continuously differentiable at every knot, provided each
+knot has multiplicity one. A knot with multiplicity \(r\) lowers the
+required smoothness there to \(k-2-r\).
+\end{definition}
+
+Throughout this chapter we work with \textbf{clamped} knot sequences, in
+which the first and last knots are repeated \(k\) times so that the
+spline interpolates its first and last control points; the general case
+differs only in boundary behavior.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.1]
+\filldraw[black] (0,0) circle (2pt) node[below left,font=\scriptsize] {$P_0$};
+\filldraw[black] (2,2.2) circle (2pt) node[above,font=\scriptsize] {$P_1$};
+\filldraw[black] (4,0.6) circle (2pt) node[below,font=\scriptsize] {$P_2$};
+\filldraw[black] (6,1.8) circle (2pt) node[above,font=\scriptsize] {$P_3$};
+\filldraw[black] (8,0.2) circle (2pt) node[below right,font=\scriptsize] {$P_4$};
+\draw[gray!60,thick] (0,0)--(2,2.2)--(4,0.6)--(6,1.8)--(8,0.2);
+\draw[black,thick] (0,0) .. controls (1.2,1.6) and (2.8,1.5) .. (4,0.6)
+                    .. controls (5.3,0.0) and (6.7,0.7) .. (8,0.2);
+\draw[black,thick,dashed] (0,0) .. controls (1.0,1.0) and (2.4,0.6) .. (4,0.6)
+                    .. controls (5.4,0.6) and (6.9,0.4) .. (8,0.2);
+\node[font=\scriptsize] at (4,-1.15) {control polygon (gray), cubic spline curves (black)};
+\end{tikzpicture}
+\caption{A control polygon with five control points and two cubic spline
+curves obtained from it. The curves lie in the convex hull of the
+control points and follow the control polygon closely.}
+\label{ch56-fig-control-polygon}
+\end{figure}
+
+\section{B-Splines and the de Boor--Cox Recurrence}
+\label{ch56-bsplines}
+
+\begin{definition}
+Let \(T = (t_i)_{i \in \mathbb{Z}}\) be a nondecreasing sequence of
+knots. The \textbf{normalized B-splines} \(N_{i,k}\) of order \(k\) are
+defined by the \textbf{de Boor--Cox recurrence}
+\[
+N_{i,1}(x) = \begin{cases} 1 & t_i \le x < t_{i+1}, \\ 0 &
+\text{otherwise}, \end{cases}
+\qquad
+N_{i,k}(x) = \frac{x - t_i}{t_{i+k-1} - t_i}\, N_{i,k-1}(x)
++ \frac{t_{i+k} - x}{t_{i+k} - t_{i+1}}\, N_{i+1,k-1}(x),
+\]
+where any term with a zero denominator is interpreted as \(0\).
+\end{definition}
+
+The recurrence is numerically stable and requires \(O(k)\) operations
+per basis function. Its basic analytic content is captured by the
+following elementary but fundamental fact.
+
+\begin{theorem}[Local support and smoothness of B-splines]
+\label{ch56-thm-localsupport}
+For each \(i\) and each order \(k \ge 1\):
+\begin{enumerate}
+\item \(N_{i,k}\) vanishes identically outside the interval
+\([t_i, t_{i+k}]\);
+\item \(N_{i,k}\) is a piecewise polynomial of degree \(k-1\) with
+breakpoints among the knots \(t_i, \dots, t_{i+k}\);
+\item \(N_{i,k}(x) > 0\) for every \(x\) with \(t_i < x < t_{i+k}\);
+\item \(N_{i,k}\) is \(k-2\) times continuously differentiable at each
+simple knot.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Assertion (1) is proved by induction on \(k\). For \(k=1\) it is part of
+the definition. If \(N_{i,k-1}\) and \(N_{i+1,k-1}\) vanish outside
+\([t_i, t_{i+k-1}]\) and \([t_{i+1}, t_{i+k}]\), respectively, then the
+recurrence shows that \(N_{i,k}\) vanishes outside their union
+\([t_i, t_{i+k}]\). Assertion (2) follows similarly: the two products in
+the recurrence are, by induction, piecewise polynomials of degree
+\(k-1\), so the sum is too. For (3), the two factors
+\((x - t_i)/(t_{i+k-1} - t_i)\) and \((t_{i+k} - x)/(t_{i+k} - t_{i+1})\)
+are positive in the interior of the respective supports of \(N_{i,k-1}\)
+and \(N_{i+1,k-1}\), and these supports overlap on \((t_{i+1}, t_{i+k-1})\);
+induction gives positivity there, and each factor vanishes on exactly
+one endpoint, so positivity holds on all of \((t_i, t_{i+k})\). Finally
+(4): each piece is a polynomial, and a direct induction through the
+recurrence shows that the \((k-1)\)-st derivative jumps across a simple
+knot, so the \(j\)-th derivative for \(j \le k-2\) is continuous.
+\end{proof}
+
+The space spanned by the B-splines is the entire space of splines.
+
+\begin{theorem}[Curry--Schoenberg]
+\label{ch56-thm-curry-schoenberg}
+Let \(T = (t_1, \dots, t_{n+k})\) be a clamped knot sequence whose
+interior knots \(t_{k+1} < \dots < t_n\) are distinct. Then the
+B-splines \(N_{1,k}, \dots, N_{n,k}\) form a basis of the space
+\(S_{k,T}\) of splines of order \(k\) with these knots, which has
+dimension \(n\).
+\end{theorem}
+
+\begin{proof}
+A spline of order \(k\) with \(r = n-k\) distinct interior knots is a
+polynomial of degree \(k-1\) on each of the \(r+1\) intervals determined
+by the knots, subject to \(k-1\) continuity conditions across each
+interior knot (for simple knots the spline is \(C^{k-2}\)). Hence
+\[
+\dim S_{k,T} = (r+1)\,k - r\,(k-1) = k + r = n .
+\]
+It therefore suffices to show that the \(n\) functions \(N_{i,k}\) are
+linearly independent. Suppose \(\sum_{i=1}^{n} c_i N_{i,k} = 0\). On the
+interval \((t_n, t_{n+k})\) only \(N_{n,k}\) is supported, so
+\(c_n N_{n,k} = 0\) there; since \(N_{n,k} > 0\) on that interval we get
+\(c_n = 0\). Restricting next to \((t_{n-1}, t_{n+k})\) kills all but
+\(N_{n-1,k}\) and \(N_{n,k}\), and since \(c_n = 0\) we obtain
+\(c_{n-1} = 0\). Continuing leftward, all coefficients vanish. Hence the
+\(N_{i,k}\) are independent and, having the right cardinality, form a
+basis.
+\end{proof}
+
+\begin{example}
+For \(k = 2\) (piecewise-linear splines), the B-splines are the familiar
+\emph{hat functions}: on the interval \([t_i, t_{i+2}]\) the function
+\(N_{i,2}\) is zero at both endpoints and equal to \(1\) at \(t_{i+1}\).
+The space of piecewise-linear splines with interior knots
+\(t_{3} < \dots < t_n\) is spanned by these hat functions, and the
+interpolation problem reduces to the classical piecewise-linear
+interpolation through the data points.
+\end{example}
+
+\section{Properties of the B-Spline Basis}
+\label{ch56-properties}
+
+The usefulness of the B-spline basis rests on three structural facts:
+partition of unity, positivity, and variation diminution.
+
+\begin{theorem}[Partition of unity]
+\label{ch56-thm-partition-unity}
+For a clamped knot sequence \(T\) and every \(x \in [t_k, t_{n+1}]\),
+\[
+\sum_{i=1}^{n} N_{i,k}(x) = 1 .
+\]
+\end{theorem}
+
+\begin{proof}
+For \(k=1\) the claim is that exactly one hat function equals \(1\) at
+each point and the others vanish, which holds on \([t_1, t_{n+1}]\). For
+the induction step, use the de Boor--Cox recurrence to write
+\[
+\sum_i N_{i,k}(x) = \sum_i \frac{x - t_i}{t_{i+k-1} - t_i} N_{i,k-1}(x)
++ \sum_i \frac{t_{i+k} - x}{t_{i+k} - t_{i+1}} N_{i+1,k-1}(x) .
+\]
+Reindexing the second sum and collecting the coefficient of each
+\(N_{j,k-1}(x)\) gives, for \(x \in [t_j, t_{j+1})\),
+\[
+\frac{x - t_j}{t_{j+k-1} - t_j} + \frac{t_{j+k-1} - x}{t_{j+k-1} - t_j} = 1 ,
+\]
+where the first fraction comes from the first sum and the second from
+the reindexed second sum. Summing over the (locally finite) collection
+reduces the identity to the case \(k-1\), completing the induction.
+\end{proof}
+
+\subsection{Marsden's Identity}
+\label{ch56-marsden}
+
+Partition of unity is the case \(k=1\) of a much more general
+polynomial-reproduction identity, which is the algebraic engine behind
+spline approximation.
+
+\begin{theorem}[Marsden]
+\label{ch56-thm-marsden}
+For all \(x \in [t_k, t_{n+1}]\) and all \(y \in \mathbb{C}\),
+\[
+(x - y)^{k-1} = \sum_{i=1}^{n} (t_{i+1} - y)(t_{i+2} - y)\cdots
+(t_{i+k-1} - y)\, N_{i,k}(x) .
+\]
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Both sides are polynomial in \(y\) of degree at most \(k-1\),
+so it suffices to check the identity for \(k-1\) values of \(y\);
+equivalently, one verifies by induction on \(k\), using the de Boor--Cox
+recurrence and the identity
+\[
+(x - y)\,N_{i,k}(x) = (t_{i+k-1} - y)\frac{x - t_i}{t_{i+k-1} - t_i}
+N_{i,k-1}(x) + (t_{i+k} - y)\frac{t_{i+k} - x}{t_{i+k} - t_{i+1}}
+N_{i+1,k-1}(x),
+\]
+that multiplication by \((x-y)\) shifts the product of linear factors
+one index, so that the claim reduces to the partition of unity. The base
+case \(k=1\) is exactly Theorem~\ref{ch56-thm-partition-unity}.
+\end{proof}
+
+\begin{remark}
+A compact way to read Marsden's identity: the \emph{Gauss--Marsden
+functionals} \(c_i \mapsto\) evaluation at the degree-\((k-1)\) monomials
+are realized by the dual basis of the B-splines. This duality is what
+makes B-spline coefficients meaningful as \emph{quasi-interpolant}
+weights and underpins the quasi-interpolation operators used throughout
+geometric modeling.
+\end{remark}
+
+\subsection{Variation Diminution}
+\label{ch56-variation-diminution}
+
+The sign variation of a coefficient sequence controls the shape of the
+spline. Recall that \(V^-(c_1, \dots, c_n)\) denotes the number of sign
+changes of the sequence after discarding zeros.
+
+\begin{theorem}[Schoenberg, variation diminution]
+\label{ch56-thm-variation}
+For any real coefficients \(c_1, \dots, c_n\) and any knot sequence,
+the number of sign changes of the spline
+\(s(x) = \sum_{i=1}^{n} c_i N_{i,k}(x)\) satisfies
+\[
+V^-(s) \le V^-(c_1, \dots, c_n) .
+\]
+Equivalently, the B-spline basis is a \emph{sign-regular} basis: the
+matrix of evaluations \((N_{i,k}(x_j))\) is sign-regular for every choice
+of nodes \(x_1 < \dots < x_n\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The matrix \((N_{i,k}(x_j))\) is a totally positive matrix, and
+sign-regularity is the statement that a totally positive matrix does not
+increase sign changes. Total positivity follows from the fact that
+\(N_{i,k}\) is the \emph{convolution} of \(k\) one-sided indicator
+functions,
+\[
+N_{i,k}(x) = (k-1)\,(\chi_{[t_i,t_{i+1})} * \cdots *
+\chi_{[t_{i+k-1},t_{i+k})})(x) \cdot (\text{normalization}),
+\]
+for the case of simple knots; the general case follows by a limiting
+argument. Since convolution with a nonnegative function preserves total
+positivity, the evaluation matrices are totally positive and the
+inequality follows from Schoenberg's classical theorem for totally
+positive kernels.
+\end{proof}
+
+\begin{corollary}[Convex hull and endpoint interpolation]
+\label{ch56-cor-hull}
+A spline curve \(\gamma(x) = \sum_{i=1}^{n} P_i N_{i,k}(x)\) with control
+points \(P_i \in \mathbb{R}^d\) lies in the convex hull of its control
+points, and for a clamped knot sequence it satisfies
+\(\gamma(t_k) = P_1\) and \(\gamma(t_{n+1}) = P_n\).
+\end{corollary}
+
+\begin{proof}
+By partition of unity and positivity, \(\gamma(x)\) is a convex
+combination of the \(P_i\) for every \(x\), which gives the first claim.
+For the second, only \(N_{1,k}\) is nonzero at \(x = t_k\) (where the
+first \(k\) knots coincide), and \(N_{1,k}(t_k) = 1\); similarly at
+\(t_{n+1}\). The corollary follows.
+\end{proof}
+
+\section{The de Boor Algorithm}
+\label{ch56-deboor}
+
+Given control points \(P_1, \dots, P_n\), the spline curve is defined
+pointwise by
+\[
+\gamma(x) = \sum_{i=1}^{n} P_i N_{i,k}(x) .
+\]
+Naively evaluating the basis functions and summing costs \(O(nk)\)
+operations per point. The de Boor algorithm computes the same value in
+\(O(k^2)\) operations and is numerically superior because it is a
+sequence of convex combinations.
+
+\begin{theorem}[de Boor]
+\label{ch56-thm-deboor}
+Let \(x \in [t_j, t_{j+1})\) with \(k \le j \le n\). Define the points
+\(P_i^{[0]} = P_i\) for \(i = j-k+1, \dots, j\), and for
+\(r = 1, \dots, k-1\) set, for \(i = j-k+1+r, \dots, j\),
+\[
+P_i^{[r]} = \frac{t_{i+k-r} - x}{t_{i+k-r} - t_i} P_{i-1}^{[r-1]}
++ \frac{x - t_i}{t_{i+k-r} - t_i} P_{i}^{[r-1]} .
+\]
+Then \(\gamma(x) = P_j^{[k-1]}\). Each step is a convex combination, so
+the intermediate points lie in the convex hull of the \(P_i\).
+\end{theorem}
+
+\begin{proof}
+The proof is a triangular application of the de Boor--Cox recurrence.
+Write \(\gamma(x) = \sum_{i=j-k+1}^{j} P_i N_{i,k}(x)\) (only these terms
+are nonzero at \(x\)). Replacing each \(N_{i,k}\) by its recurrence
+expression expresses \(\gamma(x)\) as a combination of the
+\(N_{i,k-1}\), and collecting the two coefficients of each \(N_{i,k-1}\)
+produces exactly the convex-combination formula above, with
+\(P_i^{[1]}\) in place of the \(P_i\). Induction on \(r\) yields
+\(\gamma(x) = \sum_i P_i^{[r]} N_{i,k-r}(x)\), and for \(r = k-1\) only
+one B-spline \(N_{j,1}(x) = 1\) survives, so \(\gamma(x) = P_j^{[k-1]}\).
+\end{proof}
+
+\begin{example}
+For cubic splines (\(k=4\)) the de Boor algorithm performs a triangular
+tableau of \(6\) convex combinations: on each interval the curve point
+is obtained from the four relevant control points \(P_{j-3}, P_{j-2},
+P_{j-1}, P_j\) by three, then two, then one averaging step, precisely in
+analogy with the de Casteljau algorithm for B\'ezier curves developed in
+Section~\ref{ch56-bezier}.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.85]
+\filldraw[black] (0,0) circle (2pt) node[left,font=\scriptsize] {$P_{j-3}$};
+\filldraw[black] (2,2) circle (2pt) node[above,font=\scriptsize] {$P_{j-2}$};
+\filldraw[black] (4,0.5) circle (2pt) node[below,font=\scriptsize] {$P_{j-1}$};
+\filldraw[black] (6,1.5) circle (2pt) node[right,font=\scriptsize] {$P_j$};
+\draw[gray!70,thick] (0,0)--(2,2)--(4,0.5)--(6,1.5);
+\filldraw[blue!60!black] (1.2,1.2) circle (1.5pt);
+\filldraw[blue!60!black] (2.9,1.1) circle (1.5pt);
+\filldraw[blue!60!black] (4.9,1.1) circle (1.5pt);
+\draw[blue!60!black,thick] (1.2,1.2)--(2.9,1.1)--(4.9,1.1);
+\filldraw[red!60!black] (2.1,1.2) circle (1.5pt);
+\filldraw[red!60!black] (3.9,1.2) circle (1.5pt);
+\draw[red!60!black,thick] (2.1,1.2)--(3.9,1.2);
+\filldraw[black] (3.0,1.2) circle (2.5pt) node[above,font=\scriptsize] {$\gamma(x)$};
+\end{tikzpicture}
+\caption{One triangular step of the de Boor algorithm for a cubic
+spline: the four control points (black) give three averaged points
+(blue), then two (red), then the curve point \(\gamma(x)\).}
+\label{ch56-fig-deboor}
+\end{figure}
+
+\section{Interpolation: The Schoenberg--Whitney Conditions}
+\label{ch56-interpolation}
+
+B-splines are also the natural basis for spline interpolation. Given
+nodes \(x_1 < \dots < x_n\) and values \(y_1, \dots, y_n\), we seek
+coefficients \(c_i\) with
+\[
+\sum_{i=1}^{n} c_i N_{i,k}(x_j) = y_j, \qquad j = 1, \dots, n .
+\]
+The coefficient matrix is totally positive, but it can be singular in
+general; the exact condition is classical.
+
+\begin{theorem}[Schoenberg--Whitney]
+\label{ch56-thm-schoenberg-whitney}
+The interpolation problem above has a unique solution for every choice
+of data \(y_1, \dots, y_n\) if and only if, after relabeling, the nodes
+satisfy the \textbf{Schoenberg--Whitney conditions}
+\[
+N_{i,k}(x_i) \neq 0 \quad \text{for all } i,
+\qquad \text{i.e.}\quad t_i < x_i < t_{i+k} .
+\]
+\end{theorem}
+
+\begin{proof}
+The matrix \(A = (N_{i,k}(x_j))\) is totally positive. By a theorem of
+Schoenberg and Whitney, a totally positive matrix of this special
+\emph{bidiagonal-free} form is nonsingular if and only if its diagonal
+entries are nonzero, which is precisely the stated condition. For a
+direct argument one shows by induction on \(k\) that the matrix is
+\emph{strictly sign-regular} once the diagonal is nonzero, hence
+invertible; if some diagonal entry vanishes, a positive vector \(c\) in
+the kernel can be constructed by a sign-counting argument using
+variation diminution.
+\end{proof}
+
+\begin{remark}
+The Schoenberg--Whitney conditions say, intuitively, that each basis
+function ``sees'' its own data point: \(x_i\) must lie strictly inside
+the support of \(N_{i,k}\). They are the analogue, for splines, of the
+classical condition that interpolation at distinct nodes by a polynomial
+basis is always well posed.
+\end{remark}
+
+\section{B\'ezier Curves and Degree Elevation}
+\label{ch56-bezier}
+
+Every polynomial piece of a spline can be written in the
+\textbf{Bernstein basis}
+\[
+B_i^m(t) = \binom{m}{i} t^i (1-t)^{m-i}, \qquad i = 0, \dots, m ,
+\]
+on the parameter interval \([0,1]\). A \textbf{B\'ezier curve} of degree
+\(m\) is \(B(t) = \sum_{i=0}^{m} b_i B_i^m(t)\). Bernstein polynomials
+form a partition of unity, are nonnegative on \([0,1]\), and satisfy
+\emph{degree elevation}: every Bernstein polynomial of degree \(m\) is a
+convex combination of Bernstein polynomials of degree \(m+1\),
+\[
+B_i^m(t) = \frac{m+1-i}{m+1} B_i^{m+1}(t) + \frac{i+1}{m+1}
+B_{i+1}^{m+1}(t) .
+\]
+The conversion between the B-spline form and the B\'ezier form is via
+the \textbf{Boehm knot insertion} algorithm, which refines the knot
+vector until every knot has multiplicity \(k\), after which the
+coefficients are exactly the B\'ezier points of the polynomial pieces.
+
+\begin{theorem}[de Casteljau]
+\label{ch56-thm-decasteljau}
+The B\'ezier curve of degree \(m\) with control points \(b_0, \dots,
+b_m\) satisfies, for every \(t \in [0,1]\),
+\[
+B(t) = b_0^{[m]}, \qquad
+b_i^{[r]} = (1-t)\, b_i^{[r-1]} + t\, b_{i+1}^{[r-1]}, \qquad
+r = 1, \dots, m, \quad i = 0, \dots, m-r ,
+\]
+where \(b_i^{[0]} = b_i\). The value is obtained in \(O(m^2)\) convex
+combinations.
+\end{theorem}
+
+\begin{proof}
+The identity \(\sum_i b_i B_i^m(t) = \sum_i b_i^{[1]} B_i^{m-1}(t)\)
+follows by applying the two-term recurrence
+\(B_i^m(t) = (1-t) B_i^{m-1}(t) + t B_{i-1}^{m-1}(t)\) and collecting
+coefficients. Iterating gives \(B(t) = \sum_i b_i^{[r]} B_i^{m-r}(t)\),
+and at \(r = m\) only the term \(b_0^{[m]} B_0^0(t) = b_0^{[m]}\) remains.
+\end{proof}
+
+\begin{proposition}[Conic sections]
+\label{ch56-prop-conics}
+Every conic section (circle, ellipse, parabola, hyperbola, and their
+degenerations) admits an exact representation as a \emph{rational
+quadratic} B\'ezier curve, i.e.\ as
+\[
+R(t) = \frac{\sum_{i=0}^{2} w_i b_i B_i^2(t)}
+{\sum_{i=0}^{2} w_i B_i^2(t)}
+\]
+with positive weights \(w_i\).
+\end{proposition}
+
+\begin{proof}
+(Sketch.) A rational quadratic B\'ezier curve lies on a conic because
+each coordinate is a ratio of quadratics and the parameter \(t\) can be
+eliminated between the two coordinate equations to yield a single
+quadratic equation, which is the equation of a conic. Conversely every
+conic has a standard parametrization by quadratic polynomials in a
+parameter, possibly with a common quadratic denominator; choosing the
+three control points as the points of the conic at three parameter
+values and the weights as appropriate cross products realizes the
+parametrization.
+\end{proof}
+
+\section{NURBS Curves and Surfaces}
+\label{ch56-nurbs}
+
+A \textbf{non-uniform rational B-spline} (NURBS) curve is a projective
+B-spline: control points \(P_i \in \mathbb{R}^d\) with weights
+\(w_i > 0\), defining
+\[
+\gamma(x) = \frac{\sum_{i=1}^{n} w_i P_i N_{i,k}(x)}
+{\sum_{i=1}^{n} w_i N_{i,k}(x)} .
+\]
+Because both numerator and denominator are splines, NURBS curves are
+exact under projective transformations: applying a projective map to a
+NURBS curve yields the NURBS curve of the transformed control points
+with adjusted weights. This \emph{projective invariance} is what makes
+NURBS the industry standard for the geometric kernel of CAD systems:
+circles, conics, and quadrics---all rational algebraic curves and
+surfaces---are representable exactly, while ordinary polynomial splines
+represent them only approximately.
+
+\begin{definition}
+A \textbf{NURBS surface} is defined from a tensor-product knot vector
+\((U,V)\) and a grid of control points \(P_{ij}\) with weights \(w_{ij}\)
+by
+\[
+S(u,v) = \frac{\sum_{i,j} w_{ij} P_{ij} N_{i,k}(u) M_{j,l}(v)}
+{\sum_{i,j} w_{ij} N_{i,k}(u) M_{j,l}(v)} .
+\]
+\end{definition}
+
+The tensor-product construction gives surfaces of product topology; the
+seamless handling of this basis by the de Boor and knot-insertion
+algorithms, both of which apply per coordinate direction, is the reason
+tensor-product NURBS are universal in free-form surface modeling.
+
+\section{Multivariate Splines and Box Splines}
+\label{ch56-box-splines}
+
+In several variables the theory is governed by the tension between
+continuity and support. Two standard constructions are tensor-product
+splines and box splines.
+
+\subsection{Tensor-Product Splines}
+\label{ch56-tensor}
+
+If \(U = (u_i)\) and \(V = (v_j)\) are univariate knot vectors and
+\(N_{i,k}, M_{j,l}\) their B-splines, then the bivariate functions
+\(N_{i,k}(u) M_{j,l}(v)\) form a basis of the space of functions that
+are splines of order \(k\) in \(u\) and \(l\) in \(v\). This space
+contains products of univariate splines, and a function belongs to it
+iff its restriction to every line parallel to an axis is a univariate
+spline. All the univariate algorithms apply in a dimension-split
+fashion.
+
+\subsection{Box Splines and the Strang--Fix Conditions}
+\label{ch56-strang-fix}
+
+\begin{definition}
+Let \(X = (x_1, \dots, x_s)\) be a list of nonzero vectors in
+\(\mathbb{R}^d\) whose positive span is all of \(\mathbb{R}^d\). The
+\textbf{box spline} \(M_X\) is the compactly supported function whose
+Fourier transform is
+\[
+\widehat{M_X}(\omega) = \prod_{j=1}^{s} \frac{1 - e^{-i x_j \cdot \omega}}
+{i\, x_j \cdot \omega} .
+\]
+Equivalently, \(M_X\) is the convolution of the \emph{box} (unit interval)
+distributions in the directions \(x_j\).
+\end{definition}
+
+Box splines are piecewise polynomials of degree \(s-d\), are \(s-d-1\)
+times continuously differentiable, and have compact support; the integer
+translates of a box spline form a \emph{box spline space} of translates
+that spans the \emph{spline space} of the arrangement of the direction
+hyperplanes.
+
+\begin{theorem}[Polynomial reproduction of box splines]
+\label{ch56-thm-boxpoly}
+Let \(X\) be a set of directions in \(\mathbb{R}^d\), and let \(m\) be
+the smallest integer such that deleting some \(m\) directions from \(X\)
+leaves a set that does not span \(\mathbb{R}^d\). Then the box spline
+\(M_X\) reproduces all polynomials of total degree at most \(m-1\): for
+every such polynomial \(p\),
+\[
+p(x) = \sum_{\alpha \in \mathbb{Z}^d} q_\alpha\, M_X(x - \alpha)
+\]
+for suitably chosen coefficients \(q_\alpha\).
+\end{theorem}
+
+\begin{proof}
+(Sketch, following de Boor--H\"ollig.) A function in a shift-invariant
+space reproduces polynomials of degree at most \(m-1\) iff its Fourier
+transform and its derivatives of order at most \(m-1\) vanish at all
+nonzero integer lattice points (the Strang--Fix conditions). For \(M_X\)
+the transform has zeros of order equal to the multiplicity with which
+the set of directions spans the lattice; the condition that every
+\(m\)-fold deletion still spans \(\mathbb{R}^d\) forces the required
+vanishing. The coefficient sequence is then obtained by the
+quasi-interpolation construction.
+\end{proof}
+
+\begin{remark}
+For the bivariate \textbf{Zwart--Powell} element with direction set
+\(X = \{(1,0), (0,1), (1,1), (1,-1)\}\) the theorem yields reproduction
+of all quadratic polynomials, while the univariate cardinal B-spline of
+order \(k\) reproduces polynomials of degree \(k-1\), recovering the
+classical Strang--Fix statement that the approximation order of the
+uniform spline space is \(k\).
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch56-c23-implementation}
+
+The following code implements B-spline basis evaluation via the
+de Boor--Cox recurrence and curve evaluation via the de Boor algorithm,
+against the hypothetical \texttt{geom} library headers.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <algorithm>
+#include <cmath>
+#include <concepts>
+#include <print>
+#include <span>
+#include <vector>
+
+namespace geom::splines {
+
+// Nondecreasing knot sequence; supports clamping by repetition.
+template <std::floating_point T>
+class knot_vector {
+    std::vector<T> knots_;
+public:
+    explicit knot_vector(std::vector<T> k) : knots_(std::move(k)) {
+        std::ranges::sort(knots_);
+    }
+
+    T operator[](std::size_t i) const { return knots_.at(i); }
+    std::size_t size() const { return knots_.size(); }
+
+    // Largest j with knots_[j] <= x (interval index), clamped to size()-1.
+    std::size_t span(T x) const {
+        auto it = std::upper_bound(knots_.begin(), knots_.end(), x);
+        std::size_t j = static_cast<std::size_t>(it - knots_.begin());
+        return std::max<std::size_t>(1, j) - 1;
+    }
+};
+
+// Normalized B-spline N_{i,k} of order k (degree k-1) at x.
+template <std::floating_point T>
+T basis(const knot_vector<T>& kv, std::size_t i, int k, T x) {
+    if (k == 1) {
+        return (kv[i] <= x && x < kv[i + 1]) ? T{1} : T{0};
+    }
+    T a = T{0}, b = T{0};
+    T den1 = kv[i + k - 1] - kv[i];
+    if (den1 != T{0}) a = (x - kv[i]) / den1 * basis(kv, i, k - 1, x);
+    T den2 = kv[i + k] - kv[i + 1];
+    if (den2 != T{0}) b = (kv[i + k] - x) / den2 * basis(kv, i + 1, k - 1, x);
+    return a + b;
+}
+
+// de Boor algorithm: evaluate the spline curve sum_i P_i N_{i,k} at x.
+template <std::floating_point T, int D>
+point<T, D> evaluate(const knot_vector<T>& kv,
+                     std::span<const point<T, D>> control,
+                     int k, T x) {
+    const std::size_t n = control.size();
+    std::size_t j = kv.span(x);
+    if (j < static_cast<std::size_t>(k - 1)) j = k - 1;
+    if (j > n - 1) j = n - 1;
+
+    std::vector<point<T, D>> d(control.begin() + (j - (k - 1)),
+                               control.begin() + j + 1);
+    for (int r = 1; r <= k - 1; ++r) {
+        for (int i = k - 1; i >= r; --i) {
+            std::size_t ip = j - (k - 1) + i;
+            T den = kv[ip + k - r] - kv[ip];
+            if (den == T{0}) continue;
+            T w = (kv[ip + k - r] - x) / den;
+            d[static_cast<std::size_t>(i)] =
+                d[static_cast<std::size_t>(i - 1)] * w
+                + d[static_cast<std::size_t>(i)] * (T{1} - w);
+        }
+    }
+    return d[static_cast<std::size_t>(k - 1)];
+}
+
+// Uniform B-spline curves: build a clamped knot vector.
+template <std::floating_point T>
+knot_vector<T> clamped_knots(std::size_t n, int k) {
+    std::vector<T> t;
+    for (int r = 0; r < k; ++r) t.push_back(T{0});
+    for (std::size_t i = 1; i <= n - k + 1; ++i)
+        t.push_back(static_cast<T>(i));
+    for (int r = 0; r < k; ++r) t.push_back(static_cast<T>(n - k + 1));
+    return knot_vector<T>(t);
+}
+
+// Degree elevation of a Bezier control polygon from degree m to m+1.
+template <std::floating_point T, int D>
+std::vector<point<T, D>> elevate_bezier(
+        std::span<const point<T, D>> b) {
+    std::size_t m = b.size() - 1;
+    std::vector<point<T, D>> out(b.size() + 1);
+    out[0] = b[0];
+    out[m + 1] = b[m];
+    for (std::size_t i = 1; i <= m; ++i) {
+        T w = static_cast<T>(i) / static_cast<T>(m + 1);
+        out[i] = b[i - 1] * w + b[i] * (T{1} - w);
+    }
+    return out;
+}
+
+} // namespace geom::splines
+
+int main() {
+    using T = double;
+    namespace sp = geom::splines;
+    auto kv = sp::clamped_knots<T>(5, 4);
+    std::vector<geom::point<T, 2>> ctrl = {
+        {0.0, 0.0}, {2.0, 2.2}, {4.0, 0.6}, {6.0, 1.8}, {8.0, 0.2}};
+    for (int s = 0; s <= 20; ++s) {
+        T x = static_cast<T>(s) / static_cast<T>(20);
+        T u = kv[3] + x * (kv[6] - kv[3]);
+        auto p = sp::evaluate<T, 2>(kv, ctrl, 4, u);
+        std::println("gamma({:.2f}) = ({:.3f}, {:.3f})", x, p.x(), p.y());
+    }
+}
+\end{lstlisting}
+
+\begin{remark}
+The recursion in \texttt{basis} is exponential without memoization; in
+production code one evaluates all basis functions at once from the
+de Boor--Cox recurrence in the standard left-to-right tableau, which is
+what the triangular scheme in \texttt{evaluate} effectively does for the
+curve. The code above follows the style of the \texttt{geom} reference
+headers described in the introduction to Part VII.
+\end{remark}
+
+\section{Applications}
+\label{ch56-applications}
+
+\begin{itemize}
+\item \textbf{Computer-aided design}: NURBS are the mathematical core of
+ISO 10303 (STEP) and of every commercial CAD kernel; surfaces are
+modeled by tensor-product NURBS patches stitched with exact continuity.
+\item \textbf{Reverse engineering}: fitting B-spline curves and surfaces
+to scanned point clouds uses least-squares B-spline fitting, where the
+Schoenberg--Whitney conditions guarantee a well-posed interpolation
+system for the control points.
+\item \textbf{Scientific computing}: isogeometric analysis replaces
+finite-element polynomial bases by NURBS basis functions on the exact
+CAD geometry, preserving the geometry and raising the regularity of the
+discretization.
+\item \textbf{Computer animation}: B-spline curves and surfaces with
+animated control points are the standard rigging primitives; the convex
+hull and variation-diminution properties keep animation stable.
+\item \textbf{Font technology}: TrueType fonts use quadratic B-splines
+and PostScript uses cubic B\'ezier segments, and conversion between the
+two representations is the Boehm knot-insertion algorithm of this
+chapter.
+\item \textbf{Approximation theory}: the Marsden identity and Strang--Fix
+conditions give sharp error bounds for spline and box-spline
+quasi-interpolation, feeding directly into numerical analysis.
+\end{itemize}
+
+\section{Exercises}
+\label{ch56-exercises}
+
+\begin{enumerate}
+\item Prove directly from the de Boor--Cox recurrence that
+\(N_{i,k}\) is continuous for \(k \ge 2\) and has a jump in its
+derivative across each simple knot for \(k = 2\).
+\item Derive the Curry--Schoenberg dimension formula for the case of
+multiple interior knots of multiplicities \(r_1, \dots, r_s\), showing
+that \(\dim S_{k,T} = k + \sum_\alpha (r_\alpha - 1)\)-adjusted.
+\item Verify Marsden's identity explicitly for \(k = 3\) (quadratic
+splines) on a uniform knot sequence.
+\item Use the partition of unity and positivity to prove the convex
+hull property, and show by example that a spline curve does not
+necessarily stay within the convex hull when some control weight is
+negative.
+\item Prove that the de Boor algorithm is a sequence of convex
+combinations and therefore numerically stable, and bound the condition
+number of the evaluation in terms of the knot spacing.
+\item Formulate and prove the analogue of the Schoenberg--Whitney
+conditions for the B\'ezier interpolation problem at \(m+1\) distinct
+nodes in \([0,1]\).
+\item Show that a rational quadratic B\'ezier curve with positive
+weights represents a conic, and compute the weights that represent a
+circular arc of angle \(2\theta\) from three control points.
+\item Prove the degree-elevation formula for Bernstein polynomials and
+derive the corresponding degree-elevation matrix, showing it is
+stochastic.
+\item (Project) Implement Boehm knot insertion and use it to convert the
+B-spline curve of the figure into a sequence of B\'ezier segments;
+verify that the resulting piecewise curve is identical.
+\item (Project) Implement box-spline evaluation for the Zwart--Powell
+direction set and check numerically that quadratic polynomials are
+reproduced exactly on integer translates.
+\end{enumerate}
+
+\section{References}
+\label{ch56-references}
+
+\begin{enumerate}
+\item de Boor, C. \emph{A Practical Guide to Splines}. Revised ed.,
+Springer, 2001.
+\item Curry, H. B., Schoenberg, I. J. ``On P\'olya frequency functions
+IV: the fundamental spline functions and their limits.'' \emph{J. Analyse
+Math.} 17 (1966): 71--107.
+\item Schoenberg, I. J. ``Contributions to the problem of approximation
+of equidistant data by analytic functions.'' \emph{Quart. Appl. Math.} 4
+(1946): 45--99 and 112--141.
+\item Schoenberg, I. J., Whitney, A. ``On P\'olya frequency functions
+III. The positivity of translation determinants with an application to
+the interpolation problem by spline curves.'' \emph{Trans. Amer. Math.
+Soc.} 74 (1953): 246--259.
+\item Marsden, M. J. ``An identity for spline functions with applications
+to variation-diminishing spline approximation.'' \emph{J. Approx. Theory}
+3 (1970): 7--49.
+\item Farin, G. \emph{Curves and Surfaces for CAGD: A Practical Guide}.
+5th ed., Morgan Kaufmann, 2002.
+\item Piegl, L., Tiller, W. \emph{The NURBS Book}. 2nd ed., Springer,
+1997.
+\item Boehm, W., Farin, G., Kahmann, J. ``A survey of curve and surface
+methods in CAGD.'' \emph{Comput. Aided Geom. Design} 1 (1984): 1--60.
+\item de Boor, C., H\"ollig, K., Riemenschneider, S. \emph{Box Splines}.
+Springer, 1993.
+\item Strang, G., Fix, G. ``A Fourier analysis of the finite element
+variational method.'' In \emph{Constructive Aspects of Functional
+Analysis}, CIME, 1973, pp.\ 793--840.
+\item H\"ollig, K., H\"orner, J. \emph{Approximation and Modeling with
+B-Splines}. SIAM, 2013.
+\item Cohen, E., Riesenfeld, R. F., Elber, G. \emph{Geometric Modeling
+with Splines: An Introduction}. A K Peters, 2001.
+\end{enumerate}
+

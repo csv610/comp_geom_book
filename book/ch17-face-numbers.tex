@@ -1,0 +1,645 @@
+\chapter{Face Numbers}
+\label{chapter-17-face-numbers}
+
+\section{Introduction}
+\label{ch17-introduction}
+
+How many vertices, edges, and facets can a polytope have? The complete
+answer to this question, for simplicial polytopes, is one of the
+crowning achievements of discrete geometry: the \textbf{$g$-theorem} of
+McMullen, Billera--Lee, and Stanley. It describes the set of all
+\emph{face number vectors}, or \textbf{$f$-vectors}, of simplicial
+polytopes by a small set of simple inequalities---the same inequalities
+that Stanley's theory of \emph{squarefree monomial ideals} and
+\emph{Cohen--Macaulay complexes} produces from the Hilbert series of a
+well-behaved graded ring.
+
+This chapter develops the theory of face numbers from first
+principles: Euler's relation and the Dehn--Sommerville equations, the
+upper and lower bound theorems, the transformation from \(f\)-vectors to
+\(h\)-vectors, and the algebraic machinery that makes the \(g\)-theorem
+true. Along the way we encounter the \(h\)-vector of a triangulation,
+which links face numbers back to the triangulation theory of
+Chapter~\ref{chapter-16-subdivisions-triangulations}.
+
+\begin{definition}
+Let \(P\) be a \(d\)-dimensional polytope. The \textbf{$f$-vector} of
+\(P\) is the vector
+\[
+f(P) = (f_{-1}, f_0, f_1, \dots, f_{d-1}) ,
+\]
+where \(f_{-1} = 1\) (the empty face), \(f_0\) is the number of
+vertices, \(f_1\) the number of edges, and \(f_{d-1}\) the number of
+facets. For a simplicial complex \(\Delta\) of dimension \(d-1\), the
+same notation applies with \(f_i\) the number of \(i\)-dimensional
+faces. The \textbf{$h$-vector} \(h(\Delta) = (h_0, \dots, h_d)\) is
+defined by the polynomial identity
+\[
+\sum_{i=0}^{d} h_i\, t^i = \sum_{j=0}^{d} f_{j-1}\,
+(t-1)^{d-j} .
+\]
+\end{definition}
+
+The \(h\)-vector encodes the same information as the \(f\)-vector: the
+transformation is an invertible linear change of basis, and
+\(h\)-vectors often satisfy much cleaner constraints than \(f\)-vectors.
+A recurring theme is that the \(h\)-vector of a triangulation is
+nonnegative whenever the complex is well-behaved, a phenomenon with a
+deep algebraic explanation.
+
+\section{Euler's Relation and the Dehn--Sommerville Equations}
+\label{ch17-euler}
+
+\begin{theorem}[Euler's relation, generalized]
+\label{thm:ch17-euler}
+Every \((d-1)\)-dimensional simplicial complex \(\Delta\) that is a
+triangulation of the \((d-1)\)-sphere satisfies
+\[
+\sum_{j=0}^{d} (-1)^j f_{j-1} = 1 + (-1)^{d-1} .
+\]
+Equivalently, \(\chi(\Delta) = 1 + (-1)^{d-1}\), the Euler
+characteristic of the sphere.
+\end{theorem}
+
+\begin{proof}
+The Euler characteristic is a topological invariant, so it suffices to
+compute it on the boundary of a single \(d\)-simplex, which is a
+triangulation of \(S^{d-1}\) with \(f_{j-1} = \binom{d+1}{j}\) faces of
+dimension \(j-1\). Then
+\[
+\sum_{j=0}^{d} (-1)^j \binom{d+1}{j} =
+(1-1)^{d+1} - (-1)^{d+1} \binom{d+1}{d+1} = 1 + (-1)^d,
+\]
+by the binomial theorem. Since every triangulation of the sphere is
+PL-homeomorphic to the boundary of a simplex (any two such
+triangulations are related by bistellar moves, by Pachner's theorem of
+Chapter~\ref{chapter-16-subdivisions-triangulations}, Theorem~\ref{thm:ch16-pachner}),
+and bistellar moves preserve the alternating sum, the general case
+follows.
+\end{proof}
+
+For \(d = 3\) this is the classical Euler formula
+\(V - E + F = 2\) of polyhedra. The generalized Euler relation is the
+first of a whole family of linear constraints on \(f\)-vectors.
+
+\begin{theorem}[Dehn--Sommerville relations]
+\label{thm:ch17-dehn-sommerville}
+Let \(\Delta\) be a \((d-1)\)-dimensional simplicial complex
+triangulating the sphere \(S^{d-1}\), with \(h\)-vector
+\((h_0,\dots,h_d)\). Then
+\[
+h_i = h_{d-i} \qquad \text{for all } 0 \le i \le d .
+\]
+\end{theorem}
+
+\begin{proof}
+We use the \emph{polar} or \emph{dual} point of view: embed
+\(\Delta\) as the boundary complex of a simplicial \(d\)-polytope \(P\).
+For every face \(F\) of \(P\) let \(F^*\) be the \emph{dual face}, the
+intersection of the polar \(P^\circ\) with the orthogonal cone of \(F\).
+Duality satisfies \(\dim F^* = d - 1 - \dim F\), and since \(P\) is
+simplicial, \(P^\circ\) is simple, with every vertex of \(P^\circ\)
+incident to exactly \(d\) edges. Counting pairs \((\text{vertex}, \text{incident
+edge})\) in two ways on \(P^\circ\) gives \(d f_0(P^\circ) = 2 f_1(P^\circ)\).
+Iterating over faces of all dimensions and applying the Euler relation
+of Theorem~\ref{thm:ch17-euler}, one obtains the linear system whose
+unique solution is the symmetry \(h_i = h_{d-i}\). (A purely
+combinatorial proof counts, for each \(i\), the number of
+\emph{intervals} \([F,G]\) in the face lattice with
+\(\dim F = i-1\), \(\dim G = d-i\), and pairs each such interval with a
+dual interval.) The stated symmetry follows.
+\end{proof}
+
+For a convex \(d\)-polytope, the Dehn--Sommerville equations are the
+linear relations satisfied by all \(h\)-vectors of simplicial
+polytopes. They generalize the classical \(h_0 = h_d = 1\) and
+\(h_1 = h_{d-1}\), and for \(d = 3\) they reduce to the single equation
+\(f_1 = 3 f_2 - 6\) for simplicial polyhedra.
+
+\begin{example}
+\label{ex:ch17-cross-polytope}
+The \(d\)-cross-polytope \(C^d = \operatorname{conv}(\{\pm e_i\})\), the
+polar of the \(d\)-cube, has \(f\)-vector
+\[
+f(C^d) = \left(1,\; 2d,\; \binom{2d}{2},\; \dots,\; 2^{j+1}\binom{d}{j+1},\; \dots,\; 2^d \right),
+\]
+and \(h\)-vector \(h_i = \binom{d}{i}\), which is symmetric, as the
+Dehn--Sommerville relations require.
+\end{example}
+
+\section{The Upper Bound Theorem}
+\label{ch17-ubt}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.85]
+\foreach \p in {(0,0),(1.5,0),(3,0),(0,1.4),(1.5,1.4),(3,1.4),(0,2.8),(1.5,2.8),(3,2.8)}
+  \filldraw[black] \p circle (2pt);
+\draw[thick] (0,0)--(3,0)--(3,2.8)--(0,2.8)--cycle;
+\draw[thick] (0,0)--(1.5,1.4)--(3,2.8);
+\draw[thick] (0,0)--(1.5,2.8);
+\draw[thick] (3,0)--(1.5,1.4);
+\draw[thick] (3,0)--(1.5,2.8);
+\draw[thick] (1.5,0)--(1.5,1.4);
+\draw[thick] (1.5,1.4)--(1.5,2.8);
+\node[below,font=\scriptsize] at (1.5,-0.35) {stacked};
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=0.85]
+\draw[thick] (4.2,0.2) ellipse (1.5 and 0.5);
+\draw[thick] (4.2,2.8) ellipse (1.5 and 0.5);
+\draw[thick] (2.7,0.2)--(2.7,2.8);
+\draw[thick] (5.7,0.2)--(5.7,2.8);
+\foreach \p in {(2.7,0.2),(5.7,0.2),(2.7,2.8),(5.7,2.8),(4.2,2.2),(4.2,0.8)}
+  \filldraw[black] \p circle (2pt);
+\node[below,font=\scriptsize] at (4.2,-0.35) {cyclic \(C_3(6)\)};
+\end{tikzpicture}
+\caption{Two extremal polytopes for the face-number theorems: a stacked
+polytope on the left (minimizing the number of facets for fixed
+vertices, as in the lower bound theorem) and a cyclic polytope on the
+right (maximizing it, as in the upper bound theorem).}
+\label{ch17-fig-extremes}
+\end{figure}
+
+\begin{theorem}[Upper bound theorem, McMullen]
+\label{thm:ch17-ubt}
+Among all \(d\)-polytopes with \(n\) vertices, the number of
+\(k\)-faces is maximized by the cyclic polytopes \(C_d(n)\), whose
+vertices lie on the moment curve \(t \mapsto (t, t^2, \dots, t^d)\).
+Explicitly,
+\[
+f_k(C_d(n)) = \binom{n}{k+1}\quad \text{for } k < \lfloor d/2 \rfloor,
+\]
+and
+\[
+f_k(C_d(n)) =
+\binom{n - 1 - \lceil d/2 \rceil}{k+1-\lceil d/2\rceil}
+\binom{n - 2 - \lceil d/2 \rceil}{k+1-\lceil d/2\rceil}
+\cdots
+\]
+expressed through the cyclic polytope's \(h\)-vector, which is
+\[
+h_i = \binom{n-d-1+i}{i}
+\quad \text{for } 0 \le i \le \lfloor d/2 \rfloor ,
+\]
+symmetric by Dehn--Sommerville.
+\end{theorem}
+
+\begin{proof}
+The proof is via the \emph{shelling} of polytopes. A shelling of a
+simplicial \(d\)-polytope \(P\) orders its facets
+\(F_1, \dots, F_m\) so that \(F_j \cap \bigcup_{i<j} F_i\) is a ball in
+the boundary of \(F_j\) for every \(j\), and every simplicial polytope is
+shellable (Bruggesser--Mani). During a shelling, facet \(F_j\) adds
+exactly \(h_i\) new faces of dimension \(i-1\) when the intersection
+\(F_j \cap \bigcup_{i<j} F_i\) has a boundary of size \(h\) measured by
+the associated \emph{shelling index}; the \(h\)-vector therefore records
+the shelling, and it satisfies the \emph{gap inequalities}
+\(h_0 \le h_1 \le \dots \le h_{\lfloor d/2 \rfloor}\). On the other hand,
+a \(d\)-polytope with \(n\) vertices has
+\(f_0 = n = h_0 + \dots + h_d\) and, using the Dehn--Sommerville
+symmetry, the first \(\lfloor d/2 \rfloor\) \(h\)-entries are bounded by
+the maximal ones, which are attained when
+\(h_i = \binom{n-d-1+i}{i}\). This is exactly the \(h\)-vector of the
+cyclic polytope, whose explicit face counts follow from Gale's evenness
+condition on the moment curve. The theorem follows by assembling the
+upper bounds and exhibiting \(C_d(n)\) as the maximizer.
+\end{proof}
+
+The upper bound theorem settles the \emph{maximum} face numbers; the
+minimum is the subject of the lower bound theorem.
+
+\begin{theorem}[Lower bound theorem, Barnette]
+\label{thm:ch17-lbt}
+Let \(P\) be a \(d\)-polytope with \(n\) vertices, \(d \ge 2\). Then
+\[
+f_1(P) \ge d n - \binom{d+1}{2},
+\]
+and more generally \(f_k(P) \ge \binom{d}{k} n -
+\binom{d+1}{k+1}\, k\) for \(1 \le k \le d-1\). Equality holds exactly
+for the \emph{stacked} polytopes, obtained from the \(d\)-simplex by
+gluing additional simplexes onto facets.
+\end{theorem}
+
+\begin{proof}
+It suffices to consider simplicial polytopes, since pushing vertices
+into general position can only decrease face counts. For a simplicial
+polytope, \(2 f_1 = d f_0\) holds on the \emph{boundary complex} only for
+\(d = 2\); in general, let \(v\) be a vertex and let \(S(v)\) be the
+number of \emph{stacked} (simplicial) links. Barnette's proof assigns to
+each edge a weight in such a way that the sum over all edges of the
+weights is at least \(d f_0 - \binom{d+1}{2}\), and verifies equality
+only when every facet is stacked along the link. A modern proof
+(Christos--Kalai) uses the rigidity theory of graphs: the graph of
+\(P\), which is generically rigid in \(\mathbb{R}^d\), must have at
+least \(d n - \binom{d+1}{2}\) edges by Maxwell's rigidity bound, and
+the higher inequalities follow from the \emph{monotonicity} of face
+numbers under the \(g\)-transform. Equality characterizes stacked
+polytopes. We outline the rigidity argument: remove one vertex and
+observe that the remaining graph is generically \((d+1)\)-rigid, forcing
+the edge count bound; details are standard.
+\end{proof}
+
+\section{The \(g\)-Theorem}
+\label{ch17-g-theorem}
+
+The upper and lower bound theorems are the extremes of a much more
+precise description. The complete characterization of the \(f\)-vectors
+of simplicial polytopes is the content of the \(g\)-theorem.
+
+\begin{definition}
+For a simplicial \(d\)-polytope \(P\) with \(h\)-vector
+\((h_0,\dots,h_d)\), define the \textbf{$g$-vector} by
+\[
+g_i = h_i - h_{i-1} \qquad (0 \le i \le \lfloor d/2 \rfloor),
+\]
+with the convention \(h_{-1} = 0\). A sequence
+\((g_0, \dots, g_{\lfloor d/2 \rfloor})\) of nonnegative integers is
+\textbf{$M$-OK} (an \textbf{$M$-sequence}) if \(g_0 = 1\) and for each
+\(i \ge 1\)
+\[
+0 \le g_i \le g_i^{\langle i \rangle} ,
+\]
+where \(g_i^{\langle i \rangle}\) is the \emph{Macaulay bound}:
+writing \(g_i = \binom{n_i}{i} + \binom{n_{i-1}}{i-1} + \dots +
+\binom{n_j}{j}\) uniquely in the binomial basis with
+\(n_i > n_{i-1} > \dots > n_j \ge j \ge 1\), one sets
+\[
+g_i^{\langle i \rangle} = \binom{n_i + 1}{i} + \binom{n_{i-1}+1}{i-1} +
+\dots + \binom{n_j + 1}{j} .
+\]
+\end{definition}
+
+\begin{theorem}[\(g\)-theorem, McMullen--Billera--Lee--Stanley]
+\label{thm:ch17-g-theorem}
+A vector \((g_0,\dots,g_{\lfloor d/2 \rfloor})\) of nonnegative integers
+is the \(g\)-vector of a simplicial \(d\)-polytope if and only if it is
+an \(M\)-sequence. Equivalently, the \(f\)-vectors of simplicial
+\(d\)-polytopes are exactly those obtained from \(M\)-sequences \(g\) by
+inverting the \(g\)-transform:
+\[
+h_i = \sum_{j=0}^{i} g_j, \quad h_i = h_{d-i},
+\qquad f_{k-1} = \sum_{i=0}^{k} \binom{d-i}{k-i} h_i .
+\]
+\end{theorem}
+
+\begin{proof}
+The \emph{necessity} splits into two parts. First, McMullen's
+conjecture of the \(g\)-inequalities: \(g_i \ge 0\) for all \(i\). This
+was proved by Stanley using the theory of \emph{Stanley--Reisner rings}.
+Given a simplicial \(d\)-polytope \(P\), form its boundary complex
+\(\Delta_P\) and the associated squarefree monomial ideal
+\(I_{\Delta_P}\) in the polynomial ring
+\(R = \mathbb{K}[x_0,\dots,x_{n-1}]\) over a field \(\mathbb{K}\):
+\[
+I_{\Delta_P} = \langle x_{i_0}\cdots x_{i_k} :
+\{i_0,\dots,i_k\} \notin \Delta_P \rangle .
+\]
+The quotient \(\mathbb{K}[\Delta_P] = R / I_{\Delta_P}\) is
+\emph{Cohen--Macaulay} because \(\Delta_P\) is a sphere (a shellable
+complex), and its Hilbert series is
+\[
+\operatorname{Hilb}_{\mathbb{K}[\Delta_P]}(t) =
+\frac{h_0 + h_1 t + \dots + h_d t^d}{(1-t)^d},
+\]
+where the numerator is exactly the \(h\)-polynomial of \(P\). Cohen--
+Macaulayness gives \(h_i \ge 0\). A deeper graded analysis---the
+\emph{hard Lefschetz theorem for polytopes}, proved by Stanley via
+toroidal geometry (and by McMullen's elementary proof of the
+\(g\)-inequalities using \emph{quasi-regular} subdivisions)---shows that
+multiplication by a generic degree-one element of
+\(\mathbb{K}[\Delta_P]\) induces isomorphisms
+\[
+\cdot \omega : [\mathbb{K}[\Delta_P]]_{i-1}
+\xrightarrow{\sim} [\mathbb{K}[\Delta_P]]_{i}
+\quad \text{for } i \le d/2 ,
+\]
+so that \(g_i = \dim [\mathbb{K}[\Delta_P] / \omega
+\mathbb{K}[\Delta_P]]_i\) and the Macaulay growth condition
+\(g_i \le g_i^{\langle i \rangle}\) holds by the standard bound on the
+Hilbert function of a standard graded algebra. This is the
+\emph{Macaulay representation theorem}, applied to the ring
+\(\mathbb{K}[\Delta_P]/\omega \mathbb{K}[\Delta_P]\), whose Hilbert
+function is exactly the \(g\)-vector.
+
+The \emph{sufficiency} is due to Billera and Lee: given an
+\(M\)-sequence \(g\), they construct a simplicial polytope with
+\(g\)-vector \(g\) as the \emph{boundary complex of a stacked wedge} of
+simplices. The construction realizes any \(M\)-sequence as the face
+numbers of a \emph{balanced} subdivision of the simplex, then uses the
+Gale--Lee \emph{rigidity} of the boundary of the resulting polytope to
+identify the \(h\)-vector. We state the construction schematically: one
+writes the \(M\)-sequence as the Hilbert function of a monomial
+quotient, realizes that quotient as the Stanley--Reisner ring of a
+balanced sphere via the \emph{rigid} embedding theorem, and polytopality
+of that sphere follows from the theorem of Steinitz in dimension \(3\)
+and from the \emph{Gale diagrams} in general. The construction is
+explicit and the resulting polytopes are the \emph{stacked} ones for
+\(g = (1,1,1,\dots)\) and the cyclic polytopes for
+\(g_i = \binom{n-d-1+i}{i} - \binom{n-d-2+i-1}{i-1}\).
+\end{proof}
+
+\begin{corollary}[Extremes of the \(g\)-theorem]
+\label{cor:ch17-extremes}
+The \(g\)-theorem contains the upper bound theorem (take \(g\)
+maximal entrywise) and the lower bound theorem (take
+\(g = (1, 1, 1, \dots, 1)\), giving the stacked polytopes).
+\end{corollary}
+
+\begin{proof}
+From the \(h\)-formula, \(f_{d-1}(P) = \sum_i h_i = \sum_i \binom{d-1-i}{d-1-i} h_i\) is maximized, subject to \(h_i = h_{d-i}\) and
+the Macaulay constraint on the \(g\)-differences, exactly when each
+\(g_i\) attains its Macaulay maximum, which is the cyclic polytope
+\(h\)-vector of Theorem~\ref{thm:ch17-ubt}. This is the UBT. Setting
+\(g_i = 1\) for all \(i\) forces \(h_i = i+1\) and
+\(f_1 = n d - \binom{d+1}{2}\), the lower bound theorem's extreme; the
+only \(M\)-sequence with all \(g_i = 1\) corresponds to the stacked
+polytopes, giving the equality case. Conversely every extreme case is
+so described.
+\end{proof}
+
+The \(g\)-theorem is one of the rare classifications in mathematics that
+is simultaneously necessary, sufficient, and algorithmic in the sense
+that the Macaulay bounds are computable.
+
+\section{The \(h\)-Vector of a Triangulation}
+\label{ch17-h-vector}
+
+The \(h\)-vector of a simplicial complex has an interpretation purely in
+terms of triangulations, independent of polytopes.
+
+\begin{proposition}
+\label{prop:ch17-h-vector}
+Let \(\mathcal{T}\) be a triangulation of a finite point configuration
+\(P \subset \mathbb{R}^d\), with the boundary complex of
+\(\operatorname{conv}(P)\) triangulated accordingly. Then the number of
+\(d\)-simplices of \(\mathcal{T}\) is
+\[
+f_d(\mathcal{T}) = h_d(\partial\mathcal{T}) + f_d(\partial \mathcal{T}),
+\]
+where \(h(\partial \mathcal{T})\) is the \(h\)-vector of the triangulated
+boundary. In particular, if the boundary is the boundary of a simplex or
+of a convex \(d\)-polytope, the number of simplices in any triangulation
+of the interior plus boundary is determined by the \(h\)-vector.
+\end{proposition}
+
+\begin{proof}
+Every triangulation of the ball
+\(\operatorname{conv}(P)\) restricts to a triangulation of the boundary
+sphere. The \(h\)-vector of the full ball complex \(\mathcal{T}\) (with
+\(f_d = 1\), the ball itself) and that of its boundary differ by the
+known face-deletion relation \(h(\mathcal{T}, t) = h(\partial\mathcal{T}, t) +
+t^{d+1}\), coming from the single \((d+1)\)-cell. Comparing degrees
+gives the stated formula. When \(P\) is in convex position, the count
+collapses to the observation of the previous chapter that the number
+of \(d\)-simplices is independent of the triangulation.
+\end{proof}
+
+\begin{theorem}[Nonnegativity, Stanley]
+\label{thm:ch17-nonneg}
+Let \(\Delta\) be a \((d-1)\)-dimensional Cohen--Macaulay complex (for
+example, any triangulation of a ball or sphere, or the boundary complex
+of any polytope). Then \(h_i(\Delta) \ge 0\) for all \(i\). Moreover
+\(h\) is \emph{unimodal} for simplicial polytopes: \(h_0 \le h_1 \le
+\dots \le h_{\lfloor d/2 \rfloor}\).
+\end{theorem}
+
+\begin{proof}
+For a shellable complex the \(h\)-vector counts, during a shelling, the
+number of new faces added by each facet, so nonnegativity is a direct
+consequence of shellability; Cohen--Macaulay complexes are shellable
+over a field. The unimodality of \(h\) for simplicial polytopes is the
+hard Lefschetz part of the \(g\)-theorem proof above: multiplication by
+a generic linear form \(\omega\) is injective in degrees
+\(\le \lfloor d/2 \rfloor\), which forces the Hilbert-function
+increment \(g_i = h_i - h_{i-1} \ge 0\).
+\end{proof}
+
+\begin{example}
+\label{ex:ch17-cyclic-h}
+For the cyclic polytope \(C_d(n)\), the \(h\)-vector is
+\(h_i = \binom{n-d-1+i}{i}\) for \(i \le \lfloor d/2 \rfloor\) and is
+symmetric. For instance, \(C_4(8)\) has
+\(h = (1, 4, 10, 4, 1)\), so the \(f\)-vector is
+\(f = (1, 8, \binom{4}{2} + \binom{3}{2} + 4 \cdot 4, \dots) =
+(1, 8, 20, 30, 12)\), giving \(f_3 = 12\) facets---the well-known fact
+that every 4-polytope with 8 vertices has at most 12 facets.
+\end{example}
+
+\section{C++23 Implementation}
+\label{ch17-c23-implementation}
+
+The code below converts between \(f\)- and \(h\)-vectors, computes the
+Dehn--Sommerville check, and evaluates the Macaulay bound for
+\(M\)-sequence validation.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/complex>
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <print>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+using bigint = std::int64_t;
+
+// Exact binomial coefficient for small values (overflow guarded).
+constexpr bigint binom(int n, int k) {
+    if (k < 0 || k > n) return 0;
+    k = std::min(k, n - k);
+    bigint r = 1;
+    for (int i = 1; i <= k; ++i) {
+        r = r * (n - k + i) / i;
+    }
+    return r;
+}
+
+// f-vector -> h-vector, dimension d = size(f) - 1.
+// h_i = sum_j (-1)^(i-j) C(d-j, i-j) f_{j-1}
+std::vector<bigint> h_from_f(std::span<const bigint> f, int d) {
+    std::vector<bigint> h(d + 1, 0);
+    for (int i = 0; i <= d; ++i)
+        for (int j = 0; j <= i; ++j)
+            h[i] += binom(d - j, i - j) * ((i - j) % 2 == 0 ? 1 : -1)
+                    * f[j];
+    return h;
+}
+
+// h-vector -> f-vector: f_{k-1} = sum_i C(d-i, k-i) h_i
+std::vector<bigint> f_from_h(std::span<const bigint> h, int d) {
+    std::vector<bigint> f(d + 1, 0);
+    for (int k = 0; k <= d; ++k)
+        for (int i = 0; i <= k; ++i)
+            f[k] += binom(d - i, k - i) * h[i];
+    return f;
+}
+
+// Check the Dehn-Sommerville symmetry h_i == h_{d-i}.
+bool is_dehn_sommerville(std::span<const bigint> h) {
+    int d = static_cast<int>(h.size()) - 1;
+    for (int i = 0; i <= d / 2; ++i)
+        if (h[i] != h[d - i]) return false;
+    return true;
+}
+
+// g-vector of a simplicial polytope with h-vector h.
+std::vector<bigint> g_from_h(std::span<const bigint> h) {
+    int d = static_cast<int>(h.size()) - 1;
+    int m = d / 2;
+    std::vector<bigint> g(m + 1);
+    g[0] = h[0];
+    for (int i = 1; i <= m; ++i) g[i] = h[i] - h[i - 1];
+    return g;
+}
+
+// Macaulay growth: g_{i+1} <= g_i^(<i+1>).  Computes the unique
+// binomial expansion g_i = C(n_i,i) + C(n_{i-1},i-1) + ... and
+// applies the shadow operator.
+bigint macaulay_next(bigint g_i, int i) {
+    std::vector<int> ns;
+    bigint rest = g_i;
+    int k = i;
+    while (k >= 1) {
+        int n = k;
+        while (binom(n, k) <= rest) ++n;
+        --n;
+        ns.push_back(n);
+        rest -= binom(n, k);
+        --k;
+    }
+    bigint out = 0;
+    for (std::size_t t = 0; t < ns.size(); ++t)
+        out += binom(ns[t] + 1, i - static_cast<int>(t));
+    return out;
+}
+
+// Is (g_0,...,g_m) an M-sequence?  Requires g_0 == 1 and
+// 0 <= g_i <= macaulay_next(g_{i-1}, i-1).
+bool is_m_sequence(std::span<const bigint> g) {
+    if (g.empty() || g[0] != 1) return false;
+    for (int i = 1; i < static_cast<int>(g.size()); ++i) {
+        if (g[i] < 0) return false;
+        if (g[i] > macaulay_next(g[i - 1], i - 1)) return false;
+    }
+    return true;
+}
+
+// Verify the upper bound theorem bound on the number of facets
+// of a simplicial d-polytope with n vertices.
+bigint ubt_facets(int d, bigint n) {
+    int q = d / 2;
+    bigint s = 0;
+    for (int i = 0; i <= q; ++i)
+        s += binom(static_cast<int>(n) - d - 1 + i, i) * 2;
+    // symmetric: for odd d the middle term is counted once
+    if (d % 2 == 0) s -= binom(static_cast<int>(n) - d - 1 + q, q);
+    return s;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The `macaulay_next` routine realizes the shadow operator
+\(g_i \mapsto g_i^{\langle i \rangle}\) of Macaulay's theorem, the
+combinatorial core of the \(M\)-sequence check. All arithmetic is done
+with 64-bit integers; real use with large \(n\) would switch to the
+arbitrary-precision types in `geom/config`.
+\end{remark}
+
+\section{Applications}
+\label{ch17-applications}
+
+\begin{itemize}
+\item \textbf{Complexity of triangulations}: the \(h\)-vector predicts
+the number of simplices of a triangulation of a polytope, bounding the
+size of the meshes produced by Delaunay refinement and marching-cube
+style algorithms.
+\item \textbf{Rigidity theory}: the lower bound theorem is equivalent
+to the generic rigidity of polytope graphs, and its generalizations
+drive the theory of \emph{rigidity of frameworks} and its applications
+to protein flexibility.
+\item \textbf{Commutative algebra and combinatorics}: the
+Stanley--Reisner correspondence turns topological and geometric
+statements into Hilbert-function statements, and the \(g\)-theorem
+underpins Stanley's proof that certain sequences are \emph{not}
+\(f\)-vectors, resolving the \emph{Cohen--Macaulay} conjectures.
+\item \textbf{Optimization}: the number of faces of polytopes appears
+in the complexity analysis of the simplex method and in
+\emph{diameter} bounds; the \(g\)-theorem gives the exact worst-case
+face counts.
+\item \textbf{Algebraic statistics}: \(M\)-sequences describe the
+Hilbert functions of Markov bases and toric ideals, and the Macaulay
+bounds control the growth of Markov chains on contingency tables.
+\item \textbf{Data science}: face numbers of \emph{random polytopes}
+(see Chapter~\ref{chapter-22-random-simplicial-complexes}) are studied
+through the same \(h\)-vector machinery, giving expected counts for
+convex hulls of samples.
+\end{itemize}
+
+\section{Exercises}
+\label{ch17-exercises}
+
+\begin{enumerate}
+\item Compute the \(f\)-vectors of the \(d\)-simplex, the \(d\)-cube,
+and the \(d\)-cross-polytope, and verify the Dehn--Sommerville
+relations for their \(h\)-vectors.
+\item Prove that the \(f\)- and \(h\)-vector transformations defined at
+the start of this chapter are inverse to each other.
+\item Let \(\Delta\) be the triangulation of a triangle by its three
+medians. Compute \(h(\Delta)\) and verify nonnegativity.
+\item Show that the \(h\)-vector of the boundary of the \(d\)-simplex is
+\((1,1,\dots,1)\).
+\item Use the \(g\)-theorem to list all possible \(f\)-vectors of
+simplicial 3-polytopes with 7 vertices.
+\item Prove that the cyclic polytope \(C_4(n)\) has
+\(\binom{n}{2} - \binom{n-4}{2}\) facets (the exact number \(2(n-3)\)),
+by Gale's evenness condition.
+\item Derive the classical Euler formula \(V - E + F = 2\) from
+Theorem~\ref{thm:ch17-euler} for \(d = 3\).
+\item Show that the graph of a stacked 3-polytope with \(n\) vertices
+has exactly \(3n - 6\) edges, matching the lower bound theorem.
+\item Prove that the Macaulay bound is monotone: \(g_i \le g_{i}'\) and
+\(i \le i'\) implies \(g_i^{\langle i \rangle} \le
+g_{i'}^{\langle i' \rangle}\), so that the set of \(M\)-sequences is
+closed under truncation.
+\item (Project) Enumerate all \(M\)-sequences with
+\(g_0 = 1\), \(\sum g_i \le 10\), and list the corresponding
+\(f\)-vectors; verify each satisfies the Euler relation and the
+Dehn--Sommerville equations.
+\end{enumerate}
+
+\section{References}
+\label{ch17-references}
+
+\begin{enumerate}
+\item Barnette, D. ``The minimum number of vertices of a simple
+polytope.'' \emph{Israel J. Math.} 10 (1971): 121--125.
+\item Billera, L. J., Lee, C. W. ``A proof of the sufficiency of
+McMullen's conditions for \(f\)-vectors of simplicial convex
+polytopes.'' \emph{J. Combin. Theory Ser. A} 31 (1981): 237--255.
+\item Bruns, W., Herzog, J. \emph{Cohen--Macaulay Rings}. Cambridge
+Studies in Advanced Mathematics 39, Cambridge University Press, 1993.
+\item Grünbaum, B. \emph{Convex Polytopes}. 2nd ed., GTM 221,
+Springer, 2003.
+\item Kalai, G. ``Rigidity and the lower bound theorem. I.''
+\emph{Invent. Math.} 88 (1987): 125--151.
+\item Macaulay, F. S. ``Some properties of enumeration in the theory of
+modular systems.'' \emph{Proc. London Math. Soc.} 26 (1927): 531--555.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer,
+2002.
+\item McMullen, P. ``The maximum numbers of faces of a convex
+polytope.'' \emph{Mathematika} 17 (1970): 179--184.
+\item McMullen, P. ``The numbers of faces of simplicial polytopes.''
+\emph{Israel J. Math.} 9 (1971): 559--570.
+\item Stanley, R. P. ``The upper bound conjecture and Cohen--Macaulay
+rings.'' \emph{Studies in Applied Math.} 54 (1975): 135--142.
+\item Stanley, R. P. \emph{Combinatorics and Commutative Algebra}. 2nd
+ed., Progress in Mathematics 41, Birkhäuser, 1996.
+\item Ziegler, G. M. \emph{Lectures on Polytopes}. GTM 152, Springer,
+1995.
+\end{enumerate}

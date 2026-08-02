@@ -1,0 +1,532 @@
+\chapter{Point Location}
+\label{chapter-38-point-location}
+
+\section{Introduction}
+\label{ch38-introduction}
+
+Point location is the query problem that sits beneath almost every
+subdivision-based algorithm in computational geometry: given a planar
+subdivision---a partition of the plane into cells by non-crossing edges
+such as the cells of a map, a Voronoi diagram, or an arrangement---find
+the cell containing a query point. The subject has produced a series of
+data structures of increasing elegance: the slab method, which is simple
+and near-optimal in query time but quadratic in space; the trapezoidal
+map, which is randomized and expected-optimal in all resources; and
+Kirkpatrick's hierarchy, which achieves logarithmic query time, linear
+space, and logarithmic preprocessing with elementary techniques. At the
+other extreme, the lower bounds show that logarithmic query time is
+unavoidable in the worst case, and the optimal deterministic structures
+tie the subject to the linear-time triangulation of polygons.
+
+\begin{definition}
+A \textbf{planar subdivision} is a partition of the plane into
+cells---vertices, edges, and faces---formed by a finite set of
+non-crossing segments whose endpoints are the vertices of the
+subdivision. The \textbf{point location problem} is: preprocess a planar
+subdivision with \(n\) vertices so that, given a query point \(q\), the
+face containing \(q\) is reported.
+\end{definition}
+
+\begin{remark}
+Point location in its full generality is the problem of searching in a
+two-dimensional ordered set, and it has no one-dimensional analogue with
+a clean tree structure: the difficulty is precisely that a subdivision
+cannot be linearly ordered in a way that supports binary search. The
+structures of this chapter resolve the difficulty by imposing an
+auxiliary vertical or hierarchical order.
+\end{remark}
+
+\section{The Lower Bound}
+\label{ch38-lower-bound}
+
+Before designing structures, we record that logarithmic query time is
+forced.
+
+\begin{theorem}[Decision-tree lower bound]
+\label{ch38-thm-lower}
+Any point location structure for a planar subdivision with \(n\) faces
+that answers queries by comparisons requires \(\Omega(\log n)\) queries
+in the worst case.
+\end{theorem}
+
+\begin{proof}
+Consider the subdivision of the plane into \(n\) parallel vertical slabs
+by the lines \(x = 1, 2, \dots, n-1\). A query point \((q_x, q_y)\)
+must be mapped to its slab, and a correct structure must be able to
+distinguish all \(n\) slabs. A comparison-based decision tree with \(t\)
+queries has at most \(2^t\) leaves, each leaf reporting one slab, so
+\(2^t \ge n\), i.e.\ \(t \ge \log_2 n\). The bound is information-theoretic
+and applies to every comparison-based structure, including the
+structures of this chapter. The same argument with the slabs replaced
+by the \(n\) faces of any subdivision with \(n\) pairwise disjoint faces
+gives the general statement.
+\end{proof}
+
+\section{The Slab Method}
+\label{ch38-slabs}
+
+The first solution is also the most transparent: decompose the
+subdivision into vertical slabs and search twice.
+
+\begin{definition}
+Given a planar subdivision, draw a vertical line through every vertex;
+the region between two consecutive such lines is a \textbf{slab}. Within
+a slab, the edges of the subdivision that cross the slab are totally
+ordered by height, since they cannot cross one another.
+\end{definition}
+
+\begin{theorem}[Slab method]
+\label{ch38-thm-slab}
+A planar subdivision with \(n\) vertices can be preprocessed in
+\(O(n^2)\) time and space into a structure that answers point location
+queries in \(O(\log n)\) time.
+\end{theorem}
+
+\begin{proof}
+Collect the distinct \(x\)-coordinates of the vertices, sorted; they
+define \(O(n)\) slabs. For each slab, record the edges crossing it,
+sorted by their height at the left boundary of the slab. A query point
+\(q\) is located by two binary searches: the first finds the slab
+containing \(q\) among the \(O(n)\) \(x\)-coordinates in \(O(\log n)\)
+time; the second finds the position of \(q_y\) among the \(O(n)\)
+edges of that slab in \(O(\log n)\) time. The face containing \(q\) is
+the one bounded by the edge directly below and the edge directly above
+\(q\), read off the sorted order. The storage is the sum over slabs of
+the number of crossing edges, which is \(O(n^2)\) in the worst case
+(the subdivision can have \(n/2\) edges crossing a single slab), and
+building the sorted lists costs the same.
+\end{proof}
+
+\begin{example}
+For a subdivision that is already the vertical-slab decomposition of
+Theorem~\ref{ch38-thm-lower}, the slab method is exact and optimal: the
+two binary searches collapse into the single search that the lower
+bound requires, and the space is linear.
+\end{example}
+
+\begin{remark}
+The slab method was the standard solution for two decades because of
+its simplicity and because for many subdivisions the worst-case
+quadratic space is never approached. Its limitation is intrinsic: any
+structure that assigns, for each slab, an explicit sorted list of all
+crossing edges will in general use quadratic space, and overcoming that
+requires the more sophisticated arrangements of the next sections.
+\end{remark}
+
+\section{The Trapezoidal Map}
+\label{ch38-trapezoidal}
+
+The trapezoidal map replaces the global slabs by a local vertical
+decomposition that has only linear size and can be built incrementally.
+
+\begin{definition}
+Given a planar subdivision, the \textbf{trapezoidal map} is obtained by
+drawing, through every vertex, a maximal vertical segment within the
+subdivision: each such segment extends up and down from the vertex until
+it hits an edge or a boundary. The resulting cells are
+\textbf{trapezoids}, each bounded by at most two vertical sides and two
+edge pieces.
+\end{definition}
+
+\begin{theorem}[Trapezoidal map point location]
+\label{ch38-thm-trapezoidal}
+The randomized incremental construction of the trapezoidal map of a
+planar subdivision with \(n\) edges produces a search structure of
+\emph{expected} size \(O(n)\) in expected \(O(n \log n)\) time, and
+answers any point location query in expected \(O(\log n)\) time; the
+search path length is \(O(\log n)\) with high probability.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The construction inserts the edges one by one in a random
+order. To insert an edge, locate its left endpoint in the current
+trapezoidal map, then walk along the edge splitting trapezoids, and
+finally draw the vertical extensions of its two endpoints, merging
+adjacent trapezoids as needed. Each insertion modifies a constant
+number of trapezoids and creates at most three new ones, so the total
+number of trapezoids ever created is \(O(n)\), deterministically; the
+search structure is a directed acyclic graph whose nodes are these
+trapezoids, with out-degree at most four.
+
+The query analysis is by \emph{backward analysis}. Fix a query point
+\(q\) and run the construction in reverse: start from the final map and
+delete the inserted edges in the reverse of the insertion order, and
+track the trapezoid containing \(q\). The length of the search path is
+the number of times this trapezoid changes. At the reverse step in which
+the first \(i\) remaining edges are about to be handled, the edge being
+deleted is a uniform random one of these \(i\); the trapezoid containing
+\(q\) changes only if that edge bounds it. A trapezoid has at most four
+edges on its boundary, so the probability of a change is at most \(4/i\).
+The expected number of changes is therefore
+\(\sum_{i=1}^{n} O(1/i) = O(\log n)\). A Chernoff-type bound on the sum
+of the indicator variables gives the high-probability statement.
+Locating the left endpoint during insertion costs the same expected
+\(O(\log n)\), hence the expected \(O(n \log n)\) total construction
+time.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.7]
+\draw[thick] (0,0)--(8,0)--(8,6)--(0,6)--cycle;
+\draw[thick] (2,1)--(5,5);
+\draw[thick] (5,5)--(7,2);
+\draw[dashed] (2,1)--(2,6);
+\draw[dashed] (5,5)--(5,6);
+\draw[dashed] (7,2)--(7,6);
+\filldraw[black] (4,3) circle (2pt) node[below,font=\scriptsize] {$q$};
+\node[font=\scriptsize] at (0.9,5.3) {$T_1$};
+\node[font=\scriptsize] at (3.4,2.6) {$T_2$};
+\node[font=\scriptsize] at (6.2,4.4) {$T_3$};
+\node[font=\scriptsize] at (2.6,4.6) {$T_4$};
+\end{tikzpicture}
+\caption{A trapezoidal decomposition of a subdivision with two interior
+edges. Dashed lines are the vertical extensions; the four trapezoids
+shown are \(T_1,\dots,T_4\). The query point \(q\) lies in the
+trapezoid \(T_2\), and its search path in the DAG is the sequence of
+trapezoids that contained \(q\) during the incremental construction.}
+\label{ch38-fig-trapezoidal}
+\end{figure}
+
+\begin{remark}
+The trapezoidal map is the standard engine of the point location
+routines in the computational-geometry libraries: its expected
+performance matches the lower bound of
+Theorem~\ref{ch38-thm-lower} simultaneously in time, space, and
+preprocessing, and the only randomness is the insertion order. Its
+principal caveat is that the high-probability guarantee holds for a
+\emph{fixed} query point; an adversary that sees the structure can
+always find a point with a long path.
+\end{remark}
+
+\section{Kirkpatrick's Hierarchy}
+\label{ch38-kirkpatrick}
+
+The trapezoidal map is randomized and expected-optimal. Kirkpatrick's
+hierarchy is deterministic, linear in space, and achieves logarithmic
+queries by a completely different mechanism: a sequence of coarser and
+coarser triangulations.
+
+\begin{lemma}[Independent low-degree set]
+\label{ch38-lem-independent}
+Every planar triangulation with \(n\) vertices contains an independent
+set of size at least \(n/27\) consisting of vertices of degree at most
+\(8\).
+\end{lemma}
+
+\begin{proof}
+A planar triangulation with \(n \ge 3\) vertices has at most \(3n-6\)
+edges, so the sum of the degrees is at most \(6n-12 < 6n\). Vertices of
+degree at least \(9\) number at most \((6n)/9 = 2n/3\), so at least
+\(n/3\) vertices have degree at most \(8\). Consider the subgraph
+induced by these low-degree vertices; it has maximum degree at most
+\(8\). A greedy algorithm that repeatedly selects a vertex and removes
+it together with its neighbors produces a maximal independent set of
+this subgraph, and each selected vertex removes at most \(9\) vertices,
+so the set has size at least \((n/3)/9 = n/27\). It is independent in
+the whole triangulation as well.
+\end{proof}
+
+\begin{theorem}[Kirkpatrick, 1983]
+\label{ch38-thm-kirkpatrick}
+A planar subdivision with \(n\) vertices can be preprocessed in
+\(O(n \log n)\) time and \(O(n)\) space into a structure that answers
+point location queries in \(O(\log n)\) time.
+\end{theorem}
+
+\begin{proof}
+Triangulate the subdivision into a planar triangulation \(T_0\) with
+\(O(n)\) vertices. We build a hierarchy \(T_0, T_1, \dots, T_k\) of
+triangulations: given \(T_i\), apply Lemma~\ref{ch38-lem-independent} to
+obtain an independent set \(I_i\) of low-degree vertices, remove them
+and their incident edges, and retriangulate the resulting holes. The
+holes are disjoint because the removed vertices are independent, and
+each hole is a polygon with at most \(8\) sides (the neighbors of a
+removed vertex), so retriangulating is free. The process terminates at a
+triangulation of constant size after \(k = O(\log n)\) levels, since
+each level removes at least a \(1/27\) fraction of the vertices.
+
+The search structure is a directed acyclic graph whose nodes are the
+triangles of all levels, with an edge from a triangle \(\tau\) of \(T_i\)
+to each triangle of \(T_{i+1}\) that contains it. Each triangle of
+\(T_{i+1}\) is subdivided in \(T_i\) by at most the triangles of the
+retriangulated holes inside it, a constant number, so the out-degree is
+\(O(1)\). A query descends from the constant-size top level: at level
+\(i\), find the child of the current triangle that contains the query
+point among the constantly many children, by point-in-triangle tests.
+Each level costs \(O(1)\), and there are \(O(\log n)\) levels, so a
+query takes \(O(\log n)\) time. The space is the sum of the triangle
+counts over all levels, a geometric series \(O(n + n \cdot 26/27 +
+\cdots) = O(n)\), and the preprocessing cost per level is proportional
+to the number of vertices removed, again \(O(n)\) per level, for
+\(O(n \log n)\) total.
+\end{proof}
+
+\begin{example}
+For the point location inside a simple polygon triangulated into \(n-2\)
+triangles, the hierarchy collapses to depth one: triangulate the
+polygon, and a single triangle is the top of the hierarchy. The query
+then costs \(O(n)\) in the worst case unless the subdivision is refined
+further---which is exactly what the hierarchy does by its repeated
+triangulations.
+\end{example}
+
+\section{Optimal Structures and Arrangements}
+\label{ch38-optimal}
+
+The logarithms in the bounds of the previous sections are the same
+logarithm forced by Theorem~\ref{ch38-thm-lower}, so the trapezoidal map
+and Kirkpatrick's hierarchy are optimal in query time up to constants.
+Two further developments complete the picture: optimal deterministic
+preprocessing, and point location in arrangements of lines.
+
+\begin{theorem}[Chazelle, 1993]
+\label{ch38-thm-chazelle}
+A planar subdivision with \(n\) vertices can be preprocessed in
+\(O(n)\) time into a structure of \(O(n)\) size that answers point
+location queries in \(O(\log n)\) time.
+\end{theorem}
+
+\begin{proof}
+(Outline.) The structure is a hierarchy in the spirit of Kirkpatrick's,
+but the independent-set removal is replaced by a two-step decomposition
+based on the \textbf{layered DAG}. The key input is the linear-time
+triangulation of a polygon (Chazelle, 1991): a simple polygon with \(n\)
+vertices can be triangulated in \(O(n)\) time. One uses the linear-time
+triangulation twice: first to triangulate the subdivision, then, within
+the resulting structure, to recompute the required "cutting" pieces in
+linear total time at every level of the hierarchy. The output is a
+point location structure whose construction is linear and whose query
+is a descent through a constant-branching DAG of logarithmic depth. The
+details involve maintaining the hierarchy so that each level is built
+from the previous level in linear time, which the linear-time
+triangulation makes possible.
+\end{proof}
+
+\begin{theorem}[Point location in arrangements of lines]
+\label{ch38-thm-arrangement}
+Given an arrangement of \(n\) lines in the plane, the face containing a
+query point can be found in \(O(\log n)\) time using \(O(n^2)\) space
+and \(O(n^2)\) preprocessing.
+\end{theorem}
+
+\begin{proof}
+The arrangement is a planar subdivision with \(O(n^2)\) vertices, edges,
+and faces, since \(n\) lines cross pairwise. Construct its planar
+graph, and run Kirkpatrick's hierarchy
+(Theorem~\ref{ch38-thm-kirkpatrick}) on this subdivision. The hierarchy
+uses \(O(n^2)\) space, preprocesses in \(O(n^2 \log n)\) time, and
+answers a query in \(O(\log(n^2)) = O(\log n)\) time. The
+preprocessing bound of \(O(n^2)\) is achieved by applying Chazelle's
+theorem (Theorem~\ref{ch38-thm-chazelle}) to the arrangement instead.
+The bound is tight in the input-size sense, since the arrangement
+itself has \(\Theta(n^2)\) cells.
+\end{proof}
+
+\begin{remark}
+For point location in arrangements of algebraic curves and in higher
+dimensions, the cell-decomposition and decision methods of
+Chapter~\ref{chapter-37-real-algebraic-geometry} take over: one either
+builds a decomposition of the arrangement whose cells are sign-invariant
+(expensive but explicit) or uses the singly exponential decision
+algorithms to answer each query. The planar linear case of
+Theorem~\ref{ch38-thm-arrangement} is the benchmark that all
+generalizations are measured against.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch38-c23-implementation}
+
+The following code implements the slab method of
+Theorem~\ref{ch38-thm-slab}: it sorts the vertex \(x\)-coordinates,
+assigns to each slab the edges crossing it in increasing order of
+height, and answers queries by two binary searches.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <algorithm>
+#include <cmath>
+#include <print>
+#include <utility>
+#include <vector>
+
+namespace geom {
+
+// Slab-method point location in a planar subdivision.
+// Preprocessing: O(n^2) time and space; queries: O(log n).
+class slab_lookup {
+    std::vector<point<double, 2>> v_;
+    std::vector<std::pair<int, int>> edges_;
+    std::vector<double> x_;                     // sorted distinct xs
+    std::vector<std::vector<int>> per_slab_;    // edges by slab, by y
+
+    double y_at(int edge, double x) const {
+        auto [a, b] = edges_[static_cast<std::size_t>(edge)];
+        const auto& pa = v_[static_cast<std::size_t>(a)];
+        const auto& pb = v_[static_cast<std::size_t>(b)];
+        double t = (x - pa.x()) / (pb.x() - pa.x());
+        return pa.y() + t * (pb.y() - pa.y());
+    }
+
+public:
+    slab_lookup(std::vector<point<double, 2>> verts,
+                std::vector<std::pair<int, int>> edges)
+        : v_(std::move(verts)), edges_(std::move(edges)) {
+        x_.clear();
+        for (const auto& p : v_) x_.push_back(p.x());
+        std::ranges::sort(x_);
+        x_.erase(std::unique(x_.begin(), x_.end()), x_.end());
+        if (x_.size() < 2) return;
+        per_slab_.assign(x_.size() - 1, {});
+
+        for (std::size_t k = 0; k + 1 < x_.size(); ++k) {
+            double xl = x_[k], xr = x_[k + 1];
+            for (std::size_t i = 0; i < edges_.size(); ++i) {
+                auto [a, b] = edges_[i];
+                double ax = v_[static_cast<std::size_t>(a)].x();
+                double bx = v_[static_cast<std::size_t>(b)].x();
+                if (std::min(ax, bx) < xr && std::max(ax, bx) > xl)
+                    per_slab_[k].push_back(static_cast<int>(i));
+            }
+            std::ranges::sort(per_slab_[k], [&](int i, int j) {
+                return y_at(i, xl) < y_at(j, xl);
+            });
+        }
+    }
+
+    // Returns the edge directly below q in q's slab, or -1, and the
+    // index of the slab containing q.
+    int locate(const point<double, 2>& q, int& slab_idx) const {
+        auto it = std::upper_bound(x_.begin(), x_.end(), q.x());
+        slab_idx = static_cast<int>(it - x_.begin()) - 1;
+        if (slab_idx < 0 || slab_idx + 1 >= static_cast<int>(x_.size()))
+            return -1;
+        const auto& S = per_slab_[static_cast<std::size_t>(slab_idx)];
+        auto jt = std::upper_bound(S.begin(), S.end(), q.y(),
+            [&](double y, int e) { return y < y_at(e, x_[slab_idx]); });
+        if (jt == S.begin()) return -1;
+        return S[static_cast<std::size_t>(jt - S.begin()) - 1];
+    }
+};
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The listing is a faithful implementation of the slab method; the
+second binary search locates the first edge above \(q\) and returns its
+predecessor as the edge below. The `y_at` computation is evaluated
+twice per comparison in the naive version; production code caches the
+heights per slab, and exact computation uses the exact predicates of
+Chapter~\ref{chapter-45-robust-geometric-computation}. The trapezoidal
+map and Kirkpatrick hierarchies of Sections~\ref{ch38-trapezoidal}
+and~\ref{ch38-kirkpatrick} are the linear-space replacements that
+production systems use instead of the quadratic slab structure.
+\end{remark}
+
+\section{Applications}
+\label{ch38-applications}
+
+\begin{itemize}
+\item \textbf{Geographic information systems:} map overlay, cadastral
+queries, and location-based services locate a coordinate in a map
+subdivision; point location is the inner loop of map-sheet selection.
+\item \textbf{Voronoi diagrams:} nearest-site queries reduce to point
+location in the Voronoi diagram's subdivision (the dual Delaunay
+triangulation), the standard approach for fixed-site nearest neighbor
+retrieval.
+\item \textbf{Ray shooting and walking:} the incremental construction of
+Delaunay triangulations locates new points by a walk through
+triangles, and the trapezoidal map supplies the theoretical benchmark
+for such walking routines.
+\item \textbf{Computer graphics:} ray tracing against polyhedral scenes
+requires locating the entry cell of a ray in a spatial subdivision, a
+direct analogue of point location in 3D.
+\item \textbf{Collision detection:} in the broad phase of
+Chapter~\ref{chapter-39-collision-proximity}, objects are located in
+spatial partitions such as grids and BVHs, which generalize the
+subdivision-search problem of this chapter.
+\item \textbf{Arrangements:} the cells of arrangements of lines and
+segments are queried by the structures of
+Section~\ref{ch38-optimal} in geometric computing libraries, and the
+zone and conflict computations of incremental algorithms all begin
+with a point location.
+\end{itemize}
+
+\section{Exercises}
+\label{ch38-exercises}
+
+\begin{enumerate}
+\item Prove Theorem~\ref{ch38-thm-lower} for a subdivision whose faces
+are the regions of a "staircase" of \(n\) cells, showing that the
+\(\Omega(\log n)\) bound does not require the faces to be slabs.
+\item Show that the slab method of Theorem~\ref{ch38-thm-slab} uses
+\(\Theta(n^2)\) space for the subdivision consisting of a fan of
+triangles all sharing one vertex, and that every vertical slab is
+crossed by \(\Theta(n)\) edges.
+\item Give the details of the backward-analysis argument of
+Theorem~\ref{ch38-thm-trapezoidal}: a trapezoid has at most four edges
+on its boundary, so the probability that deleting a uniformly random
+edge changes the trapezoid containing a fixed point is at most \(4/i\).
+\item Prove Lemma~\ref{ch38-lem-independent} and show that the constant
+\(27\) can be improved to \(18\) by using a degree bound of \(8\) and a
+sharper counting of high-degree vertices.
+\item Show that the holes created by removing an independent set of
+vertices in a triangulation are disjoint, and that each hole is a
+polygon with at most eight sides.
+\item Prove that the number of levels in Kirkpatrick's hierarchy is
+\(O(\log n)\), computing the exact constant from the \(1/27\) fraction
+of Lemma~\ref{ch38-lem-independent}.
+\item (Project) Implement the trapezoidal map point location of
+Theorem~\ref{ch38-thm-trapezoidal}, and measure the expected search
+path length on random subdivisions of \(n\) edges for
+\(n = 10^2, 10^3, 10^4\), comparing it with \(3\ln n\).
+\item Show that the face containing a query point in an arrangement of
+\(n\) lines can be found in \(O(\log n)\) time with \(O(n^2)\) space
+without invoking Kirkpatrick's hierarchy, by using the dual slab
+decomposition of the lines' parameters.
+\item Prove that point location in an arrangement of \(n\) segments in
+the plane requires \(\Omega(\log n)\) queries and \(\Omega(n)\)
+storage, and discuss whether the segment case admits \(O(n)\) space.
+\item Discuss how the trapezoidal map's high-probability query bound
+fails for adversarial queries, and explain the distinction between the
+expected query time for a fixed point and the expected query time over
+all points.
+\end{enumerate}
+
+\section{References}
+\label{ch38-references}
+
+\begin{enumerate}
+\item Chazelle, B. ``Triangulating a simple polygon in linear time.''
+\emph{Discrete Comput. Geom.} 6 (1991): 485--524.
+\item Chazelle, B. ``An optimal algorithm for intersecting three convex
+polyhedra.'' \emph{SIAM J. Comput.} 21 (1992): 671--696.
+\item Chazelle, B., Edelsbrunner, H., Grigni, M., Guibas, L., Hershberger,
+J., Sharir, M., Snoeyink, J. ``Ray shooting in polygons using geodesic
+structures.'' \emph{Algorithmica} 12 (1994): 54--68.
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Edelsbrunner, H., Guibas, L. J., Stolfi, J. ``Optimal point
+location in a monotone subdivision.'' \emph{SIAM J. Comput.} 15 (1986):
+317--340.
+\item Guibas, L. J., Knuth, D., Sharir, M. ``Randomized incremental
+construction of Delaunay and Voronoi diagrams.'' \emph{Algorithmica} 7
+(1992): 381--413.
+\item Kirkpatrick, D. G. ``Optimal search in planar subdivisions.''
+\emph{SIAM J. Comput.} 12 (1983): 28--35.
+\item Lee, D. T., Preparata, F. P. ``Location of a point in a planar
+subdivision and its applications.'' \emph{SIAM J. Comput.} 6 (1977):
+594--606.
+\item Mulmuley, K. ``A fast planar partition algorithm.''
+\emph{SIAM J. Comput.} 19 (1990): 929--947.
+\item Preparata, F. P. ``A new approach to planar point location.''
+\emph{SIAM J. Comput.} 10 (1981): 473--482.
+\item Seidel, R. ``A simple and fast incremental randomized algorithm
+for computing trapezoidal decompositions and for triangulating
+polygons.'' \emph{Comput. Geom. Theory Appl.} 1 (1991): 51--64.
+\item Snoeyink, J. ``Point location.'' In \emph{Handbook of Discrete and
+Computational Geometry}, 3rd ed., CRC Press, 2017, pp. 1005--1024.
+\end{enumerate}

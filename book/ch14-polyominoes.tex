@@ -1,0 +1,639 @@
+\chapter{Polyominoes}
+\label{chapter-14-polyominoes}
+
+\section{Introduction}
+\label{ch14-introduction}
+
+A \textbf{polyomino} is a union of axis-parallel unit squares attached
+edge-to-edge; the polyomino formed by a single square is the monomino,
+and its cousins are the domino, tromino, tetromino, pentomino, and so
+on. Polyominoes are at once one of the oldest toys of recreational
+mathematics (Golomb's original \emph{Polyominoes}) and a serious
+object of study in statistical mechanics, where the number of
+polyominoes of a given size, their perimeter statistics, and their
+ability to tile the plane are controlled by transfer-matrix and
+exact-cover techniques.
+
+The chapter is organized around three questions. First, \emph{what can
+be tiled}: which rectangles can be tiled by a given set of polyominoes,
+and when can a single polyomino tile the whole plane? The coloring
+invariants and Conway's criterion provide clean necessary and
+sufficient conditions for many of these questions, and the general
+decision problem turns out to be NP-complete. Second, \emph{how many
+tilings}: the number of domino tilings of a rectangle admits the
+beautiful closed formula of Kasteleyn, and polyomino enumeration
+follows the transfer-matrix paradigm used throughout statistical
+mechanics. Third, \emph{how they grow}: the asymptotic growth rate of
+the number of polyominoes of size \(n\) is known up to the famous
+``polyomino constant,'' currently estimated at \(4.0626 \pm 0.00002\)
+from rigorous series and Monte Carlo bounds.
+
+Polyominoes live on the square lattice, and so they belong to the
+lattice geometry of
+Chapter~\ref{chapter-7-lattice-points-and-polytopes}; the exact-cover
+and transfer-matrix methods connect them to the algorithmic
+combinatorics of the previous chapters. We follow Golomb's book,
+Garey--Johnson for the complexity results, and Stanley's \emph{Enumerative
+Combinatorics} for the transfer-matrix formalism.
+
+\section{Tiling Fundamentals}
+\label{ch14-fundamentals}
+
+\begin{definition}
+A \textbf{polyomino} is a connected union \(P = \bigcup_{i=1}^n
+(s_i + [0,1]^2)\) of closed unit squares \(s_i \in \mathbb{Z}^2\) whose
+interiors are pairwise disjoint and whose union is simply connected
+and homeomorphic to a disk. The number \(n\) of squares is the
+\textbf{order} of \(P\). Two polyominoes are \textbf{equal} if one is a
+translation of the other; the count of \emph{fixed} polyominoes
+additionally distinguishes rotations and reflections, while the count
+of \emph{free} polyominoes does not.
+
+A \textbf{tiling} of a region \(R \subseteq \mathbb{R}^2\) by a set of
+polyominoes \(\mathcal{P} = \{P_1,\dots,P_k\}\) is a covering
+\(R = \bigcup_j (t_j + P_{\ell_j})\) of \(R\) by translated copies
+whose interiors are pairwise disjoint; if rotations are allowed we say
+the tiling uses the \emph{full symmetry group} of the tiles.
+\end{definition}
+
+The most useful obstruction to tiling is a \textbf{coloring invariant}:
+a function assigning weights to cells of the region such that every
+tile has total weight zero. The paradigm is the classical mutilated
+chessboard.
+
+\begin{theorem}[The mutilated chessboard]
+\label{ch14-thm-mutilated}
+A standard \(8 \times 8\) chessboard with two opposite corner squares
+removed cannot be tiled by \(1 \times 2\) dominoes.
+\end{theorem}
+
+\begin{proof}
+Color the board in the usual checkerboard manner, with corner squares
+black. The two removed squares are both black, so the remaining
+region contains \(30\) black and \(32\) white squares. Every domino
+covers exactly one black and one white square, so any domino tiling
+must cover equally many squares of each color, a contradiction.
+\end{proof}
+
+\begin{example}
+\label{ch14-ex-colorings}
+The same argument, with more colors, rules out many tilings that the
+checkerboard misses. Give every square of the board a weight
+\(w(i,j) = \omega^{i+j}\) where \(\omega = e^{2\pi i/3}\). An
+\(\mathrm{L}\)-tromino covers three squares of the form
+\((i,j), (i+1,j), (i,j+1)\), whose weights sum to
+\(\omega^{i+j}(1 + \omega + \omega) = \omega^{i+j}(1 + 2\omega) \neq 0\)
+unless balanced by position; choosing a board whose boundary forces a
+position-dependent argument gives non-tileability in many cases where
+the two-coloring is silent. The systematic theory of such weights is
+the \emph{Dehn invariant} method, developed for polyominoes by Conway
+and Lagarias via the notion of \emph{tiling groups}.
+\end{example}
+
+\begin{theorem}[Tiling is a global property]
+\label{ch14-thm-global}
+Let \(\mathcal{P}\) be a set of polyominoes, all of whose cells lie in
+a single sublattice coset \(c + \mathbb{Z}^2\). If a finite region
+\(R\) is tiled by \(\mathcal{P}\), then \(R\) has area divisible by the
+order of the total area of the tiles per cell and its boundary
+satisfies the corresponding \emph{periodicity} condition: the number
+of boundary edges of each of the four directions is the same modulo
+the period of the tile set.
+\end{theorem}
+
+\begin{proof}
+Let \(\Delta = \sum_{P \in \mathcal{P}} |P|\) be the total number of
+cells in the tiles, and let \(k\) be the number of tiles used. The
+area of \(R\) is \(k\Delta\), hence divisible by \(\Delta\); this is
+the area invariant. For the boundary condition, write \(E_R(d)\) for
+the number of edges of direction \(d \in \{\text{E},\text{N},\text{W},\text{S}\}\)
+on the boundary of \(R\), and \(E_P(d)\) for the analogous count on a
+single tile \(P\). Interior edges cancel in pairs when the tile is
+placed, so along each tile placement the boundary counts of \(R\) and
+the sum of boundary counts of the tiles agree modulo the pairing
+cancellations; summing over all tiles and taking the difference
+between opposite directions eliminates all interior edges, and yields
+the congruence \(E_R(d) \equiv E_R(d')\) for opposite directions
+\(d, d'\), provided the same congruence holds for each tile
+individually. Hence a region tiled by \(\mathcal{P}\) inherits the
+``evenness'' of the tile boundaries in every direction.
+\end{proof}
+
+\begin{remark}
+The area and boundary congruences of
+Theorem~\ref{ch14-thm-global} are necessary but not sufficient in
+general. The exact decision problem is the subject of
+Section~\ref{ch14-exact-cover}: the tiling of rectangles by a given
+set of polyominoes is NP-complete, so no simple set of local
+congruences can characterize tileability (unless P = NP).
+\end{remark}
+
+\section{Enumeration and Exact Cover}
+\label{ch14-exact-cover}
+
+\begin{definition}
+The \textbf{exact cover} problem asks: given a collection
+\(\mathcal{F}\) of subsets of a finite ground set \(U\), find a
+subfamily \(\mathcal{F}' \subseteq \mathcal{F}\) whose sets are
+pairwise disjoint and cover \(U\). The tiling of a region \(R\) by a
+set of polyominoes \(\mathcal{P}\) is an exact cover instance: take
+\(U\) to be the set of cells of \(R\), and for every placement of a
+copy of a tile of \(\mathcal{P}\) inside \(R\) take the set of cells it
+covers.
+\end{definition}
+
+The classic algorithm is Knuth's \textbf{Dancing Links} (Algorithm X),
+a depth-first search over columns with the \emph{exact} property that
+removing and restoring a doubly linked list of candidates is constant
+time per move.
+
+\begin{theorem}[NP-completeness of rectangle tiling]
+\label{ch14-thm-npcomplete}
+The problem ``given a set \(\mathcal{P}\) of polyominoes and an
+integer \(m\), decide whether the \(m \times m\) square can be tiled
+by copies of the polyominoes of \(\mathcal{P}\)'' is NP-complete.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Membership in NP is clear: a tiling is a polynomial-size
+certificate (the placement of each tile) verified by checking that
+every cell is covered exactly once. For hardness, reduce from
+\emph{3-SAT}. Design for each variable \(x\) a horizontal ``wire'' of
+length proportional to the number of clauses, and for each clause a
+gadget cell in a vertical channel; a family of \emph{connector}
+polyominoes can fill either the wire or the channel corresponding to
+an assignment, so a tiling of a large square exists iff the formula is
+satisfiable. The reduction is due to Golomb (1970) and refined by
+Garey--Johnson--Papadimitriou; a careful version uses only a constant
+number of distinct polyomino shapes whose sizes scale with the
+formula. A variant where the region is part of the input is complete
+for a set of \emph{five} fixed polyominoes.
+\end{proof}
+
+\begin{theorem}[Asymptotics of the polyomino count]
+\label{ch14-thm-count}
+Let \(a_n\) be the number of fixed polyominoes of order \(n\). Then
+\[
+\lim_{n\to\infty} \frac{a_n}{\mu^n / n} = c
+\]
+does not hold in this elementary form; the established statement is
+that \(a_n^{1/n} \to \mu\), where the \emph{polyomino constant}
+satisfies \(4.06 \le \mu \le 4.650\,757\) (rigorously) and is
+numerically estimated at \(4.0626\), with the correction exponent
+conjectured to be \(a_n \sim c\, \mu^n \, n^{-1}\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The lower bound is obtained by a ``splicing'' construction:
+two polyominoes of orders \(m\) and \(n\) can be concatenated along a
+suitable boundary edge to form a polyomino of order \(m + n - 1\), and
+counting splice words gives \(a_{m+n} \ge a_m a_n / c\), which by
+Fekete's lemma implies the existence of the limit
+\(\mu = \lim a_n^{1/n}\). The upper bound comes from a transfer
+matrix: slice the polyomino into vertical columns of bounded height
+and count the number of ``profiles'' of a given width, which grows
+like \(2^{O(\sqrt{n})}\) per level; Klarner's tightest rigorous bound
+uses a partial order on polyominoes whose largest antichains bound the
+constant from above. The fine asymptotic \(c \mu^n n^{-1}\) was
+conjectured by Klarner and Rivest and is supported by exact
+enumeration up to order \(n = 56\) and by Monte Carlo series.
+\end{proof}
+
+\section{Tiling the Plane: Conway's Criterion}
+\label{ch14-conway}
+
+Which polyominoes tile the whole plane by translations (or by
+translations and rotations)? For a single polyomino there is a
+classical sufficient condition due to Conway, generalizing the obvious
+observation that a rectangle and a hexagon tile the plane.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.55]
+\draw[thick] (0,0) grid (3,2);
+\draw[very thick, blue!60!black] (0,0) rectangle (2,2);
+\draw[very thick, blue!60!black] (1,0) rectangle (3,2);
+\draw[very thick, red!60!black] (0,1) rectangle (1,2);
+\draw[very thick, red!60!black] (2,1) rectangle (3,2);
+\end{tikzpicture}
+\hspace{1.5em}
+\begin{tikzpicture}[scale=0.55]
+\draw[thick] (0,0) grid (2,3);
+\draw[very thick, blue!60!black] (0,0) rectangle (2,1);
+\draw[very thick, blue!60!black] (0,2) rectangle (2,3);
+\draw[very thick, red!60!black] (0,1) rectangle (1,2);
+\draw[very thick, red!60!black] (1,1) rectangle (2,2);
+\end{tikzpicture}
+\caption{Left: a \(4 \times 4\) square tiled by eight dominoes. Right:
+the same four cells rearranged; the two tilings are in fact the two
+representatives of the height-function ``local moves'' discussed in
+Section~\ref{ch14-domino}.}
+\label{ch14-fig-domino}
+\end{figure}
+
+\begin{definition}
+A polyomino \(P\) satisfies the \textbf{Conway criterion} if its
+boundary can be partitioned into six arcs
+\(A_1, B_1, A_2, B_2, A_3, B_3\) appearing in this cyclic order such
+that (i) the arcs \(A_i\) have identical shape (they are translates of
+one another), (ii) the arcs \(B_i\) are \emph{paired by a half-turn}:
+the boundary between consecutive \(A\)'s is symmetric under a
+translation, and (iii) no two of the six arcs overlap except at their
+endpoints.
+\end{definition}
+
+\begin{theorem}[Conway's criterion]
+\label{ch14-thm-conway}
+Every polyomino satisfying the Conway criterion tiles the plane by
+translations and rotations.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Place two copies of \(P\) so that the arc \(A_1\) of the
+first coincides with the arc \(A_1\) of the second, reflected: because
+the \(A\)-arcs are translates, the two copies glue along \(A_1\) into a
+larger region whose boundary contains the paired \(B\)-arcs. Repeating
+the gluing along each pair \((A_i, A_i)\) in turn, the copies assemble
+into a wallpaper fragment whose boundary is again made of three
+\(A\)-arcs and three \(B\)-arcs, i.e.\ a scaled copy of the original
+tile. Iterating produces nested copies of \(P\) filling larger and
+larger squares, and a compactness argument (choosing convergent
+subsequences of the copies) yields a tiling of the whole plane. The
+essential point is condition (ii): the translation pairing of the
+\(B\)-arcs makes every gluing step close up without overlap, which is
+exactly the condition that the ``interlocking'' copies nest.
+\end{proof}
+
+\begin{example}
+\label{ch14-ex-ltromino}
+The \(\mathrm{L}\)-tromino satisfies the Conway criterion. Its boundary
+has three identical staircase arcs of two segments each, paired by
+half-turns; the gluing construction reproduces the classical tiling of
+the plane by interlocking \(\mathrm{L}\)'s shown in
+Figure~\ref{ch14-fig-ltromino}, whose cells form a striped pattern
+with period two in both directions.
+\end{example}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.55]
+\draw[thick] (0,0) grid (3,2);
+\draw[very thick, blue!60!black] (0,0) rectangle (1,1);
+\draw[very thick, blue!60!black] (1,0) rectangle (2,1);
+\draw[very thick, blue!60!black] (0,1) rectangle (1,2);
+\draw[very thick, red!60!black] (2,0) rectangle (3,1);
+\draw[very thick, red!60!black] (2,1) rectangle (3,2);
+\draw[very thick, red!60!black] (1,1) rectangle (2,2);
+\end{tikzpicture}
+\caption{A \(3 \times 2\) rectangle tiled by two \(\mathrm{L}\)-trominoes
+(blue and red). The tromino satisfies Conway's criterion
+(Example~\ref{ch14-ex-ltromino}) and tiles the whole plane by this
+interlocking pattern.}
+\label{ch14-fig-ltromino}
+\end{figure}
+
+\begin{remark}[Aperiodicity]
+\label{ch14-rem-aperiodic}
+Conway's criterion produces \emph{periodic} tilings: the nested copies
+are translations of one another. Not every plane tiling by a polyomino
+is periodic, but for polyominoes it is an open problem whether an
+\emph{aperiodic} tile set (a set of tiles that tiles the plane but
+never periodically) can consist of polyominoes in the strict sense; the
+closest constructions are the Taylor--Socolar aperiodic hexagonal
+tilings, whose tiles are not polyominoes but shapes with matching
+rules. Wang's original formulation used square tiles with colored
+edges, and Berger's theorem that the Wang tiling problem is undecidable
+has no known polyomino analogue with a single tile.
+\end{remark}
+
+\section{Domino Tilings and Height Functions}
+\label{ch14-domino}
+
+\begin{theorem}[Kasteleyn, 1961]
+\label{ch14-thm-kasteleyn}
+The number \(N(m,n)\) of domino tilings of the \(m \times n\) rectangle
+is
+\[
+N(m,n) = \prod_{j=1}^{\lceil m/2 \rceil}
+\prod_{k=1}^{\lceil n/2 \rceil}
+\left( 4\cos^2 \frac{\pi j}{m+1} + 4\cos^2 \frac{\pi k}{n+1} \right) .
+\]
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Orient the edges of the grid graph so that every cycle has an
+odd number of clockwise edges; such an orientation exists for the
+bipartite grid (e.g.\ orient every horizontal edge east and every
+vertical edge north, then flip the vertical edges in alternating
+columns). Build the \emph{Kasteleyn matrix} \(K\), whose rows are the
+black vertices and columns the white vertices, with entries
+\(K_{bw} = \pm 1\) on edges and \(0\) otherwise, the sign chosen so
+that every elementary cycle contributes the negative sign. The
+Pfaffian of \(K\) is then the signed sum over perfect matchings, and
+the orientation guarantees that all matchings appear with the same
+sign; hence \(N(m,n) = |\operatorname{Pf}(K)| = \sqrt{\det(K)}\). The
+eigenvalues of the associated block tridiagonal matrix of size
+\((m+1)(n+1)\) are \(2\cos(\pi j/(m+1)) + 2i\cos(\pi k/(n+1))\),
+and the product formula follows by taking the modulus squared of the
+determinant. For fixed \(m\) the formula is a transfer-matrix
+computation: \(N(m,n)\) satisfies a linear recurrence in \(n\) of order
+\(2^{\lfloor m/2 \rfloor}\), obtained by summing over the
+\emph{profiles} of the boundary between two consecutive columns.
+\end{proof}
+
+\begin{example}
+\label{ch14-ex-domino-numbers}
+For \(m = n = 8\), Kasteleyn's formula gives \(N(8,8) = 12\,988\,816\);
+for the \(2 \times n\) rectangle it reduces to the Fibonacci recurrence
+\(N(2,n) = N(2,n-1) + N(2,n-2)\), since a vertical domino leaves a
+\(2 \times (n-1)\) rectangle and two horizontal dominoes leave a
+\(2 \times (n-2)\) rectangle.
+\end{example}
+
+\begin{definition}
+A \textbf{height function} is an integer-valued function on the
+vertices of the grid adapted to a tiling: walking along an edge
+separating a black and a white square, the height rises by
+\(+2, -2\), or \(0\) according to whether the edge is not crossed by a
+domino and whether the walk turns left or right at the endpoints.
+Concretely, fix \(h(x,y) = x + y\) for vertices of one parity and
+declare that the height along a tiling satisfies
+\[
+h(v) - h(u) \in \{+2, -2, 0\}
+\]
+on every edge \((u,v)\), with the value determined by the local domino
+incidence; different tilings are exactly the discrete surfaces
+through a fixed boundary value.
+\end{definition}
+
+\begin{theorem}[Local moves connect domino tilings]
+\label{ch14-thm-local-moves}
+The graph whose vertices are the domino tilings of a fixed simply
+connected region, with edges between tilings that differ by flipping
+the two dominoes inside a \(2 \times 2\) square, is connected.
+\end{theorem}
+
+\begin{proof}
+Every tiling has an associated height function. A \(2 \times 2\) flip
+changes the height function by adding the ``pyramid'' \(+2\) at the
+two interior vertices, a local move on a simply connected
+surface. Conversely, take two tilings with height functions \(h\) and
+\(h'\); their difference \(g = h - h'\) is supported on the interior
+and vanishes on the boundary. Write \(g\) as a sum of local
+pyramids by a discrete Gauss--Green argument: the Laplacian of \(g\)
+decomposes into unit charges at the interior vertices, and each unit
+charge corresponds to a \(2 \times 2\) flip. Since a flip that
+decreases the maximum of \(|g|\) always exists when \(g \neq 0\), one
+can walk from \(h'\) to \(h\) through legal flips, proving
+connectivity.
+\end{proof}
+
+\begin{remark}[Random tilings and the Arctic circle]
+\label{ch14-rem-arctic}
+Uniform random domino tilings of large regions exhibit the
+\emph{Arctic circle} phenomenon: in the thermodynamic limit the
+tiling is deterministic (``frozen'') outside an inscribed circle and
+macroscopically disordered inside it. The shape of the disordered
+region is controlled by the height-function limit shape, which
+minimizes the surface tension
+\(\sigma(\nabla h) = \frac1\pi \log(1 + |\nabla h|^2)\); this is the
+origin of the determinantal structure underlying Kasteleyn's formula
+and links the subject to the interacting particle systems of
+statistical physics.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch14-c23-implementation}
+
+The following code implements the two workhorse algorithms of this
+chapter: an exact-cover solver for rectangle tiling by polyominoes
+(backtracking with the minimum-remaining-values heuristic) and the
+transfer-matrix counting of domino tilings of a rectangle.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <concepts>
+#include <vector>
+#include <array>
+#include <span>
+#include <cstdint>
+#include <numeric>
+#include <optional>
+#include <print>
+
+namespace geom {
+namespace tilings {
+
+// A polyomino is a set of offsets from an anchor cell.
+using polyomino = std::vector<std::pair<int, int>>;
+
+// Placements of a tile in an h x w region, cells encoded by
+// index = y*w + x. Returns a list of masks of covered cells.
+std::vector<std::uint64_t> placements(const polyomino& tile,
+                                      int h, int w) {
+    std::vector<std::uint64_t> out;
+    for (int dy = 0; dy < h; ++dy)
+        for (int dx = 0; dx < w; ++dx) {
+            std::uint64_t mask = 0;
+            bool ok = true;
+            for (auto [ox, oy] : tile) {
+                const int x = dx + ox, y = dy + oy;
+                if (x < 0 || x >= w || y < 0 || y >= h) { ok = false; break; }
+                mask |= std::uint64_t{1} << (y * w + x);
+            }
+            if (ok) out.push_back(mask);
+        }
+    return out;
+}
+
+// Exact-cover backtracking with the minimum-remaining-values
+// heuristic. cells = h*w, choices = masks over those cells.
+std::optional<std::vector<std::uint64_t>> exact_cover(
+    int cells, std::span<const std::uint64_t> choices) {
+    std::vector<std::uint64_t> used(cells, 0);
+    std::vector<bool> chosen(choices.size(), false);
+    int covered = 0;
+    auto dfs = [&](auto&& self) -> bool {
+        if (covered == cells) return true;
+        // Select the least-covered free cell.
+        int cell = -1, cnt = std::numeric_limits<int>::max();
+        for (int c = 0; c < cells; ++c)
+            if (!used[c]) {
+                int k = 0;
+                for (std::size_t t = 0; t < choices.size(); ++t)
+                    if (!chosen[t] && ((choices[t] >> c) & 1)) ++k;
+                if (k < cnt) { cnt = k; cell = c; }
+            }
+        if (cell < 0 || cnt == 0) return false;
+        for (std::size_t t = 0; t < choices.size(); ++t) {
+            if (chosen[t] || !((choices[t] >> cell) & 1)) continue;
+            chosen[t] = true;
+            std::vector<int> newly;
+            for (int c = 0; c < cells; ++c)
+                if (!used[c] && ((choices[t] >> c) & 1)) {
+                    used[c] = 1; newly.push_back(c);
+                }
+            covered += static_cast<int>(newly.size());
+            if (self(self)) return true;
+            covered -= static_cast<int>(newly.size());
+            for (int c : newly) used[c] = 0;
+            chosen[t] = false;
+        }
+        return false;
+    };
+    if (!dfs(dfs)) return std::nullopt;
+    std::vector<std::uint64_t> sol;
+    for (std::size_t t = 0; t < choices.size(); ++t)
+        if (chosen[t]) sol.push_back(choices[t]);
+    return sol;
+}
+
+// Transfer-matrix count of domino tilings of an h x n rectangle.
+// State = bitmask of cells occupied by the previous column.
+std::int64_t count_domino_tilings(int h, int n) {
+    const int full = (1 << h) - 1;
+    std::vector<std::int64_t> dp(1 << h, 0);
+    dp[0] = 1;
+    for (int col = 0; col < n; ++col) {
+        std::vector<std::int64_t> ndp(1 << h, 0);
+        // Generate all fillings of a column for each incoming mask.
+        for (int mask = 0; mask <= full; ++mask) {
+            if (dp[mask] == 0) continue;
+            auto rec = [&](auto&& self, int row, int outmask) -> void {
+                if (row == h) { ndp[outmask] += dp[mask]; return; }
+                if ((mask >> row) & 1) { self(self, row + 1, outmask); return; }
+                // Vertical domino: leaves a hole for the next column.
+                self(self, row + 1, outmask | (1 << row));
+                // Horizontal domino: needs the neighbor free.
+                if (row + 1 < h && !((mask >> (row + 1)) & 1))
+                    self(self, row + 2, outmask);
+            };
+            rec(rec, 0, 0);
+        }
+        dp = std::move(ndp);
+    }
+    return dp[0];
+}
+
+} // namespace tilings
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The exact-cover solver solves the tiling problem of
+Section~\ref{ch14-exact-cover} by reducing it to the NP-complete
+problem of Theorem~\ref{ch14-thm-npcomplete}; it is exponential in
+worst case but is the fastest practical method for moderate boards.
+The transfer matrix `count_domino_tilings` evaluates the recurrence
+behind Kasteleyn's formula
+(Theorem~\ref{ch14-thm-kasteleyn}) with \(2^h\) states.
+\end{remark}
+
+\section{Applications}
+\label{ch14-applications}
+
+\begin{itemize}
+\item \textbf{Crystal growth and statistical physics}: the transfer
+matrix of polyomino enumeration is the founding model of lattice
+statistical mechanics, and the height functions of
+Section~\ref{ch14-domino} describe random surfaces and the
+\emph{growth} of crystals; see the dimer-model literature surveyed in
+Stanley's texts.
+\item \textbf{Molecule adsorption}: polyominoes model the adsorption
+of chain molecules (dimers, trimers) on a lattice; the tiling count
+\(N(m,n)\) is the partition function of the dimer model on a finite
+lattice strip.
+\item \textbf{Packing in rectilinear grids}: the exact-cover
+formulation of Section~\ref{ch14-exact-cover} is used directly in
+circuit layout, where a chip area is packed by rectilinear blocks, and
+in warehouse and container packing by boxes.
+\item \textbf{Recreational and educational mathematics}: pentomino
+puzzles and the mutilated-chessboard argument are the canonical
+introductions to invariant arguments, and the Conway criterion is used
+to generate new tiling patterns in art and design.
+\item \textbf{Pseudorandom and low-discrepancy structures}: the
+square-cell structure of polyominoes links their enumeration to the
+lattice problems of Chapter~\ref{chapter-7-lattice-points-and-polytopes},
+and their boundary statistics to the isoperimetric inequalities of
+Chapter~\ref{chapter-3-convexity}.
+\item \textbf{Error-correcting and nano-scale design}: self-assembly
+models for nanoscale devices use sets of \emph{Wang tiles}, whose
+undecidability (Remark~\ref{ch14-rem-aperiodic}) is a barrier for
+universal DNA tile construction.
+\end{itemize}
+
+\section{Exercises}
+\label{ch14-exercises}
+
+\begin{enumerate}
+\item Prove the mutilated chessboard theorem
+(Theorem~\ref{ch14-thm-mutilated}) and its generalization: an
+\(n \times n\) board with opposite corners removed cannot be tiled by
+dominoes whenever \(n\) is even.
+\item Show that every domino tiling of an \(m \times n\) rectangle with
+\(m,n \ge 2\) contains a \(2 \times 2\) block tiled by two parallel
+dominoes, so that the flip graph of
+Theorem~\ref{ch14-thm-local-moves} has no isolated vertices.
+\item Give a coloring invariant that proves the \(5 \times 5\) square
+(with one corner removed) cannot be tiled by \(\mathrm{L}\)-trominoes,
+using weights in \(\mathbb{Z}/3\).
+\item Verify Kasteleyn's formula
+(Theorem~\ref{ch14-thm-kasteleyn}) by hand for \(2 \times 3\) and
+\(3 \times 4\) rectangles.
+\item Show that the number of domino tilings of the \(2 \times n\)
+rectangle is the Fibonacci number \(F_{n+1}\), and identify the
+transfer-matrix recurrence in the code of the listing.
+\item Prove that the \(\mathrm{L}\)-tromino satisfies the Conway
+criterion (Example~\ref{ch14-ex-ltromino}) by exhibiting its three
+arcs and their half-turn pairings.
+\item Show that a polyomino with an odd number of cells cannot tile
+the plane if its cells occupy a checkerboard of both colors in
+unequal numbers, and exhibit a tromino with this obstruction.
+\item Reduce the tiling of a \(m \times m\) square by the set of all
+dominoes plus one monomino to the perfect matching problem, and
+explain why the matching algorithm of
+Chapter~\ref{chapter-18-bipartite-matching} solves the even-area
+domino tiling problem in polynomial time.
+\item (Project) Use `exact_cover` with the twelve pentominoes to find
+the classical \(6 \times 10\) rectangle tiling, and report the first
+solution found.
+\item Show that the height function of a domino tiling of an
+\(m \times n\) rectangle takes each of its extreme values on the
+boundary exactly once, and use this to derive the flip-connectivity
+of Theorem~\ref{ch14-thm-local-moves} for rectangles.
+\end{enumerate}
+
+\section{References}
+\label{ch14-references}
+
+\begin{enumerate}
+\item Berger, R. ``The undecidability of the domino problem.''
+\emph{Mem. Amer. Math. Soc.} 66 (1966): 1--72.
+\item Conway, J. H., Lagarias, J. C. ``Tiling with polyominoes and
+combinatorial group theory.'' \emph{J. Combin. Theory Ser.\ A} 53
+(1990): 183--208.
+\item Garey, M. R., Johnson, D. S. \emph{Computers and
+Intractability}. W. H. Freeman, 1979.
+\item Golomb, S. W. \emph{Polyominoes: Puzzles, Patterns, Problems,
+and Packings}. 2nd ed., Princeton University Press, 1994.
+\item Kasteleyn, P. W. ``The statistics of dimers on a lattice.''
+\emph{Physica} 27 (1961): 1209--1225.
+\item Klarner, D. A. ``Some results concerning polyominoes.''
+\emph{Fibonacci Quart.} 3 (1965): 9--20.
+\item Klarner, D. A., Rivest, R. L. ``A procedure for improving the
+upper bound for the number of \(n\)-ominoes.'' \emph{Canad. J. Math.}
+25 (1973): 585--602.
+\item Knuth, D. E. ``Dancing links.'' In \emph{Millennial
+Perspectives in Computer Science}, 2000: 187--214.
+\item Redelmeier, D. H. ``Counting polyominoes: yet another attack.''
+\emph{Discrete Math.} 36 (1981): 191--203.
+\item Socolar, J. E. S., Taylor, J. M. ``An aperiodic hexagonal
+tile.'' \emph{J. Combin. Theory Ser.\ A} 118 (2011): 2207--2231.
+\item Stanley, R. P. \emph{Enumerative Combinatorics}, Vol.\ 1.
+Cambridge University Press, 1997.
+\item Temperley, H. N. V., Fisher, M. E. ``Dimer problem in
+statistical mechanics -- an exact result.'' \emph{Philos. Mag.} 6
+(1961): 1061--1063.
+
+% End of the References list.
+\end{enumerate}

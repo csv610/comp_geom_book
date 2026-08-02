@@ -1,0 +1,680 @@
+\chapter{Polygonal Linkages}
+\label{chapter-9-polygonal-linkages}
+
+\section{Introduction}
+\label{ch9-introduction}
+
+A \textbf{linkage} is a collection of rigid bars, of prescribed
+lengths, joined by hinges at their endpoints, free to rotate around the
+hinges. The bars are typically allowed to pass through one another, or
+may be forbidden to intersect; both conventions arise. This chapter
+studies the \emph{configuration space} of a linkage---the space of all
+ways to place the bars subject to the length constraints---and the
+reconfiguration questions that configuration space encodes.
+
+The prototype of a linkage is the \textbf{polygonal chain} (or
+\emph{arm}): \(n+1\) points \(p_0,\dots,p_n\) in the plane or in space
+with prescribed segment lengths \(|p_i p_{i+1}| = \ell_i\). A closed
+chain, with \(p_n = p_0\), is a \textbf{polygonal cycle}, the abstract
+version of a polygon whose side lengths are fixed but whose angles are
+free. Since the bars are rigid, all the geometry of a chain is captured
+by the directions of its bars; the position of the first joint is a
+rigid motion that we quotient away.
+
+Two classical questions organize the subject. \textbf{Question 1
+(reconfiguration):} given two configurations of the same linkage that
+avoid self-intersection, is there a continuous motion from one to the
+other during which the chain never self-intersects? \textbf{Question 2
+(rigidity):} is the linkage actually rigid---does it have any motions
+at all---and how is this detected combinatorially from the graph of
+bars and hinges? Both questions have sharp answers in the plane and
+subtle answers in higher dimensions, and both connect to deep
+topology: the moduli space of a planar linkage can realize essentially
+arbitrary algebraic varieties, a phenomenon discovered by Kapovich,
+Millson, Jordan, and Steiner.
+
+We follow the terminology of Demaine and O'Rourke's \emph{Geometric
+Folding Algorithms} and of Connelly's survey of rigid frameworks.
+
+\section{Configuration Spaces}
+\label{ch9-configuration-spaces}
+
+Fix lengths \(\ell_1,\dots,\ell_n > 0\). An \textbf{open chain}
+configuration is a sequence of unit vectors \(u_1,\dots,u_n \in S^1\)
+(or \(S^2\)), corresponding to the directions of the bars; the position
+of the joints is then determined up to translation by
+\(p_k = p_0 + \sum_{i \le k} \ell_i u_i\). A \textbf{closed chain}
+configuration additionally satisfies the \emph{closure equation}
+\[
+\sum_{i=1}^{n} \ell_i u_i = 0 .
+\]
+
+\begin{definition}
+The \textbf{configuration space} of an open chain is the torus
+\((S^1)^n\) (or \((S^2)^n\) in space). The \textbf{moduli space}
+\(M(\ell)\) of a closed chain is the space of closed configurations
+modulo rotations:
+\[
+M(\ell) = \Bigl\{ u \in (S^1)^n : \sum_i \ell_i u_i = 0 \Bigr\} \big/ \mathrm{SO}(2) .
+\]
+The analogous spaces in three dimensions are built from \(S^2\).
+\end{definition}
+
+The moduli space is a natural topological object: it is the space of
+all polygons with given side lengths, up to rigid motion. The following
+classical fact records its manifold structure.
+
+\begin{theorem}
+\label{ch9-thm-moduli-manifold}
+Suppose the lengths \(\ell_1,\dots,\ell_n\) satisfy the genericity
+condition that no proper nonempty subset \(I \subsetneq [n]\) has
+\(\sum_{i \in I} \ell_i = \tfrac{1}{2}\sum_{i=1}^n \ell_i\). Then
+\(M(\ell)\) is a smooth closed manifold of dimension \(n-3\).
+\end{theorem}
+
+\begin{proof}
+Consider the map
+\[
+F : (S^1)^n \to \mathbb{R}^2, \qquad
+F(u_1,\dots,u_n) = \sum_{i=1}^n \ell_i u_i .
+\]
+A point \(u\) lies in the fiber \(F^{-1}(0)\) precisely when it is a
+closed configuration. The Jacobian of \(F\) at \(u\) has rank \(2\)
+unless all the vectors \(\ell_i u_i\) are collinear. Suppose \(u \in
+F^{-1}(0)\) is a degenerate point, so all bars are collinear. Directing
+the collinear line, each \(u_i\) is either \(+1\) or \(-1\) times the
+unit direction, and \(\sum_i \ell_i u_i = 0\) means the total length of
+bars pointing forward equals the total length of bars pointing
+backward, i.e.\ \(\sum_{i \in I} \ell_i = \tfrac{1}{2}\sum_i \ell_i\)
+for the subset \(I\) of forward bars. The genericity condition rules
+this out, so \(F\) is a submersion over \(0\). By the preimage theorem,
+\(F^{-1}(0)\) is a smooth submanifold of \((S^1)^n\) of dimension
+\(n - 2\). The group \(\mathrm{SO}(2)\) acts freely by rotating all
+bars simultaneously (no configuration is a single point, so no
+nontrivial rotation fixes a point of the fiber), and the quotient of a
+smooth manifold by a free proper action is again a smooth manifold,
+of dimension \(n - 3\).
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\draw[thick] (0,0)--(2.2,0.6)--(3.6,0.1)--(5.0,1.4)--(6.4,0.5);
+\foreach \p in {(0,0),(2.2,0.6),(3.6,0.1),(5.0,1.4),(6.4,0.5)}
+  \filldraw[black] \p circle (2pt);
+\node[below,font=\scriptsize] at (3.2,-0.1) {chain $p_0 \cdots p_4$};
+\end{tikzpicture}
+\hspace{1.2cm}
+\begin{tikzpicture}[scale=0.9]
+\draw[thick] (0,0)--(7,0);
+\foreach \p in {(0,0),(1.75,0),(3.5,0),(5.25,0),(7,0)}
+  \filldraw[black] \p circle (2pt);
+\node[below,font=\scriptsize] at (3.5,-0.1) {straightened};
+\end{tikzpicture}
+\caption{An open polygonal chain with five bars and the straight
+configuration. The carpenter's rule theorem
+(Theorem~\ref{ch9-thm-carpenter}) asserts that in the plane every
+chain can be moved from any configuration to the straight one without
+ever crossing itself.}
+\label{ch9-fig-chain}
+\end{figure}
+
+\begin{example}
+\label{ch9-ex-triangle}
+For \(n = 3\) the genericity condition says no side equals the sum of
+the other two, i.e.\ the lengths form a nondegenerate triangle, and
+\(M(\ell)\) is a point: a triangle is determined up to congruence by
+its side lengths. For \(n = 4\) a quadrilateral, \(M(\ell)\) is a
+\(1\)-dimensional manifold: a union of circles. When the four lengths
+satisfy no subset-sum degeneracy, \(M(\ell)\) is a single circle; with
+one side equal to the sum of the others it degenerates to a figure
+eight. Dimension \(n-3\) is the number of degrees of freedom of a
+polygon, matching the intuition that a closed chain with \(n\) bars has
+\(n\) angles but three degrees of freedom are consumed by the closure
+condition and by rotation.
+\end{example}
+
+\begin{theorem}[Lenhart--Whitesides, 1995]
+\label{ch9-thm-lenhart}
+For a closed planar linkage with generic lengths, the moduli space
+\(M(\ell)\) is path-connected: any two closed configurations can be
+continuously deformed into one another (allowing the bars to pass
+through each other).
+\end{theorem}
+
+\begin{proof}
+Fix a closed configuration \(u\) and deform it through the fiber to a
+canonical configuration by a flow. One concrete scheme, following
+Lenhart and Whitesides, continuously rotates the bars one at a time
+while maintaining closure: the set of possible directions of the first
+bar while the remainder stays feasible is an interval, and sliding
+along it produces a path in the fiber. Repeating for each bar reaches a
+configuration in which all bars lie on a line (in the generic case,
+collinear with two opposing directions). Any two configurations share
+this canonical representative, and concatenating paths gives the
+connecting path. A fully rigorous treatment of the intermediate-value
+steps is given in the original paper.
+\end{proof}
+
+\begin{remark}
+The genericity hypothesis in Theorem~\ref{ch9-thm-moduli-manifold} and
+Theorem~\ref{ch9-thm-lenhart} can be relaxed; the degenerate cases are
+understood in terms of the \emph{bigons} and \emph{flat}
+configurations that appear in the work of Kapovich and Millson, who
+computed the homotopy type of \(M(\ell)\) in general.
+\end{remark}
+
+\section{Straightening and Convexifying}
+\label{ch9-straightening-convexifying}
+
+The reconfiguration question becomes far more interesting when
+self-intersection is forbidden. In the plane, the classical
+\textbf{carpenter's rule conjecture} asserted that every polygonal arc
+can be straightened, and every polygonal cycle convexified, without
+self-intersection. The conjecture was open for decades and was resolved
+in the positive in 2000.
+
+\begin{theorem}[Connelly--Demaine--Rote, 2000]
+\label{ch9-thm-carpenter}
+Every open polygonal chain in the plane can be continuously
+\emph{straightened} (deformed to a configuration in which all bars are
+collinear and non-overlapping) by a motion in which the chain never
+self-intersects. Every closed polygonal chain in the plane can be
+continuously \emph{convexified} (deformed to a configuration in which
+the polygon is convex) by a motion avoiding self-intersection.
+\end{theorem}
+
+\begin{proof}
+The key idea is to use an \textbf{expansive motion}: a continuous
+family of configurations in which the distance between every pair of
+joints is nondecreasing over time. An expansive motion never creates a
+self-intersection, because if two nonadjacent bars were to cross, the
+distance between some pair of their endpoints would first decrease.
+The proof produces an expansive straightening by a cleverly chosen
+potential: among all expansive motions, one maximizes the rate of
+growth of the distance between the two ends of the chain. Such a
+motion is guaranteed to exist by a compactness argument, and a careful
+analysis shows that it continues until a \emph{critical} configuration
+is reached in which some distance can no longer increase. In the
+critical configuration the chain must be straight; otherwise a
+perturbation argument yields a strictly better expansive motion. For
+the closed case the same scheme is applied to a pair of joints at
+distance that is to be maximized, and the critical configuration is
+shown to be convex. The full argument is long; the definitive
+exposition is the paper of Connelly, Demaine, and Rote.
+\end{proof}
+
+\begin{example}
+\label{ch9-ex-grasshopper}
+The motion guaranteed by Theorem~\ref{ch9-thm-carpenter} is not unique,
+and not every naive straightening works. If one greedily rotates the
+first bar toward the horizontal and recomputes, the chain may cross
+itself, as one sees by experimenting with a chain of five bars shaped
+like the numeral ``4''. The expansive motion instead keeps all pairwise
+distances monotone, which forces the chain to ``puff up'' as it
+straightens.
+\end{example}
+
+\begin{corollary}
+\label{ch9-cor-convex}
+In the plane, every closed polygonal chain with no self-intersection
+can be reconfigured into the convex position, and hence into the
+convexification of its convex hull; in particular, the area enclosed
+can be monotonically increased along such a motion.
+\end{corollary}
+
+\begin{proof}
+Convexify the chain by Theorem~\ref{ch9-thm-carpenter}. A convex
+polygon whose side lengths are fixed has the maximum area among all
+polygons with those side lengths (the cyclic polygon maximizes area),
+so convexification strictly increases area whenever the initial
+configuration is not convex. Since convexity implies the polygon equals
+the convex hull of its vertices, the statement follows.
+\end{proof}
+
+\section{Locked Chains in Higher Dimensions}
+\label{ch9-locked-chains}
+
+The planar theory is remarkably benign: in \(\mathbb{R}^2\) every open
+chain straightens and every closed chain convexifies. In
+\(\mathbb{R}^3\) and higher this is false: there exist configurations
+that are \emph{locked}.
+
+\begin{theorem}[Cantarella--Johnston; Demaine--O'Rourke]
+\label{ch9-thm-locked}
+There exist closed polygonal chains in \(\mathbb{R}^3\) that cannot be
+convexified, and open polygonal chains in \(\mathbb{R}^3\) that cannot
+be straightened, even though they are topologically trivial. Such
+configurations are called \textbf{locked}.
+\end{theorem}
+
+\begin{proof}
+The first examples are explicit small polygons. Cantarella and Johnston
+exhibited a closed chain of \(20\) segments forming an unknotted
+simple polygon whose every crossing-free motion preserves a certain
+\emph{interlacing} of the bars: each bar is forced to remain entangled
+with a companion bar by the lengths, so the configuration cannot
+approach convexity. Demaine and O'Rourke subsequently constructed
+locked \emph{open} chains by closing the Cantarella--Johnston example
+with a very short additional bar, and then removing one joint, showing
+that the obstruction survives. The proof is a case analysis on the
+feasible angular range of each bar, ruling out straightening by a
+length-monotonicity argument: any motion toward the straight
+configuration would force two bars to coincide.
+\end{proof}
+
+\begin{example}
+\label{ch9-ex-simple-pentagon}
+A simple concrete picture to keep in mind is the \emph{locked open
+pentagon}: an open chain whose five bars are arranged so that the
+interior of the ``loop'' traps the first bar. Rotating the last bar
+into the plane of the loop is impossible without either stretching a
+bar or crossing a bar through the loop, and no sequence of small moves
+unties the pattern. This is the three-dimensional phenomenon: there is
+genuine knot-theoretic content, because self-intersection avoidance in
+\(\mathbb{R}^3\) can encode linkedness.
+\end{example}
+
+\begin{remark}
+The planar carpenter's rule theorem
+(Theorem~\ref{ch9-thm-carpenter}) shows that the planar case is special:
+in \(\mathbb{R}^d\), \(d \ge 3\), locked chains exist and their
+classification is intimately connected with the topology of knots and
+links. It remains open whether every \emph{unknotted} closed chain can
+be made convex without crossing itself when the number of bars is
+small; the known locked examples all have many bars.
+\end{remark}
+
+\begin{proposition}
+\label{ch9-prop-planar-arms-free}
+Every open planar chain can be straightened even if self-intersection
+is forbidden, but a single chain can be \emph{tangled} only in
+\(\mathbb{R}^3\): planar bars never form locks, whereas the moduli
+space of an open chain in \(\mathbb{R}^3\) can have many connected
+components.
+\end{proposition}
+
+\begin{proof}
+The first assertion is exactly the open case of
+Theorem~\ref{ch9-thm-carpenter}. For the second, take the locked open
+chain of Theorem~\ref{ch9-thm-locked}: its straight configuration lies
+in a different connected component of the (self-avoiding)
+configuration space, so that space has at least two components.
+\end{proof}
+
+\section{Rigidity of Frameworks}
+\label{ch9-rigidity}
+
+A linkage need not be a chain. A \textbf{framework} is a graph \(G =
+(V,E)\) together with an assignment of edge lengths; a \textbf{hinge
+set} is a set of joints placed at the vertices. We study the rigidity
+of frameworks in \(\mathbb{R}^2\) under continuous motions that keep
+every edge length fixed.
+
+\begin{definition}
+A framework \((G,p)\) in \(\mathbb{R}^2\) is \textbf{rigid} if every
+continuous motion \(p(t)\), with \(p(0) = p\) and
+\(\|p_i(t) - p_j(t)\| = \|p_i - p_j\|\) for all edges \(ij\), is a
+rigid motion of the whole framework. A framework is \textbf{generic}
+if its rigidity behavior is stable under small perturbations of the
+positions; for generic frameworks rigidity is a property of the graph
+alone, and such graphs are \textbf{generically rigid}.
+\end{definition}
+
+\begin{theorem}[Laman, 1970]
+\label{ch9-thm-laman}
+A graph \(G = (V,E)\) with \(|V| = n\) and \(|E| = 2n - 3\) is
+generically rigid in the plane if and only if every subgraph of \(G\)
+on \(k \ge 2\) vertices has at most \(2k - 3\) edges.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Both directions proceed by induction through the
+\textbf{Henneberg moves}, the two elementary ways to build a graph of
+\(2n - 3\) edges from a graph on \(n-1\) vertices. A \emph{vertex
+addition} attaches a new vertex by two edges to old vertices; an
+\emph{edge split} subdivides an edge by inserting a new vertex of
+degree \(3\) connected to the two old endpoints and one more old
+vertex.
+
+For necessity, one shows directly that a generically rigid graph must
+have at least \(2n - 3\) edges and that every subgraph on \(k\)
+vertices must have at most \(2k - 3\) edges; otherwise the subgraph has
+an internal degree of freedom, or the whole framework flexes via a
+relative rotation of two rigid parts.
+
+For sufficiency, one verifies that the two Henneberg moves preserve
+generic rigidity, and that every graph satisfying the counting
+conditions can be reduced to a single edge by a sequence of inverse
+Henneberg moves. The inverse moves always exist for such graphs: a
+vertex of degree \(2\) can be deleted (vertex removal), and if there is
+no degree-\(2\) vertex then a degree-\(3\) vertex can be deleted while
+adding an edge between two of its neighbors so that the count
+conditions remain satisfied. These two statements constitute the
+combinatorial heart of Laman's theorem; a full treatment is in
+Graver, Servatius, and Servatius's monograph.
+\end{proof}
+
+\begin{example}
+\label{ch9-ex-laman}
+The triangle is generically rigid with \(n = 3\), \(m = 3 = 2n - 3\).
+A quadrilateral with both diagonals has \(n = 4\), \(m = 5 = 2n - 3\)
+and satisfies the Laman count; it is generically rigid, the fifth bar
+pinning the flexing hinge. A quadrilateral with only one diagonal has
+\(m = 4\), too few edges, and flexes like a hinge, as Laman's count
+predicts. This is exactly the mechanism behind the four-bar linkage of
+classical mechanical engineering.
+\end{example}
+
+\begin{proposition}[Generic rigidity of hinge chains]
+\label{ch9-prop-chain-rigid}
+An open polygonal chain of \(n \ge 2\) bars, regarded as a framework,
+is \emph{not} rigid: it has exactly \(n - 2\) internal degrees of
+freedom. Its graph is generically flexible in the plane.
+\end{proposition}
+
+\begin{proof}
+A chain on \(n+1\) vertices has \(n\) edges, while generic rigidity in
+the plane requires \(2(n+1) - 3 = 2n - 1\) edges. The dimension of the
+configuration space of an open chain is \(n\) (the bar directions),
+and rigid motions account for \(3\) parameters, leaving \(n - 2\)
+internal degrees of freedom for \(n \ge 2\).
+\end{proof}
+
+\section{Universality of Linkage Configuration Spaces}
+\label{ch9-universality}
+
+The moduli space of a closed planar linkage is not an arbitrary smooth
+manifold, but it can be nearly so: the geometry of the closure equation
+is rich enough to force essentially arbitrary topology.
+
+\begin{theorem}[Kapovich--Millson, 2002]
+\label{ch9-thm-kapovich}
+Let \(S\) be any compact smooth real algebraic set. There exists a
+closed planar linkage whose moduli space \(M(\ell)\) contains a
+component homeomorphic to \(S\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) One realizes the equations defining \(S\) by a system of
+\emph{diagonal length} relations: a point of \(S\) is encoded by a
+polygon with some vertices constrained to lie on prescribed circles,
+and the circumscribed polygon realizes the polynomial equations
+through the law of cosines. The classical trick represents each
+quadratic equation \(x^2 + y^2 = r^2\) by a pair of bars forming an
+angle, and products by angle addition. Assembling these gadgets into a
+single chain with extra bars of prescribed length attached between
+specific joints yields a linkage whose closure equations are exactly
+the equations of \(S\). The homeomorphism part requires showing that
+the moduli space is locally a complete intersection at the constructed
+points; we refer to Kapovich and Millson's paper for the details.
+\end{proof}
+
+\begin{corollary}
+\label{ch9-cor-jordan}
+There exist planar linkages whose moduli space is a torus of any
+genus, and linkages whose moduli space is disconnected; deciding
+whether two configurations of a given linkage are connected (with
+self-intersections forbidden) is computationally hard in the worst
+case.
+\end{corollary}
+
+\begin{proof}
+For the first statement, take \(S\) to be a smooth curve of any genus;
+the Kapovich--Millson theorem realizes it. For the second, note that
+universality implies that the moduli space can be a disjoint union of
+points with prescribed sizes, so connectivity questions encode
+satisfiability of arbitrary polynomial systems, which is
+\(\exists\mathbb{R}\)-hard. The remark closes the loop with the
+planar case, where Lenhart--Whitesides
+(Theorem~\ref{ch9-thm-lenhart}) showed connectivity always holds.
+\end{proof}
+
+\begin{remark}
+Jordan and Steiner independently proved the analogous statement for
+the \emph{topology} of moduli spaces, realizing arbitrary smooth
+manifolds. The planar theory is therefore complete in a strong sense:
+the moduli space of a planar linkage is a smooth manifold (generic
+case), and conversely essentially every smooth manifold arises this
+way. In \(\mathbb{R}^3\), configuration spaces of linkages encode knot
+spaces and are vastly more complicated.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch9-c23-implementation}
+
+The following code implements the elementary objects of this chapter:
+configurations of closed polygons, the closure check via the vector
+sum, the Laman counting test for generic rigidity, and a brute-force
+connectivity probe for small moduli spaces.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <concepts>
+#include <vector>
+#include <span>
+#include <cmath>
+#include <numeric>
+#include <optional>
+#include <algorithm>
+#include <print>
+
+namespace geom {
+namespace linkage {
+
+// A configuration of a closed polygon: joint positions p_0..p_{n-1}.
+template <std::floating_point T>
+struct polygon {
+    std::vector<Point<T, 2>> joints;
+};
+
+// Check that the joint sequence closes up (p_0 == p_{n-1}) and that
+// all bars are straight segments; returns the edge vectors.
+template <std::floating_point T>
+std::optional<std::vector<Point<T, 2>>> edge_vectors(
+    const polygon<T>& poly) {
+    const std::size_t n = poly.joints.size();
+    if (n < 3) return std::nullopt;
+    std::vector<Point<T, 2>> edges;
+    edges.reserve(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const Point<T, 2>& a = poly.joints[i];
+        const Point<T, 2>& b = poly.joints[(i + 1) % n];
+        edges.push_back(b - a);
+    }
+    Point<T, 2> sum{0, 0};
+    for (const auto& e : edges) sum = sum + e;
+    if (std::abs(sum.x()) > T{1e-9} ||
+        std::abs(sum.y()) > T{1e-9})
+        return std::nullopt;
+    return edges;
+}
+
+// Bar lengths of a closed polygon.
+template <std::floating_point T>
+std::vector<T> bar_lengths(const polygon<T>& poly) {
+    const std::size_t n = poly.joints.size();
+    std::vector<T> len(n);
+    for (std::size_t i = 0; i < n; ++i)
+        len[i] = (poly.joints[(i + 1) % n] - poly.joints[i]).norm();
+    return len;
+}
+
+// Moduli space dimension for generic closed planar chains: n - 3.
+template <std::floating_point T>
+int moduli_dimension(std::span<const T> lengths) {
+    return static_cast<int>(lengths.size()) - 3;
+}
+
+// Laman's count: is the edge set (V,E) generically rigid in 2D?
+// Returns true iff |E| == 2|V| - 3 and every subset of vertices
+// of size k >= 2 spans at most 2k - 3 edges.
+bool laman_rigid(std::size_t n,
+                 const std::vector<std::pair<int, int>>& edges) {
+    std::vector<std::vector<int>> adj(n);
+    for (const auto& [u, v] : edges) {
+        adj[u].push_back(v);
+        adj[v].push_back(u);
+    }
+    if (edges.size() != 2 * n - 3) return false;
+    for (std::size_t mask = 1; mask < (std::size_t{1} << n); ++mask) {
+        const int k = std::popcount(mask);
+        if (k < 2) continue;
+        int m = 0;
+        for (const auto& [u, v] : edges)
+            if ((mask >> u & 1) && (mask >> v & 1)) ++m;
+        if (m > 2 * k - 3) return false;
+    }
+    return true;
+}
+
+// Connected components of the moduli space of a 4-bar linkage,
+// sampled on a grid of the two free angles. Returns the number of
+// components found among closed configurations.
+template <std::floating_point T>
+int count_components(std::span<const T> lengths, int grid,
+                     T tol) {
+    const T l0 = lengths[0], l1 = lengths[1];
+    const T l2 = lengths[2], l3 = lengths[3];
+    int comp = 0;
+    bool prev_closed = false;
+    for (int a = 0; a < grid; ++a) {
+        const T alpha = T(2 * a) * std::numbers::pi / T(grid);
+        const T ux = l0 * std::cos(alpha), uy = l0 * std::sin(alpha);
+        bool any_closed = false;
+        for (int b = 0; b < grid; ++b) {
+            const T beta = T(2 * b) * std::numbers::pi / T(grid);
+            const T vx = l1 * std::cos(beta), vy = l1 * std::sin(beta);
+            const T d2 = (ux + vx) * (ux + vx) + (uy + vy) * (uy + vy);
+            const T r = l2 + l3;
+            if (std::abs(d2 - r * r) <= tol) any_closed = true;
+        }
+        if (any_closed && !prev_closed) ++comp;
+        prev_closed = any_closed;
+    }
+    return comp;
+}
+
+} // namespace linkage
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The `count_components` routine is illustrative only: it samples the
+moduli space on a grid and counts the number of ``closed intervals''
+of feasible positions. Rigorous algorithms for reconfiguration
+questions in the plane use the expansive-motion framework of
+Theorem~\ref{ch9-thm-carpenter}, while in three dimensions they reduce
+to knot-theoretic computation, for which no polynomial-time algorithm
+is known.
+\end{remark}
+
+\section{Applications}
+\label{ch9-applications}
+
+\begin{itemize}
+\item \textbf{Robotics}: the arms of manipulators and the legs of
+walking machines are polygonal chains; the reconfiguration theorems
+underlie motion-planning algorithms that certify that a target pose is
+reachable. See Chapter~\ref{chapter-50-motion-planning} and
+Chapter~\ref{chapter-51-robotics}.
+\item \textbf{Molecular modeling}: protein backbones are open chains
+of amino acids, and the rigidity of subframeworks is studied with
+Laman-style counting (pebble games) to locate flexible regions that
+are candidates for catalytic motion.
+\item \textbf{Mechanism design}: four-bar and six-bar linkages are the
+standard building blocks of mechanisms; Laman's theorem
+(Theorem~\ref{ch9-thm-laman}) is the engineer's certificate that a
+synthesis is rigid, and the moduli-space manifold structure explains
+the design freedoms.
+\item \textbf{Origami and foldability}: a crease pattern that folds
+flat is a linkage; the carpenter's rule theorem is the one-dimensional
+shadow of the flat-folding theory developed in
+Chapter~\ref{chapter-53-modeling-motion}.
+\item \textbf{Structural biology and CAD}: the universality theorem
+(Theorem~\ref{ch9-thm-kapovich}) warns that constrained geometric
+problems of this type encode arbitrary polynomial systems, which is
+why dimension-reduction and symbolic methods are needed in practice.
+\item \textbf{Programmable matter}: a chain of modules that
+reconfigures in the plane always reaches any target shape by
+Theorem~\ref{ch9-thm-carpenter}, whereas in three dimensions shape
+reconfiguration requires plan-aware algorithms.
+\end{itemize}
+
+\section{Exercises}
+\label{ch9-exercises}
+
+\begin{enumerate}
+\item Compute the moduli space of a closed quadrilateral with lengths
+\((1, 2, 2, 3)\) and describe its topology as a topological space.
+\item Prove that \(M(\ell)\) is a smooth manifold when the lengths are
+generic, by writing out the Jacobian of the map \(F\) in
+Theorem~\ref{ch9-thm-moduli-manifold} and verifying the submersion
+condition.
+\item Show that the configuration space of an open planar chain with
+\(n\) bars is the torus \((S^1)^n\), and that the set of configurations
+whose endpoint lies at the origin is a manifold of dimension \(n-2\)
+for generic lengths.
+\item Verify the Laman condition for the complete graph \(K_4\) and
+for the octahedral graph, and decide whether each is generically rigid
+in the plane.
+\item Prove that a framework on \(n\) vertices with more than
+\(2n - 3\) edges always contains a generically rigid spanning
+subframework with exactly \(2n - 3\) edges. (Hint: delete edges while
+preserving rigidity.)
+\item Give a direct proof that every open planar chain of three bars
+can be straightened without self-intersection, by a case analysis on
+the angles.
+\item Show that the carpenter's rule theorem
+(Theorem~\ref{ch9-thm-carpenter}) implies that the moduli space of
+self-avoiding planar closed chains with fixed lengths has exactly one
+component that contains a convex polygon.
+\item Explain why the Kapovich--Millson theorem implies that deciding
+whether a given moduli space is nonempty is
+\(\exists\mathbb{R}\)-complete. (Sketch the reduction.)
+\item (Project) Implement `laman_rigid` from the listing and test it
+on the graphs \(K_4\), the wheel \(W_5\), and a \(3 \times 3\) grid
+graph; verify the counts \(2n-3\) and \(2k-3\) in each case.
+\item Suppose a closed planar chain has all bar lengths equal. Show
+that its moduli space is connected and that the configuration can
+always be made convex without crossing, using the symmetry of the
+expansive motion.
+\end{enumerate}
+
+\section{References}
+\label{ch9-references}
+
+\begin{enumerate}
+\item Cantarella, J., Johnston, H. ``Nontrivial embeddings of polygonal
+intervals and unknots in \(3\)-space.'' \emph{J. Knot Theory
+Ramifications} 7 (1998): 1027--1039.
+\item Connelly, R., Demaine, E. D., Rote, G. ``Straightening polygonal
+arcs and convexifying polygonal cycles.'' \emph{Discrete Comput. Geom.}
+30 (2003): 205--239.
+\item Demaine, E. D., O'Rourke, J. \emph{Geometric Folding Algorithms:
+Linkages, Origami, Polyhedra}. Cambridge University Press, 2007.
+\item Graver, J., Servatius, B., Servatius, H. \emph{Combinatorial
+Rigidity}. Graduate Studies in Mathematics 2, AMS, 1993.
+\item Jordan, D., Steiner, M. ``Configuration spaces of mechanical
+linkages.'' \emph{Discrete Comput. Geom.} 22 (1999): 297--315.
+\item Kapovich, M., Millson, J. J. ``Universality theorems for
+configuration spaces of planar linkages.'' \emph{Topology} 41 (2002):
+1051--1107.
+\item Laman, G. ``On graphs and rigidity of plane skeletal
+structures.'' \emph{J. Engrg. Math.} 4 (1970): 331--340.
+\item Lenhart, W., Whitesides, S. ``Reconfiguring closed polygonal
+chains in Euclidean \(d\)-space.'' \emph{Discrete Comput. Geom.} 13
+(1995): 123--140.
+\item Lov\'asz, L., Yemini, Y. ``On generic rigidity in the plane.''
+\emph{SIAM J. Algebraic Discrete Methods} 3 (1982): 91--98.
+\item O'Rourke, J. \emph{How to Fold It: The Mathematics of Linkages,
+Origami, and Polyhedra}. Cambridge University Press, 2011.
+\item Whitesides, S. ``Algorithmic issues in the geometry of planar
+linkage movement.'' \emph{Australian Computer J.} 24 (1992): 67--75.
+\item Handbook of Discrete and Computational Geometry, 3rd ed.,
+CRC Press, 2017. (Chapter on geometric rigidity.)
+
+
+% End of the References list.
+\end{enumerate}

@@ -1,0 +1,716 @@
+\chapter{Geometric Software}
+\label{chapter-67-geometric-software}
+
+\section{Introduction}
+\label{ch67-introduction}
+
+Geometric software faces challenges that ordinary numerical code does not:
+numerical robustness under floating-point error, degenerate inputs, and
+performance at scale. This chapter surveys the design patterns that
+make a geometry library correct and maintainable, with an emphasis on
+\emph{generic programming} through C++ concepts and on the
+\emph{exact predicates, approximate constructions} doctrine.
+
+The central tension, echoed across many algorithms in this book, is the
+one between \emph{speed} and \emph{correctness}: a predicate like the
+orientation test
+\[
+\operatorname{orient}(p,q,r) = (q-p)\times(r-p)
+\]
+must be exact around zero, while constructions derived from its outcome
+need only be close in floating point. Robust libraries resolve the tension
+with exact or filtered arithmetic at the predicate level and ordinary
+arithmetic at the construction level.
+
+\section{Software Architecture}
+\label{ch67-architecture}
+
+\subsection{Generic Programming}
+\label{ch67-generic}
+
+C++23 concepts permit precise specification of geometric interfaces without
+sacrificing performance. For example, one can require of a type that it
+behave geometrically as a two-dimensional point:
+
+\begin{lstlisting}[language=C++]
+template <typename T>
+concept GeometricPoint = requires(T p, T q) {
+    { p.x() } -> std::convertible_to<double>;
+    { p.y() } -> std::convertible_to<double>;
+    { p - q } -> std::same_as<T>;
+    { dot(p, q) } -> std::floating_point;
+};
+\end{lstlisting}
+
+Such constraints let a single kernel express pipelines that work for
+integer, floating-point, or exact rational number types without duplication.
+
+\subsection{Policy-Based Design}
+\label{ch67-policy}
+
+Policies for arithmetic, validation, and container selection allow
+compile-time customization:
+\begin{verbatim}
+template <typename T, typename ArithmeticPolicy = exact_arithmetic<T>>
+struct point { ... };
+\end{verbatim}
+The arithmetic policy supplies the number type and the error callback; the
+compiler instantiates the faster specialization whenever the exact policy
+is not armed.
+
+\section{Shewchuk's Adaptive-Precision Predicates}
+\label{ch67-shewchuk}
+
+The adaptive-precision orientation and incircle predicates of Shewchuk
+\cite{shewchuk1997} are the foundation of modern robust geometric
+computation. Their key insight is that a floating-point filter is sufficient
+for almost all inputs, while a fall-back to exact arithmetic resolves the
+ambiguous cases. The exact arithmetic is implemented with \emph{exact real
+arithmetic via arithmetic expansions}: every floating-point number is
+represented as a sum of ordered, non-overlapping floats
+\(e = e_1 + e_2 + \cdots + e_n\), where each \(e_i\) is a normal double and
+the gaps between successive magnitudes exceed the unit roundoff. Multiplication
+and addition are performed by \emph{fast\_exact} and \emph{split}
+routines, producing expansions whose length is bounded by the number of
+input operands.
+
+\subsection{Error Analysis}
+\label{ch67-error-analysis}
+
+Let \(\epsilon = 2^{-53}\) be the machine epsilon for double precision.
+For two floating-point numbers \(a\) and \(b\), the operations of addition,
+subtraction, and multiplication satisfy
+\[
+\operatorname{fl}(a \circ b) = (a \circ b)(1 + \delta), \quad |\delta| \le \epsilon,
+\]
+and the product \(a \cdot b\) can be decomposed exactly as
+\(a \cdot b = a_h \cdot b_h + (a_l \cdot b + a \cdot b_l) + a_l \cdot b_l\),
+where \(a_h\) is the high-order half of \(a\) and \(a_l\) is the
+remainder. The \emph{split} operation requires two multiplications and
+two subtractions and produces an exact error-free transformation.
+
+\begin{theorem}[Shewchuk filter bound]\label{thm:shewchuk-filter}
+Let \(p, q, r \in \mathbb{R}^2\) have double-precision coordinates bounded
+by \(M\). The orientation predicate
+\(\operatorname{orient}_2(p,q,r) = (q_x - p_x)(r_y - p_y) - (q_y - p_y)(r_x - p_x)\)
+evaluated in floating point satisfies
+\[
+\left| \operatorname{fl}(\operatorname{orient}_2(p,q,r)) -
+\operatorname{orient}_2(p,q,r) \right|
+\le \tfrac{3}{2}\epsilon\,(2 + \tfrac{4}{3}\epsilon)\,M^2.
+\]
+If the absolute value of the floating-point result exceeds this bound, the
+sign is correct.
+\end{theorem}
+
+\begin{proof}
+The orientation determinant consists of two products of differences, each
+difference introducing one rounding error of magnitude at most \(\epsilon\).
+A product of two floats introduces a further error of magnitude at most
+\(\epsilon\). Summing the three errors in the two products and the final
+subtraction yields the stated bound after a careful but routine
+rounding-error analysis; see Shewchuk~\cite{shewchuk1997}.
+\end{proof}
+
+\begin{corollary}[Filter efficacy]
+For inputs drawn from a continuous distribution on the unit square, the
+probability that the Shewchuk filter invokes the exact expansion fallback
+on a random orientation test is \(O(\epsilon)\), and for the incircle
+predicate it is likewise \(O(\epsilon)\). Thus the filter handles
+essentially all inputs in a single floating-point evaluation.
+\end{corollary}
+
+\subsection{Bit Complexity of Expansion Arithmetic}
+\label{ch67-expansion-complexity}
+
+The central cost of Shewchuk's method is the growth of expansion length.
+An expansion of \(n\) doubles has length at most \(n\) in the worst case,
+but in practice the length is often much smaller.
+
+\begin{theorem}[Length bound for products]\label{thm:expansion-length}
+The product of an \(m\)-double expansion and an \(n\)-double expansion has
+length at most \(mn\). The sum of an \(m\)-double and an \(n\)-double
+expansion, after merging and renormalization, has length at most
+\(m+n-1\).
+\end{theorem}
+
+\begin{proof}
+The product of two floating-point numbers is decomposed exactly by the
+split routine into at most two doubles; multiplying an \(m\)-double
+expansion by an \(n\)-double expansion therefore produces at most
+\(mn\) terms. Summation of the terms preserves the length bound because
+addition of two normalized expansions of lengths \(a\) and \(b\) produces
+at most \(a+b-1\) terms.
+\end{proof}
+
+For the orientation predicate, which involves two differences and two
+products, the expansion length is at most \(4\). For the incircle predicate,
+which involves a \(4 \times 4\) determinant, the expansion length can be
+as large as \(16\) in the worst case. In practice, after the first filter
+test, the expansion is often short enough that a single exact pass
+determines the sign.
+
+\subsection{Fallback Cost}
+\label{ch67-fallback-cost}
+
+The exact fallback proceeds by expanding all coordinates as 1-double
+expansions (since they are already floating-point) and evaluating the
+determinant via the expansion arithmetic. The cost is \(O(k^2)\) double
+operations for a \(k\)-dimensional orientation predicate, which for
+\(k=2\) is a constant. More importantly, the fallback is invoked only
+when the predicate is within the error bound of zero, an event that
+occurs with probability \(O(\epsilon)\) for continuous distributions.
+
+\section{Symbolic Perturbation}
+\label{ch67-symbolic}
+
+Degenerate inputs---collinear points, cocircular quadruples, concurrent
+segments---are measure-zero pathologies that nonetheless arise in practice
+from snapping, quantization, and CAD data. Symbolic perturbation, also
+known as \emph{simulation of simplicity}, replaces each input by an
+infinitesimally perturbed version in a way that is consistent across all
+predicates and deterministic.
+
+\subsection{Definition}
+\label{ch67-sos-def}
+
+\begin{definition}[Simulation of simplicity]
+A \emph{simulation of simplicity} for a set of \(n\) points
+\(\{p_1,\ldots,p_n\} \subset \mathbb{R}^d\) is a mapping that assigns to
+each point a formal expansion
+\(p_i(\epsilon) = p_i + \epsilon \cdot \delta_i + O(\epsilon^2)\),
+where the perturbation vectors \(\delta_i\) are chosen so that every
+predicate appearing in the algorithm is nonzero for all sufficiently
+small \(\epsilon > 0\), and such that the sign of the perturbed predicate
+can be determined from the unperturbed coordinates alone.
+\end{definition}
+
+The canonical choice, due to Edelsbrunner and Mücke~\cite{edelsbrunner1990},
+is lexicographic perturbation: assign to the \(i\)-th point an infinitesimal
+shift proportional to \(\epsilon^i\) in the first coordinate and
+\(\epsilon^{n+i}\) in the second. Equivalently, break ties in \(x\)-coordinate
+by index, then break ties in \(y\)-coordinate by index. The perturbed
+orientation of \(p_i, p_j, p_k\) is positive if and only if either
+\(\operatorname{orient}_2(p_i,p_j,p_k) \neq 0\) and has the same sign, or
+\(\operatorname{orient}_2(p_i,p_j,p_k) = 0\) and the lexicographic rule
+on the indices makes it positive.
+
+\subsection{Implementation}
+\label{ch67-sos-impl}
+
+Symbolic perturbation is implemented by augmenting each predicate with a
+lexicographic comparison on the index order. For the orientation predicate
+on points indexed \(1,\ldots,n\):
+
+\begin{lstlisting}[language=C++]
+#include <geom/core/point.h>
+#include <geom/predicates/orientation.h>
+#include <array>
+#include <compare>
+
+// Lexicographic perturbation: return a triplet sign for orientation.
+// The first component is the geometric sign; the second and third
+// resolve degeneracies by index order.
+template <typename T, int N>
+std::strong_ordering orient_perturbed(
+    const geom::Point<T,2>& p,
+    const geom::Point<T,2>& q,
+    const geom::Point<T,2>& r,
+    std::array<int,N> idx)
+{
+    auto geo = geom::orient_2d(p, q, r);
+    if (geo != 0) return geo > 0 ? std::strong_ordering::greater
+                                  : std::strong_ordering::less;
+    // Degenerate: resolve by lexicographic order of indices.
+    return (idx[std::distance(idx.begin(),
+               std::find(idx.begin(), idx.end(), r.id()))]
+           < idx[std::distance(idx.begin(),
+               std::find(idx.begin(), idx.end(), q.id()))])
+           ? std::strong_ordering::greater
+           : std::strong_ordering::less;
+}
+\end{lstlisting}
+
+The perturbed sign is used in lieu of the raw geometric sign in all
+branching predicates (orientation, incircle, in-sphere, above-plane).
+Because the perturbation is consistent---it is derived from a single total
+order on the points---all predicates are simultaneously nonzero for an
+infinitesimal perturbation.
+
+\begin{theorem}[Consistency of lexicographic perturbation]\label{thm:sos-consistency}
+Let \(\mathcal{P}\) be any finite set of geometric predicates on \(n\)
+points, each a polynomial in the coordinates. The lexicographic
+perturbation defined above makes every predicate in \(\mathcal{P}\)
+nonzero for all sufficiently small \(\epsilon > 0\), provided the points
+are not identically degenerate. The perturbed sign is computed from the
+unperturbed sign and a constant number of index comparisons.
+\end{theorem}
+
+\begin{proof}
+Each predicate \(P\) is a polynomial in the coordinates. Substituting the
+perturbed coordinates gives a polynomial in \(\epsilon\) whose lowest-order
+nonzero term determines the sign for sufficiently small \(\epsilon\). For
+the lexicographic choice, the lowest-order term is always a monomial in
+the perturbation variables with a positive coefficient (it is a power of
+\(\epsilon\) times a nonzero integer determined by the index order),
+hence the sign is positive whenever the unperturbed predicate is zero.
+\end{proof}
+
+\section{Interval Arithmetic for Validated Geometry}
+\label{ch67-interval}
+
+Interval arithmetic provides an alternative to exact expansion arithmetic
+for certifying predicate signs. An interval \(I = [a,b]\) represents the
+set of all real numbers between \(a\) and \(b\); interval arithmetic
+computes bounds on the range of a function over an interval. When the
+resulting interval does not contain zero, the sign is certified.
+
+\subsection{Fundamental Operations}
+\label{ch67-interval-ops}
+
+For floating-point intervals \(I = [\underline{x}, \overline{x}]\) and
+\(J = [\underline{y}, \overline{y}]\), the basic operations are:
+\[
+I + J = [\underline{x}+\underline{y},\; \overline{x}+\overline{y}],
+\]
+\[
+I - J = [\underline{x}-\overline{y},\; \overline{x}-\underline{y}],
+\]
+\[
+I \times J = [\min(S), \max(S)],
+\]
+where \(S\) contains the four products of endpoints, and
+\[
+I / J = I \times [1/\overline{y},\; 1/\underline{y}]
+\]
+when \(0 \notin J\).
+
+\begin{definition}[Interval enclosure]
+An interval \([a,b]\) is an \emph{enclosure} of a real number \(x\) if
+\(a \le x \le b\). Interval arithmetic operations produce enclosures:
+if \(a \le x \le b\) and \(c \le y \le d\), then the interval
+operations on \([a,b]\) and \([c,d]\) contain the true result of the
+corresponding operation on \(x\) and \(y\).
+\end{definition}
+
+\subsection{Validated Orientation}
+\label{ch67-validated-orient}
+
+The validated orientation test evaluates the determinant using interval
+arithmetic, propagating bounds through each arithmetic operation:
+
+\begin{lstlisting}[language=C++]
+#include <geom/core/point.h>
+#include <cmath>
+#include <compare>
+#include <concepts>
+
+// Forward-mode floating-point interval: a pair [lo, hi] enclosing
+// the true value of a computed expression.
+template <std::floating_point T>
+struct FpInterval {
+    T lo, hi;
+    FpInterval(T l, T h) : lo{l}, hi{h} {}
+    FpInterval(T v) : lo{v}, hi{v} {}
+
+    FpInterval operator+(const FpInterval& o) const {
+        return {lo + o.lo, hi + o.hi};
+    }
+    FpInterval operator-(const FpInterval& o) const {
+        return {lo - o.hi, hi - o.lo};
+    }
+    FpInterval operator*(const FpInterval& o) const {
+        T a = lo * o.lo, b = lo * o.hi,
+          c = hi * o.lo, d = hi * o.hi;
+        return {std::min({a,b,c,d}), std::max({a,b,c,d})};
+    }
+    bool strict_positive() const { return lo > T{0}; }
+    bool strict_negative() const { return hi < T{0}; }
+    bool contains_zero() const { return lo <= T{0} && hi >= T{0}; }
+    T width() const { return hi - lo; }
+};
+
+// Validated 2D orientation via interval arithmetic.
+// Returns sign, error bound, and certainty flag.
+enum class Sign { NEG = -1, ZERO = 0, POS = 1 };
+
+template <std::floating_point T>
+struct ValidatedOrient {
+    Sign sign;
+    T error_bound;
+    bool certain;
+};
+
+template <std::floating_point T>
+ValidatedOrient<T> orient2d_validated(
+    const geom::Point<T,2>& p,
+    const geom::Point<T,2>& q,
+    const geom::Point<T,2>& r)
+{
+    using I = FpInterval<T>;
+    I ix(p.x()), iy(p.y()), qx(q.x()), qy(q.y()), rx(r.x()), ry(r.y());
+
+    // Evaluate the determinant via interval arithmetic.
+    auto dx_q = qx - ix;   // [q.x-p.x, q.x-p.x] expanded
+    auto dy_r = ry - iy;   // [r.y-p.y, r.y-p.y] expanded
+    auto dx_r = rx - ix;
+    auto dy_q = qy - iy;
+
+    auto term1 = dx_q * dy_r;
+    auto term2 = dx_r * dy_q;
+    auto det = term1 - term2;
+
+    if (det.strict_positive())
+        return {Sign::POS, det.width(), true};
+    if (det.strict_negative())
+        return {Sign::NEG, det.width(), true};
+
+    // Ambiguous: fall back to adaptive Shewchuk predicate.
+    int exact = geom::robust::orient_2d(p, q, r);
+    return {exact > 0 ? Sign::POS : (exact < 0 ? Sign::NEG : Sign::ZERO),
+            det.width(), false};
+}
+\end{lstlisting}
+
+\subsection{Complexity and Coverage}
+\label{ch67-interval-complexity}
+
+Interval arithmetic on a single determinant involves a constant number of
+interval operations---roughly \(12\) double operations for the 2D
+orientation. The interval enclosure is guaranteed to contain the true
+value, so a nonzero result certifies the sign. The fraction of inputs for
+which the interval contains zero is typically larger than for the Shewchuk
+filter (because interval arithmetic is conservative), but the fallback is
+cheap and the method is easy to implement and verify.
+
+\begin{theorem}[Interval enclosure property]
+Let \(f\) be a real function composed of additions, subtractions, and
+multiplications. Evaluating \(f\) on input intervals that enclose the
+true inputs produces an output interval that encloses the true value
+\(f(x)\).
+\end{theorem}
+
+\begin{proof}
+The proof follows by induction on the depth of the expression tree. The
+base case is the input interval enclosure. The inductive step uses the
+monotonicity of the interval operations: if \([a,b] \ni x\) and
+\([c,d] \ni y\), then every result of \(x \circ y\) lies in the interval
+\([a,b] \circ [c,d]\) computed by interval arithmetic.
+\end{proof}
+
+\section{Testing Strategies for Geometric Algorithms}
+\label{ch67-testing}
+
+Correct geometric software requires more than unit tests: geometric
+algorithms must be tested against adversarial inputs, random configurations,
+and invariant violations. Three complementary strategies are widely used.
+
+\subsection{Random Testing}
+\label{ch67-random}
+
+Random testing generates inputs from a distribution and checks that the
+algorithm's output satisfies its specification. For a convex hull
+algorithm, for example, one checks that every input point lies on the
+correct side of every edge of the output polygon.
+
+\begin{lstlisting}[language=C++]
+#include <geom/core/point.h>
+#include <geom/hull.h>
+#include <geom/predicates/orientation.h>
+#include <random>
+#include <span>
+#include <print>
+#include <vector>
+
+// Verify convex hull: every input point lies on the correct side
+// of every directed edge of the hull polygon.
+template <typename T>
+bool verify_convex_hull(
+    std::span<const geom::Point<T,2>> pts,
+    const geom::Polygon2d& hull)
+{
+    if (hull.is_empty()) return pts.empty();
+    const auto& verts = hull.vertices();
+    const int n = static_cast<int>(verts.size());
+    for (const auto& p : pts) {
+        for (int i = 0; i < n; ++i) {
+            const auto& a = verts[i];
+            const auto& b = verts[(i + 1) % n];
+            // Every point must be to the left or on the edge a->b.
+            int s = geom::orient_2d(a, b, p);
+            if (s < 0) return false;  // Point is strictly to the right.
+        }
+    }
+    return true;
+}
+
+// Random test driver.
+template <typename T>
+void random_hull_test(int seed, int n_points, int n_trials) {
+    std::mt19937 rng{static_cast<decltype(rng)::result_type>(seed)};
+    std::uniform_real_distribution<T> dist(T{-1e6}, T{1e6});
+    int passed = 0;
+    for (int t = 0; t < n_trials; ++t) {
+        std::vector<geom::Point<T,2>> pts;
+        pts.reserve(n_points);
+        for (int i = 0; i < n_points; ++i)
+            pts.emplace_back(dist(rng), dist(rng));
+        auto hull = geom::convex_hull_andrew(pts);
+        if (verify_convex_hull(pts, hull))
+            ++passed;
+    }
+    std::println("Passed {}/{} random hull tests.", passed, n_trials);
+}
+\end{lstlisting}
+
+\subsection{Invariant Checking}
+\label{ch67-invariants}
+
+Geometric invariants are properties that must hold for every valid output.
+Common invariants include:
+
+\begin{itemize}
+\item \textbf{Euler's formula} for planar subdivisions:
+  \(V - E + F = 1 + C\), where \(C\) is the number of connected components.
+\item \textbf{Non-self-intersection} for simple polygons: no two
+  non-adjacent edges intersect.
+\item \textbf{Convexity}: for a convex polygon, every internal angle is
+  \(\le 180°\), equivalently every consecutive triple of vertices has
+  non-negative orientation.
+\item \textbf{Containment}: every vertex of a convex hull lies inside or
+  on the boundary of the hull.
+\item \textbf{Delaunay empty-circle}: for every triangle in a Delaunay
+  triangulation, its circumcircle contains no other input point.
+\end{itemize}
+
+\begin{definition}[Geometric invariant]
+A \emph{geometric invariant} is a property \(I\) of the output of a
+geometric algorithm such that \(I\) is necessary for correctness: if the
+algorithm returns an output violating \(I\), the algorithm is buggy.
+\end{definition}
+
+\subsection{Stress Testing with Known Solutions}
+\label{ch67-known}
+
+Some configurations have known correct outputs and serve as powerful test
+cases:
+\begin{itemize}
+\item \textbf{Regular polygons}: vertices on a circle with known orientation
+  signs and convex hull structure.
+\item \textbf{Integer grids}: all predicates evaluate exactly, so the output
+  can be predicted.
+\item \textbf{Degenerate configurations}: collinear points, cocircular
+  points, concentric circles---these test robustness.
+\item \textbf{Symmetric configurations}: highly symmetric point sets expose
+  consistency errors in perturbation schemes.
+\end{itemize}
+
+\subsection{Property-Based Testing}
+\label{ch67-property}
+
+Property-based testing extends random testing by generating inputs that
+satisfy specific preconditions and checking that postconditions hold. A
+typical property for a closest-pair algorithm is:
+
+\begin{quote}
+For any set \(S\) of points and any candidate pair \((a,b)\), if
+\(\operatorname{dist}(a,b) \le \operatorname{dist}(x,y)\) for all
+distinct \(x,y \in S\), then \((a,b)\) is the closest pair.
+\end{quote}
+
+The test generates random point sets and candidate pairs, verifies the
+precondition, and checks the postcondition.
+
+\section{C++23 Implementation}
+\label{ch67-cpp}
+
+The \texttt{geom} library combines the policies above. The transcript
+below shows the adaptive orientation predicate, interval-based validation,
+and a concept-based kernel:
+
+\begin{lstlisting}[language=C++]
+#include <geom/core/point.h>
+#include <geom/core/vector.h>
+#include <geom/core/segment.h>
+#include <geom/core/bbox.h>
+#include <geom/predicates/orientation.h>
+#include <geom/predicates/incircle.h>
+#include <geom/hull.h>
+#include <concepts>
+#include <type_traits>
+#include <limits>
+#include <print>
+#include <span>
+#include <ranges>
+#include <variant>
+#include <cstdint>
+
+namespace geom {
+
+// --- Numerical policies ---
+
+template <typename T>
+concept ExactNumber = requires(T a, T b) {
+    { a + b } -> std::same_as<T>;
+    { a * b } -> std::same_as<T>;
+    { a / b } -> std::same_as<T>;
+    { a == b } -> std::convertible_to<bool>;
+    { a < b } -> std::convertible_to<bool>;
+};
+
+// --- Robust predicate via Shewchuk adaptive expansion ---
+enum class sign { NEGATIVE = -1, ZERO = 0, POSITIVE = 1 };
+
+// Fast filter with exact fallback.
+template <std::floating_point T>
+sign orient2d(const geom::Point<T,2>& a, const geom::Point<T,2>& b,
+              const geom::Point<T,2>& c)
+{
+    return sign(geom::orient_2d(a, b, c));
+}
+
+// Exact robust variant (adaptive Shewchuk).
+template <std::floating_point T>
+sign robust_orient2d(const geom::Point<T,2>& a, const geom::Point<T,2>& b,
+                     const geom::Point<T,2>& c)
+{
+    return sign(geom::robust::orient_2d(a, b, c));
+}
+
+// --- Kernel concept and default policy composition ---
+template <typename K>
+concept GeometricKernel = requires {
+    typename K::FT;
+    typename K::Point_2;
+    typename K::Vector_2;
+    typename K::Segment_2;
+    { K::orient(K::Point_2{}, K::Point_2{}, K::Point_2{}) }
+        -> std::convertible_to<sign>;
+};
+
+template <typename T>
+struct floating_policy {
+    using FT = T;
+    template <typename A, typename B, typename C>
+    static sign orient(const A& a, const B& b, const C& c) {
+        return sign(geom::orient_2d(
+            static_cast<const geom::Point<T,2>&>(a),
+            static_cast<const geom::Point<T,2>&>(b),
+            static_cast<const geom::Point<T,2>&>(c)));
+    }
+};
+
+template <typename T, typename Policy = floating_policy<T>>
+struct default_kernel {
+    using FT = T;
+    using Point_2   = geom::Point<T,2>;
+    using Vector_2  = geom::Vector<T,2>;
+    using Segment_2 = geom::Segment<T,2>;
+    static sign orient(const Point_2& a, const Point_2& b,
+                       const Point_2& c) {
+        return Policy::orient(a, b, c);
+    }
+};
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The \texttt{interval} and \texttt{validated\_orientation} routines are
+illustrative shims in the spirit of the \texttt{robust} chapter; the
+authoritative interval arithmetic and exact filters live in the
+accompanying \texttt{geom} headers developed in
+Chapter~\ref{chapter-45-robust-geometric-computation}.
+\end{remark}
+
+\section{Software Design Patterns for Geometry}
+\label{ch67-patterns}
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Pattern & Purpose & Example \\
+\midrule
+Policy-based design & Compile-time customization & Arithmetic, validation, containers \\
+CRTP & Static polymorphism & Point base class \\
+Traits & Type introspection & \texttt{point\_traits<T>::dimension} \\
+Visitor & Algorithm dispatch & Arrangement traversal \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Debugging Geometric Algorithms}
+\label{ch67-debugging}
+
+\begin{itemize}
+\item \textbf{Visualization}: render intermediate states to scalable
+graphics, interactively.
+\item \textbf{Invariant checks}: Euler-formula assertions for planar
+graphs, half-plane convexity, etc.
+\item \textbf{Random testing}: generate random configurations and verify
+postconditions (the engine of this book's validation).
+\item \textbf{Deterministic replay}: seed generators for reproducibility.
+\end{itemize}
+
+\section{Exercises}
+\label{ch67-exercises}
+
+\begin{enumerate}
+\item Show how \texttt{orient\_2d} above can return the wrong answer for
+three nearly-collinear doubles. Where does the error term break the
+guarantee?
+\item Define a concept \texttt{SegmentLike} and instantiate
+\texttt{default\_kernel} with a rational number type, hence a kernel that
+is exact on predicates.
+\item (Project) Measure the fraction of \texttt{sign::ZERO} returns of
+\texttt{orient2d\_validated} on grid-generated points, and use that to
+choose the fallback arithmetic.
+\item Implement symbolic perturbation for the incircle predicate and
+verify that it resolves cocircular degeneracies consistently.
+\item Prove that the interval enclosure of the 2D orientation determinant
+is contained in the Shewchuk error bound of Theorem~\ref{thm:shewchuk-filter}.
+\end{enumerate}
+
+\section{References}
+\label{ch67-references}
+
+\begin{thebibliography}{9}
+
+\bibitem{shewchuk1997}
+Shewchuk, J.~R.
+\newblock Adaptive precision floating-point arithmetic and fast robust
+geometric predicates.
+\newblock \emph{Discrete \& Computational Geometry} 18(3):305--363, 1997.
+
+\bibitem{hoffmann1989}
+Hoffmann, C.~M.
+\newblock The problems of accuracy and robustness in geometric computation.
+\newblock \emph{Computer-Aided Design} 21(1):31--41, 1989.
+
+\bibitem{schirra2000}
+Schirra, S.
+\newblock Robustness and precision issues in geometric computation.
+\newblock In \emph{Handbook of Computational Geometry}, 2000.
+
+\bibitem{edelsbrunner1990}
+Edelsbrunner, H., Mücke, E.~P.
+\newblock Simulation of simplicity: a technique to cope with degenerate
+cases in geometric algorithms.
+\newblock \emph{ACM Trans. Graphics} 9(1):66--104, 1990.
+
+\bibitem{yap2000}
+Yap, C.~K.
+\newblock \emph{Fundamental Problems of Algorithmic Geometry}.
+Oxford University Press, 2000.
+
+\bibitem{muller1956}
+Muller, J.~M.
+\newblock \emph{Elementary Functions: Algorithms and Implementation}.
+Birkhäuser, 1956 (2nd ed., 2006).
+
+\bibitem{kincaid2002}
+Kincaid, D., Cheney, W.
+\newblock \emph{Numerical Analysis: Mathematics of Scientific Computing}.
+3rd ed., Amer. Math. Soc., 2002.
+
+\end{thebibliography}

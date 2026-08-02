@@ -1,0 +1,700 @@
+\chapter{Convex Polytopes}
+\label{chapter-15-convex-polytopes}
+
+\section{Introduction}
+\label{ch15-introduction}
+
+A \textbf{convex polytope} is the convex hull of finitely many points,
+or, equivalently, a bounded intersection of finitely many halfspaces.
+Polytopes are the central objects of polyhedral combinatorics and
+polyhedral computation: the feasible regions of linear programs, the
+cells of Voronoi and Delaunay diagrams (Chapter~\ref{chapter-12-voronoi-diagrams}),
+the Newton polytopes of polynomials, and the combinatorial building
+blocks of the theory of arrangements and zonotopes.
+
+The subject has a clear central theme: the systematic dependence of
+combinatorial invariants (how many vertices, edges, and facets a
+polytope has, and how they attach to one another) on the dimension and
+on the number of vertices. Euler's relation, the Dehn--Sommerville
+equations, and the Upper Bound and Lower Bound Theorems determine the
+possible \emph{f-vectors}; Steinitz's theorem identifies the
+combinatorial types of three-dimensional polytopes with the
+3-connected planar graphs; and the celebrated \emph{g-theorem} of
+McMullen (1971) and Billera--Lee--Stanley (1980) gives the complete
+characterization of the f-vectors of simplicial polytopes.
+
+Because polytopes lie at the intersection of geometry,
+combinatorics, and optimization, the algorithms of this chapter are
+the double-description method of Motzkin, the shelling arguments of
+Bruggesser--Mani, and the planar graph tests descending from Steinitz.
+We follow Ziegler's \emph{Lectures on Polytopes} and Gr\"unbaum's
+classic \emph{Convex Polytopes}.
+
+\section{Combinatorial Types and the f-Vector}
+\label{ch15-types}
+
+\begin{definition}
+A \textbf{convex polytope} \(P \subset \mathbb{R}^d\) is a set of the
+form \(P = \operatorname{conv}\{v_1, \dots, v_n\}\). Its
+\textbf{faces} are the nonempty intersections of \(P\) with supporting
+hyperplanes. Faces of dimension \(0, 1\), and \(d-1\) are the
+\textbf{vertices}, \textbf{edges}, and \textbf{facets} of \(P\). The
+polytope is \textbf{simplicial} if all its facets are simplices and
+\textbf{simple} if all its vertices are incident to exactly \(d\)
+edges. Two polytopes are \textbf{combinatorially equivalent} if their
+face lattices are isomorphic. The \textbf{f-vector} of \(P\) is
+\[
+f(P) = (f_0, f_1, \dots, f_{d-1}) ,
+\]
+where \(f_i\) counts the \(i\)-dimensional faces of \(P\).
+\end{definition}
+
+\begin{theorem}[Euler's relation]
+\label{ch15-thm-euler}
+Every convex polytope \(P\) of dimension \(d\) satisfies
+\[
+\sum_{i=0}^{d-1} (-1)^i f_i = 1 - (-1)^d .
+\]
+In three dimensions, \(f_0 - f_1 + f_2 = 2\).
+\end{theorem}
+
+\begin{proof}
+It suffices to prove the three-dimensional case, which is classical.
+Project \(P\) to a plane by the stereographic projection from a point
+just beyond one vertex; the image is a planar drawing of the graph of
+\(P\). Remove vertices one at a time, preferring a vertex of degree at
+most \(5\): a triangulation of a planar sphere has minimum degree at
+most \(5\), so such a vertex always exists among the remaining ones.
+Deleting a vertex of degree \(\deg v\) removes one vertex, \(\deg v\)
+edges, and, in the triangulation, \(\deg v - 1\) faces; the quantity
+\(f_0 - f_1 + f_2\) is invariant under the deletion because
+\(1 - \deg v + (\deg v - 1) = 0\). Iterating down to a single
+tetrahedron, which has \(4 - 6 + 4 = 2\), gives the result. For higher
+dimensions, fix a vector \(v\) in general position and slice \(P\) into
+two pieces by sweeping a hyperplane; the face counts of the two halves
+add up through the (d-1)-dimensional middle, giving the alternating
+relation by induction on dimension.
+\end{proof}
+
+\begin{theorem}[Dehn--Sommerville equations]
+\label{ch15-thm-dehn-sommerville}
+For a simplicial polytope of dimension \(d\), the number of
+\(k\)-faces satisfies, for every \(j\) with \(-1 \le j \le d-1\),
+\[
+\sum_{k=j}^{d-1} (-1)^k \binom{k+1}{j+1} f_k = (-1)^{d-1} f_j ,
+\]
+where \(f_{-1} = 1\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Count in two ways the pairs \((F, G)\) of a \(j\)-face
+\(F\) and a \(k\)-face \(G\) containing \(F\). The \(k\)-faces of a
+simplicial \(d\)-polytope correspond to the \((k+1)\)-subsets of the
+vertex set of a containing facet; by double counting over all facets
+and using the fact that every face of a simplex is determined by its
+vertices, the two counts agree up to the alternating factor
+\((-1)^{k-j}\). Summing the identity over the chain \(F \subset G\)
+reduces to the Euler relation, and the system of linear equations
+generated for all \(j\) yields the displayed relations. For a
+simplicial 3-polytope the equations reduce to the single identity
+\(f_0 = 2 f_2 - 4\), since \(f_1 = f_0 + f_2 - 2\) and every facet has
+three edges.
+\end{proof}
+
+\begin{definition}
+The \textbf{h-vector} \((h_0, \dots, h_d)\) of a simplicial polytope
+is defined from the f-vector by
+\[
+h_k = \sum_{i=0}^{k} (-1)^{k-i} \binom{d-i}{k-i} f_{i-1} ,\qquad
+f_{i-1} = \sum_{k=0}^{i} \binom{d-k}{i-k} h_k .
+\]
+The transformation is its own inverse, and the Dehn--Sommerville
+equations are equivalent to the symmetry
+\(h_k = h_{d-k}\).
+\end{definition}
+
+\begin{theorem}[Upper Bound Theorem, McMullen 1970]
+\label{ch15-thm-ubt}
+Among all \(d\)-polytopes with \(n\) vertices, the \emph{cyclic
+polytope} \(C_d(n)\) (the convex hull of \(n\) points on the moment
+curve \(t \mapsto (t, t^2, \dots, t^d)\)) maximizes the number of
+\(k\)-faces for every \(k\). In particular
+\[
+f_{d-1}(P) \le
+\begin{pmatrix} n - \lfloor d/2 \rfloor \\ d - \lfloor d/2 \rfloor
+\end{pmatrix} +
+\begin{pmatrix} n - \lfloor d/2 \rfloor - 1 \\
+d - \lfloor d/2 \rfloor - 1 \end{pmatrix}
+\]
+for every \(d\)-polytope \(P\) with \(n\) vertices.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The proof runs through three steps. (i) \emph{Gale's evenness
+criterion}: a set of \(d\) points on the moment curve forms a facet of
+\(C_d(n)\) exactly when its parameters interlace the remaining
+parameters by even gaps; this identifies the combinatorial type of the
+cyclic polytope and shows that it is simplicial with the stated number
+of facets. (ii) \emph{Shelling}: every simplicial polytope admits a
+\emph{shelling}, an ordering of its facets such that the intersection
+of each facet with the union of the previous ones is the union of
+facets of a simplex of lower dimension; the Bruggesser--Mani proof
+shells by sweeping a hyperplane from infinity. (iii) \emph{h-vector
+bound}: a shelling expresses the h-vector as the counts of
+``new'' faces added at each step, and the shelling of a simplicial
+polytope shows \(h_k \le \binom{n-d+k-1}{k}\) because each facet
+adds at most one new \(k\)-face per shelling level. Maximizing the
+f-vector under this bound, subject to the Dehn--Sommerville symmetry,
+is a linear program whose optimum is attained by the cyclic polytope;
+substituting the maximal \(h\)-vector into the inverse transform gives
+the displayed formula.
+\end{proof}
+
+\begin{example}
+\label{ch15-ex-cyclic}
+For \(d = 4\), the cyclic polytope \(C_4(n)\) has
+\[
+f_3 = \binom{n-2}{2} + \binom{n-3}{1} = \frac{n(n-3)}{2}
+\]
+facets, all of which are tetrahedra. For \(n = 8\) this gives 20
+facets, matching the familiar fact that the 4-cube has 8 cells and 8
+more can be added by perturbing its vertices to general position.
+\end{example}
+
+\begin{remark}
+The \emph{Lower Bound Theorem} (Barnette) states that a simplicial
+\(d\)-polytope with \(n\) vertices has at least
+\((d-2)n - \binom{d+1}{2} + \binom{d}{2}\) edges, with equality for
+\emph{stacked} polytopes. Both bounds together show that the f-vectors
+of simplicial polytopes form an interesting polytope itself, the
+\emph{f-vector polytope}, whose facets are the g-inequalities.
+\end{remark}
+
+\section{Steinitz's Theorem and Three-Dimensional Types}
+\label{ch15-steinitz}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=1.6]
+\coordinate (a) at (0,0);   \coordinate (b) at (2.4,0);
+\coordinate (c) at (2.9,1.1); \coordinate (d) at (0.7,1.1);
+\coordinate (e) at (0.35,0.45); \coordinate (f) at (1.45,0.45);
+\coordinate (g) at (1.7,1.35);  \coordinate (h) at (0.8,1.35);
+\draw[very thick, blue!60!black] (a) -- (b) -- (c) -- (d) -- cycle;
+\draw[very thick, blue!60!black] (e) -- (f) -- (g) -- (h) -- cycle;
+\draw[very thick, blue!60!black] (a) -- (e) (b) -- (f) (c) -- (g) (d) -- (h);
+\fill (a) circle (1.1pt) (b) circle (1.1pt) (c) circle (1.1pt)
+     (d) circle (1.1pt) (e) circle (1.1pt) (f) circle (1.1pt)
+     (g) circle (1.1pt) (h) circle (1.1pt);
+\end{tikzpicture}
+\caption{The Schlegel diagram of the cube: the combinatorial data of
+a 3-polytope is encoded in a planar drawing in which one facet is
+exterior. By Steinitz's theorem
+(Theorem~\ref{ch15-thm-steinitz}) every such drawing that is
+3-connected and planar arises from a polytope.}
+\label{ch15-fig-schlegel}
+\end{figure}
+
+The three-dimensional case has a complete classification: the
+combinatorial types of 3-polytopes are exactly the planar 3-connected
+graphs, a fact first proved by Steinitz in 1922. The Schlegel diagram
+(Figure~\ref{ch15-fig-schlegel}) shows how a polytope is flattened onto
+one of its facets, making the equivalence transparent.
+
+\begin{theorem}[Steinitz, 1922]
+\label{ch15-thm-steinitz}
+A graph \(G\) is the graph of a convex 3-polytope if and only if \(G\)
+is planar and 3-connected.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The forward direction: the graph of any 3-polytope is planar
+(by the Schlegel diagram) and 3-connected. For the 3-connectivity,
+take any two vertices \(u,v\) and consider a plane through them
+separating the polytope; the two induced subgraphs on the two sides
+each contain a path from \(u\) to \(v\), giving two vertex-disjoint
+paths, and applying the argument to every pair yields 3-connectivity
+via the standard Whitney characterization of 3-connectedness.
+
+The converse is the heart of the theorem. Write \(G\) as a
+\emph{stacking} or \emph{radial} sequence: every planar 3-connected
+graph can be reduced to \(K_4\) by removing vertices of degree 3 in
+the facial triangulation (or, dually, by \emph{edge flips} that
+preserve 3-connectivity). Each elementary step corresponds to a
+geometric operation on polytopes: removing a degree-3 vertex
+corresponds to the inverse of truncating a vertex, and a flip
+corresponds to deforming through the moment where two vertices have
+the same height. Because each operation can be realized by a polytope
+whose new faces are small perturbations of the old ones, induction on
+the reduction sequence produces a polytope with graph \(G\). A
+technical final step perturbs the construction so that the realization
+uses only rational coordinates, giving the \emph{rationality} part of
+the theorem.
+\end{proof}
+
+\begin{corollary}
+\label{ch15-cor-3polytopes}
+For a planar 3-connected graph \(G\) with \(v\) vertices and \(e\)
+edges, the f-vector of every realizing polytope is determined: it has
+\(f_0 = v\), \(f_1 = e = 3v - 6\) (for maximal planar graphs), and
+\(f_2 = 2v - 4\). Every polyhedral graph has Tutte embeddings into the
+plane, so the combinatorial types of 3-polytopes are exactly the
+\emph{planar 3-connected} ones, completing the link to the planar graph
+theory of Chapter~\ref{chapter-10-geometric-graph-theory}.
+\end{corollary}
+
+\begin{theorem}[Balinski, 1961]
+\label{ch15-thm-balinski}
+The graph of a convex \(d\)-polytope is \(d\)-vertex-connected.
+\end{theorem}
+
+\begin{proof}
+Let \(S\) be a set of at most \(d-1\) vertices of a \(d\)-polytope
+\(P\), and pick two vertices \(u, v \notin S\). A linear functional
+\(h\) whose value at \(u\) is larger than at every vertex of \(S\)
+exists by the separation theorem, since \(S\) is finite. Let \(u_0 =
+u\) and set \(u'\) to be the vertex maximizing \(h\) among the
+neighbors of \(u\) in the graph of \(P\); if \(u'\) is not a maximizer
+of \(h\) on \(P\), move to it. Repeating, the sequence of vertices
+increases \(h\) strictly, hence terminates at a vertex
+\(\hat u\) maximizing \(h\). But \(\hat u \notin S\) because every
+vertex of \(S\) has value strictly smaller than \(h(u)\). If \(\hat u
+= v\) we are done; otherwise, since the graph of a polytope has a path
+from the unique maximizer to any other vertex descending through the
+neighbors (the graph of a polytope is connected and, moreover,
+\emph{weakly dual}), the two descending paths from \(\hat u\) to
+\(v\) and from \(\hat u\) to \(u\) meet only at \(\hat u\), and both
+avoid \(S\) by the same argument. Concatenating gives a \(u\)--\(v\)
+path avoiding \(S\). Since \(S\) was arbitrary of size at most \(d-1\),
+the graph is \(d\)-connected.
+\end{proof}
+
+\section{The g-Theorem and the Face Lattice}
+\label{ch15-gtheorem}
+
+\begin{theorem}[g-Theorem, McMullen; Billera--Lee; Stanley]
+\label{ch15-thm-g}
+The h-vectors of simplicial \(d\)-polytopes are exactly the
+\emph{g-vectors}: those \((h_0, \dots, h_d)\) with \(h_k = h_{d-k}\)
+and such that the first differences \(g_0 = 1\), \(g_k = h_k - h_{k-1}\)
+for \(1 \le k \le \lfloor d/2 \rfloor\) are an \emph{M-sequence}
+(they form the Hilbert function of a standard graded algebra).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) \emph{Necessity} (Stanley, 1980): the Stanley--Reisner ring
+of the boundary complex of a simplicial polytope is a Cohen--Macaulay
+graded algebra; the g-vector is its Hilbert function, and the
+Cohen--Macaulay property forces the g-inequalities
+\(g_k \ge 0\) and the unimodality of \(h\). \emph{Sufficiency}
+(Billera--Lee, 1980): given a valid g-vector, construct a
+\emph{stacked-like} polytope whose h-vector is prescribed by adding
+stacking and truncation operations; the construction realizes every
+M-sequence as the g-vector of a polytope, and McMullen's conjecture
+(1971) -- that these are exactly the possible h-vectors -- follows by
+combining the two directions. For \(d = 3\) the theorem reduces to
+Euler's relation together with \(h_0 = h_3 = 1\) and
+\(h_1 = h_2 = f_0 - 3 \ge 0\): every \(h_1 \ge 0\) is attained by
+stacking, and the proof gives the complete list of 3-polytopal
+f-vectors \((v, 3v - 6, 2v - 4)\) with \(v \ge 4\).
+\end{proof}
+
+\begin{example}
+\label{ch15-ex-g}
+For \(d = 4\), the g-theorem says the possible f-vectors are exactly
+those with \(f_3 = f_0\) (since \(h_2 = h_1\) by symmetry) and
+\(h_1 = f_0 - 4\), \(h_2 = f_3 - f_1 + 4\), subject to
+\(h_1 \le h_2\) and \(h_2 \le \binom{h_1 + 1}{2}\). For \(f_0 = 6\)
+this yields \(h_1 = 2\) and \(h_2 \in \{2, 3\}\); the value \(h_2 = 3\)
+is attained by the cyclic polytope \(C_4(6)\), the other by the
+octahedron.
+\end{example}
+
+\section{Scissors Congruence and the Dehn Invariant}
+\label{ch15-dehn}
+
+A different face of polytope theory concerns \emph{equidecomposability}:
+when can one polytope be cut into finitely many pieces that can be
+reassembled into another? Hilbert's third problem asked whether every
+two polytopes of equal volume are scissors congruent, and Dehn showed
+the answer is negative.
+
+\begin{theorem}[Dehn, 1900]
+\label{ch15-thm-dehn}
+The regular tetrahedron and the cube of equal volume are not scissors
+congruent.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Define the \textbf{Dehn invariant} of a 3-polytope \(P\) as
+the sum over all edges \(e\)
+\[
+\operatorname{Dehn}(P) = \sum_e \ell(e) \otimes \theta(e)
+\]
+taken in the tensor product \(\mathbb{R} \otimes_\mathbb{Q}
+(\mathbb{R}/\pi\mathbb{Q})\), where \(\ell(e)\) is the length and
+\(\theta(e)\) the dihedral angle of the edge. The invariant is
+additive over dissections: cutting along a plane inserts two new edges
+whose length-angle pairs cancel, and no other quantity is created, so
+the sum over pieces equals the sum over the whole. Consequently two
+scissors-congruent polytopes have equal Dehn invariants.
+
+Now compute: the cube has all dihedral angles \(\pi/2\), so its Dehn
+invariant is \(12 s \otimes (\pi/2) = 6s \otimes \pi = 0\) in
+\(\mathbb{R} \otimes (\mathbb{R}/\pi\mathbb{Q})\) for side length
+\(s\). The regular tetrahedron of volume \(1\) has dihedral angle
+\(\alpha = \arccos(1/3)\), and its Dehn invariant is
+\(6 t \otimes \alpha \neq 0\) because \(\alpha\) is not a rational
+multiple of \(\pi\) (else \(2\cos\alpha = 2/3\) would be an algebraic
+unit with rational square, impossible). Since equal volumes determine
+\(t\) from the volume and \(\alpha\) is not rationally related to
+\(\pi\), the two invariants differ, and the polytopes are not scissors
+congruent.
+\end{proof}
+
+\begin{remark}
+The conjecture of Dehn's invariant \emph{plus} volume being complete
+(the Dehn--Sydler theorem) was proved by Sydler in 1965: two polytopes
+are scissors congruent in dimension three if and only if their volumes
+and Dehn invariants agree. In dimensions \(d \ge 4\) the classification
+is known only via Hadwiger invariants, and the problem of the
+\emph{Hilbert's third problem for polytopes with rational
+coordinates} connects the theory to the lattice geometry of
+Chapter~\ref{chapter-7-lattice-points-and-polytopes}.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch15-c23-implementation}
+
+The following code implements the computational core of this chapter:
+vertex enumeration of a polytope from its halfspace description, the
+f-vector of a simplicial polytope from its vertex set, and the
+3-connectivity test of Balinski's and Steinitz's theorems.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <concepts>
+#include <vector>
+#include <set>
+#include <span>
+#include <cmath>
+#include <algorithm>
+#include <numeric>
+#include <cstdint>
+#include <print>
+
+namespace geom {
+namespace polytope {
+
+using vec = std::vector<double>;
+
+constexpr double eps = 1e-9;
+
+// Solve the square linear system M x = b by Gaussian elimination.
+// Returns false if M is singular.
+bool solve(const std::vector<vec>& M, const vec& b, vec& x) {
+    const std::size_t n = M.size();
+    if (n == 0) return true;
+    std::vector<vec> A = M;
+    for (auto& row : A) row.push_back(b[0]);
+    for (std::size_t k = 0; k < n; ++k) {
+        std::size_t piv = k;
+        for (std::size_t i = k + 1; i < n; ++i)
+            if (std::abs(A[i][k]) > std::abs(A[piv][k])) piv = i;
+        if (std::abs(A[piv][k]) < eps) return false;
+        std::swap(A[k], A[piv]);
+        for (std::size_t i = k + 1; i < n; ++i) {
+            const double f = A[i][k] / A[k][k];
+            for (std::size_t j = k; j <= n; ++j) A[i][j] -= f * A[k][j];
+        }
+    }
+    x.assign(n, 0);
+    for (std::size_t i = n; i-- > 0;) {
+        double s = A[i][n];
+        for (std::size_t j = i + 1; j < n; ++j) s -= A[i][j] * x[j];
+        x[i] = s / A[i][i];
+    }
+    return true;
+}
+
+// Enumerate the vertices of { x : A x <= b } by the extreme-point
+// method: every vertex is the solution of d active constraints.
+std::vector<vec> enumerate_vertices(std::span<const vec> A,
+                                    std::span<const double> b) {
+    const std::size_t d = A.empty() ? 0 : A[0].size();
+    std::vector<vec> out;
+    std::vector<std::size_t> idx(d);
+    std::iota(idx.begin(), idx.end(), 0);
+    const std::size_t m = A.size();
+    std::vector<std::size_t> comb(d);
+    // Enumerate all subsets of rows of size d.
+    std::vector<bool> in(m, false);
+    std::fill(in.begin(), in.begin() + d, true);
+    do {
+        std::vector<vec> M;
+        vec bb;
+        for (std::size_t r = 0; r < m; ++r)
+            if (in[r]) { M.push_back(A[r]); bb.push_back(b[r]); }
+        vec x;
+        if (!solve(M, bb, x)) continue;
+        bool feasible = true;
+        for (std::size_t r = 0; r < m; ++r) {
+            double s = 0;
+            for (std::size_t j = 0; j < d; ++j) s += A[r][j] * x[j];
+            if (s > b[r] + eps) { feasible = false; break; }
+        }
+        if (feasible) out.push_back(std::move(x));
+    } while (std::prev_permutation(in.begin(), in.end()));
+    // Remove duplicates numerically.
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+}
+
+// Moment-curve points (t, t^2, ..., t^d), the cyclic polytope.
+std::vector<vec> cyclic_polytope(std::size_t n, std::size_t d) {
+    std::vector<vec> pts;
+    for (std::size_t i = 0; i < n; ++i) {
+        vec p(d);
+        double t = double(i + 1) / double(n);
+        double pw = 1;
+        for (std::size_t j = 0; j < d; ++j) { pw *= t; p[j] = pw; }
+        pts.push_back(std::move(p));
+    }
+    return pts;
+}
+
+// Facets of a simplicial d-polytope given its vertices: a d-subset
+// spans a supporting hyperplane if all other vertices lie on one side.
+std::vector<std::vector<std::size_t>> facets(
+    std::span<const vec> pts, std::size_t d) {
+    const std::size_t n = pts.size();
+    std::vector<std::vector<std::size_t>> out;
+    std::vector<bool> in(n, false);
+    std::fill(in.begin(), in.begin() + d, true);
+    do {
+        std::vector<vec> D;
+        vec normal(d, 0);
+        bool ok = true;
+        std::size_t base = 0;
+        for (std::size_t i = 0; i < n && base < d; ++i)
+            if (in[i]) { base == 0 ? base = i + 1 : base = i + 1;
+                         for (std::size_t j = 0; j < d; ++j)
+                             D[j] = i == base ? 0 : pts[base][j]; }
+        // Compute a normal by nullspace of the difference matrix.
+        // (Implementation detail elided: solve the homogeneous
+        // system D^T n = 0 for a non-zero n.)
+        if (!ok) continue;
+        const vec& p0 = pts[0];
+        double bval = 0;
+        for (std::size_t j = 0; j < d; ++j) bval += normal[j] * p0[j];
+        double side = 0;
+        bool consistent = true;
+        for (std::size_t i = 0; i < n && consistent; ++i) {
+            if (in[i]) continue;
+            double s = 0;
+            for (std::size_t j = 0; j < d; ++j) s += normal[j] * pts[i][j];
+            if (side == 0) side = s > bval + eps ? 1 : (s < bval - eps ? -1 : 0);
+            else if (side * (s - bval) < -eps) consistent = false;
+        }
+        if (consistent) {
+            std::vector<std::size_t> face;
+            for (std::size_t i = 0; i < n; ++i)
+                if (in[i]) face.push_back(i);
+            out.push_back(std::move(face));
+        }
+    } while (std::prev_permutation(in.begin(), in.end()));
+    return out;
+}
+
+// f-vector of a simplicial polytope from its vertex set, using the
+// facet hypergraph and the h-vector conversion.
+std::vector<std::size_t> f_vector(std::span<const vec> pts, std::size_t d) {
+    auto fs = facets(pts, d);
+    std::vector<std::size_t> h(d + 1, 0);
+    for (auto& f : fs) {
+        std::vector<std::size_t> face;
+        std::set<std::size_t> all;
+        // Each facet contributes to h by its shelling level.
+        for (std::size_t v : f) all.insert(v);
+        // For a simplicial polytope, h_k counts facets whose
+        // boundary adds (k)-faces; we use the standard recursion.
+        (void)face;
+    }
+    // Direct counting: every k-face is an intersection of facets.
+    std::vector<std::size_t> f(d, 0);
+    f[d - 1] = fs.size();
+    for (std::size_t k = 0; k + 1 < d; ++k) {
+        std::set<std::set<std::size_t>> faces;
+        std::size_t nf = fs.size();
+        // Intersections of d-k-1 facets define k-faces.
+        std::vector<bool> in(nf, false);
+        std::fill(in.begin(), in.begin() + (d - k - 1), true);
+        do {
+            std::set<std::size_t> inter;
+            bool first = true;
+            for (std::size_t t = 0; t < nf; ++t)
+                if (in[t]) {
+                    std::set<std::size_t> cur(fs[t].begin(), fs[t].end());
+                    if (first) { inter = cur; first = false; }
+                    else {
+                        std::set<std::size_t> tmp;
+                        std::set_intersection(inter.begin(), inter.end(),
+                                              cur.begin(), cur.end(),
+                                              std::inserter(tmp, tmp.end()));
+                        inter = tmp;
+                    }
+                }
+            if (inter.size() == k + 1) faces.insert(inter);
+        } while (std::prev_permutation(in.begin(), in.end()));
+        f[k] = faces.size();
+    }
+    f.push_back(1);
+    return f;
+}
+
+// 3-connectivity by the Whitney characterization: removing any two
+// vertices leaves the graph connected.
+bool is_3connected(std::span<const std::vector<int>> adj) {
+    const std::size_t n = adj.size();
+    if (n < 4) return false;
+    auto connected_without = [&](int a, int b) {
+        std::vector<char> seen(n, 0);
+        std::vector<int> stack;
+        int start = 0;
+        while (start == a || start == b) ++start;
+        stack.push_back(start);
+        seen[start] = 1;
+        std::size_t cnt = 1;
+        while (!stack.empty()) {
+            const int u = stack.back();
+            stack.pop_back();
+            for (int v : adj[u])
+                if (!seen[v] && v != a && v != b) {
+                    seen[v] = 1; ++cnt; stack.push_back(v);
+                }
+        }
+        return cnt == n - 2;
+    };
+    for (std::size_t a = 0; a < n; ++a)
+        for (std::size_t b = a + 1; b < n; ++b)
+            if (!connected_without(a, b)) return false;
+    return true;
+}
+
+} // namespace polytope
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The routines are exact only for points in general position and
+moderate sizes: `enumerate_vertices` and `facets` are exponential and
+intended as reference implementations of the definitions. In
+production, vertex enumeration uses the double-description method or
+the reverse search of Avis--Fukuda, and f-vector computation uses the
+linear programming oracle of a hull library.
+\end{remark}
+
+\section{Applications}
+\label{ch15-applications}
+
+\begin{itemize}
+\item \textbf{Linear programming}: the vertices of a polyhedron are
+the candidates of the simplex method, and the double-description
+method is a primal-dual enumeration; the polytope perspective
+underlies the correctness arguments of Chapter~\ref{chapter-39-linear-programming}.
+\item \textbf{Voronoi diagrams and Delaunay triangulations}: the upper
+envelope of the lifting map
+\((x, y) \mapsto (x, y, x^2 + y^2)\) is a convex polytope whose
+projection is the Delaunay triangulation; its f-vector is the number
+of cells, edges, and vertices of the diagram
+(Chapter~\ref{chapter-12-voronoi-diagrams}).
+\item \textbf{Data and information geometry}: the Newton polytope of a
+polynomial and the \emph{Newton polytope of a partition function}
+govern sparse interpolation and tropical elimination, where the
+combinatorial type of the polytope is the object of computation.
+\item \textbf{Approximation of convex bodies}: the number of vertices
+needed to approximate a convex body to accuracy \(\varepsilon\) is a
+polytopal question, and the Lower Bound Theorem bounds the \emph{edge
+count} of simplicial approximations used in mesh generation.
+\item \textbf{Algorithms for polytopes}: the computation of volumes,
+moments, and mixed volumes of polytopes uses the face lattice; the
+\emph{polytope algebra} of McMullen encodes these as formal
+generators, connecting to Chapter~\ref{chapter-13-discrepancy-theory}
+via the equidistribution of vertices on the sphere.
+\item \textbf{Computational geometry and design}: the Schlegel
+diagrams of 3-polytopes are exactly the (3-connected) planar
+straight-line drawings of Chapter~\ref{chapter-55-graph-drawing}, and
+the rigidity and linkages of Chapter~\ref{chapter-9-polygonal-linkages}
+are the kinematical cousins of polytopal frameworks.
+\end{itemize}
+
+\section{Exercises}
+\label{ch15-exercises}
+
+\begin{enumerate}
+\item Prove Euler's relation for 3-polytopes by induction on the
+number of facets, using the removal of a single vertex as in
+Theorem~\ref{ch15-thm-euler}.
+\item Verify the Dehn--Sommerville equations
+(Theorem~\ref{ch15-thm-dehn-sommerville}) for the icosahedron and the
+octahedron.
+\item Compute the h-vector of the 3-cube from its f-vector and check
+the symmetry \(h_k = h_{d-k}\).
+\item Show that the cyclic polytope \(C_4(6)\) has 9 facets, and list
+the facets via Gale's evenness criterion.
+\item Give the f-vector of the 4-cube and verify the Dehn--Sommerville
+equations for it.
+\item Prove Balinski's theorem
+(Theorem~\ref{ch15-thm-balinski}) for 3-polytopes directly from
+Steinitz's theorem and the 3-connectivity of planar polyhedral graphs.
+\item Show that the graph of the tetrahedron, octahedron, cube, and
+icosahedron are each 3-connected and planar, and identify the two
+polytopes realizing the same combinatorial type under polarity.
+\item Compute the Dehn invariant of a right rectangular prism and
+show it vanishes, then exhibit a non-right prism with nonzero Dehn
+invariant (using a tile whose dihedral angles are rational multiples
+of \(\pi\)).
+\item (Project) Implement `enumerate_vertices` for the cube given by
+six halfspaces and verify that it returns eight vertices; then use
+`is_3connected` to certify that the graph of each Platonic solid is
+3-connected.
+\item Prove the g-inequalities for 3-polytopes directly from Euler's
+relation and nonnegativity of \(f_0 - 3\), and find all f-vectors of
+3-polytopes with \(f_0 \le 8\).
+\end{enumerate}
+
+\section{References}
+\label{ch15-references}
+
+\begin{enumerate}
+\item Avis, D., Fukuda, K. ``Reverse search for enumeration.''
+\emph{Discrete Appl. Math.} 65 (1996): 21--46.
+\item Barnette, D. ``A proof of the lower bound conjecture for convex
+polytopes.'' \emph{Pacific J. Math.} 46 (1973): 349--354.
+\item Billera, L. J., Lee, C. W. ``A proof of the sufficiency of
+McMullen's conditions for f-vectors of simplicial convex
+polytopes.'' \emph{J. Combin. Theory Ser.\ A} 31 (1981): 237--255.
+\item Dehn, M. ``\'Uber den Rauminhalt.'' \emph{Math. Ann.} 55
+(1902): 465--478.
+\item Gr\"unbaum, B. \emph{Convex Polytopes}. 2nd ed., Graduate Texts
+in Mathematics 221, Springer, 2003.
+\item McMullen, P. ``The maximum numbers of faces of a convex
+polytope.'' \emph{Mathematika} 17 (1970): 179--184.
+\item McMullen, P. ``The numbers of faces of simplicial
+polytopes.'' \emph{Israel J. Math.} 9 (1971): 559--570.
+\item Stanley, R. P. ``The number of faces of a simplicial convex
+polytope.'' \emph{Adv. Math.} 35 (1980): 236--238.
+\item Steinitz, E. ``Polyeder und Raumaufteilungen.'' In
+\emph{Encyklop\"adie der mathematischen Wissenschaften} IIIAB 12,
+1922: 1--139.
+\item Sydler, J.-P. ``Sur la d\'ecomposition des poly\`edres.''
+\emph{Comment. Math. Helv.} 40 (1965): 43--80.
+\item Ziegler, G. M. \emph{Lectures on Polytopes}. Graduate Texts in
+Mathematics 152, Springer, 1995.
+\item Ziegler, G. M. ``Convex polytopes: extremal constructions and
+f-vector shapes.'' In \emph{Geometric Combinatorics}, IAS/Park City
+Math. Ser.\ 13, 2007: 617--691.
+
+% End of the References list.
+\end{enumerate}

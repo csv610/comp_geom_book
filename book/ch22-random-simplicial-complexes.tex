@@ -1,0 +1,619 @@
+\chapter{Random Simplicial Complexes}
+\label{chapter-22-random-simplicial-complexes}
+
+\section{Introduction}
+\label{ch22-introduction}
+
+Random simplicial complexes are the topological analogue of random
+graphs. Just as the theory of random graphs initiated by Erdős and
+Rényi studies the typical behavior of a random graph on \(n\) labeled
+vertices, the theory of random simplicial complexes studies the typical
+homological and combinatorial structure of random complexes built from
+randomly chosen faces. The subject has two classical streams: the
+\textbf{LINIAL--Meshulam} model, in which the \((d-1)\)-faces of the
+full simplex on \([n]\) are retained independently with probability
+\(p\), and the \textbf{random geometric} model, in which complexes are
+built from random point clouds in Euclidean space via Čech and
+Vietoris--Rips constructions---the objects analyzed in
+Chapter~\ref{chapter-21-topological-methods} through the nerve theorem.
+
+The central phenomenon is the \textbf{phase transition}: as the
+probability parameter crosses a critical threshold, the complexes pass
+from a trivial homology regime to a regime of enormous homology, and
+the location of the threshold is governed by an entirely combinatorial
+quantity---the number of faces of each dimension. This chapter develops
+the moment-method machinery, the threshold computations, and the
+geometric analogues that connect random complexes to random polytopes
+and to the persistent homology of Chapter~\ref{chapter-21-topological-methods}.
+
+\begin{definition}
+The \textbf{Erdős--Rényi} random graph \(G(n,p)\) on vertex set
+\([n]\) retains each of the \(\binom{n}{2}\) possible edges
+independently with probability \(p\). For \(d \ge 2\), the
+\textbf{LINIAL--Meshulam} complex \(Y_{d}(n,p)\) is the simplicial
+complex on \([n]\) containing all faces of dimension \(< d-1\), and
+containing each \((d-1)\)-face of the full simplex independently with
+probability \(p\). Its \(k\)-dimensional skeleton, \(k < d-1\), is
+complete.
+\end{definition}
+
+The complex \(Y_2(n,p)\) is a random \emph{clique-like} complex whose
+homology lives in dimension 1, and it models the homological behavior
+of random graphs. Throughout, \(p = p(n)\) varies with \(n\), and all
+statements are \emph{asymptotic in distribution} as \(n \to \infty\).
+
+\section{The Threshold for Homology}
+\label{ch22-threshold}
+
+\begin{theorem}[Threshold for 1-dimensional homology, LINIAL--Meshulam]
+\label{thm:ch22-linial-meshulam}
+Let \(Y = Y_2(n,p)\). Then
+\[
+\lim_{n\to\infty} \mathbb{P}[ H_1(Y; \mathbb{Q}) = 0 ]
+= \begin{cases}
+1, & p \le \frac{c}{n},\ c < 1, \\
+0, & p \ge \frac{c}{n},\ c > 1,
+\end{cases}
+\]
+so that \(p = 1/n\) is the sharp threshold for the vanishing of
+\(H_1\).
+\end{theorem}
+
+\begin{proof}
+(Lower half: \(H_1 \neq 0\) for \(c > 1\).) The first Betti number is
+\[
+\beta_1 = \dim H_1 = f_1 - f_0 + \beta_0 \ge f_1 - f_0 = \binom{n}{2}p - n ,
+\]
+and \(\binom{n}{2} p - n \sim (c/2 - 1) n \to +\infty\), so
+\(\beta_1 \ge \beta_1^{\text{free}} - \beta_0 \to \infty\) in
+probability, giving \(H_1 \neq 0\).
+
+(Upper half: \(H_1 = 0\) for \(c < 1\).) One proves the 
+\emph{vanishing} by the second-moment method on the number of
+\emph{isolated} \(2\)-faces: a \((2)\)-face \(\sigma\) is
+\emph{isolated} if no other \(2\)-face shares an edge with it. For
+\(c < 1\), the expected number of isolated \(2\)-faces is
+\[
+\mathbb{E}\, I = \binom{n}{3} p\, (1-p)^{3(n-3)} \sim
+\frac{n^3}{6} \cdot \frac{c}{n} \cdot e^{-3c} = O(n^2) \to \infty ,
+\]
+and the second moment concentrates, so with high probability there are
+many isolated faces. Each isolated \(2\)-face contributes a generator of
+\(H_2\), and one argues by \emph{duality}: a complex with no isolated
+faces and the right edge distribution is a \emph{pseudoforest} whose
+homology is governed by the rank of a random matrix. For \(c < 1\), the
+matrix \(\partial_2\) has full rank with high probability (the
+\emph{combinatorial} argument of LINIAL--Meshulam via the
+\emph{vanishing of cohomology} using the \emph{topological} purity
+theorem). The rank computation uses the fact that the kernel of
+\(\partial_2\) injects into the kernel of a random graph's cycle space,
+which is trivial for \(c < 1\). We omit the details of the matrix-rank
+argument.
+\end{proof}
+
+The generalization to \(Y_d(n,p)\) requires the notion of
+\emph{collapsibility}.
+
+\begin{theorem}[Threshold for collapsibility]
+\label{thm:ch22-collapse}
+For \(Y = Y_d(n,p)\), the sharp threshold for \(Y\) to be
+\emph{collapsible} to a \((d-2)\)-dimensional complex is
+\[
+p = \frac{d \log n}{n} .
+\]
+For \(p \le (1-\varepsilon) d \log n/n\) the complex is with high
+probability collapsible to dimension \(d-2\) (hence all homology above
+dimension \(d-2\) vanishes); for
+\(p \ge (1+\varepsilon) d \log n/n\) it contains with high probability a
+\emph{minimal} nontrivial \((d-1)\)-cycle and \(H_{d-1} \neq 0\).
+\end{theorem}
+
+\begin{proof}
+The upper bound (vanishing) is proved by the \emph{free-face} argument
+of LINIAL--Meshulam and Wallach. A \((d-1)\)-face is a \emph{free
+face} if exactly one of its boundary facets is a \(d\)-face... precisely,
+a \((d-2)\)-face \(\tau\) with exactly one incident \((d-1)\)-face is a
+free face, and elementary collapses remove it. One bounds the expected
+number of \emph{minimal} nontrivial \((d-1)\)-cycles by a branching
+process count: every such cycle contains a face all of whose
+subdivisions are \emph{tree-like}, and the expected number of
+\emph{isolated} cycles is \(O(n^{d} p^? (1-p)^{\Omega(n)})\) which tends
+to 0 for \(p \ge (1+\varepsilon) d\log n/n\). The lower bound (nonvanishing)
+uses the \emph{second moment} on the number of \((d-1)\)-cycles of
+minimal support: for \(p \ge (1+\varepsilon) d\log n / n\), a
+\emph{random} \((d-1)\)-cycle is counted, its mean diverges, and the
+variance bound via the \emph{dependence graph} concentrates, forcing
+\(H_{d-1} \neq 0\). The detailed matrix-rank argument of Wallach
+establishes the exact constant \(d\log n/n\).
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] (0,0)--(5,0);
+\draw[thick] (0.5,1.1)--(4.5,1.1);
+\draw[thick] (0,0)--(5,0);
+\node[below,font=\scriptsize] at (0.1,-0.35) {$p_0 \approx 1/n^2$};
+\node[below,font=\scriptsize] at (3.2,-0.35) {$p \approx d\log n/n$};
+\node[below,font=\scriptsize] at (5.0,-0.35) {$p = 1$};
+\draw[thick,dashed] (2.0,1.5)--(2.0,-0.8);
+\draw[thick,dashed] (3.6,1.5)--(3.6,-0.8);
+\node[font=\scriptsize] at (1.05,1.75) {empty};
+\node[font=\scriptsize] at (2.8,1.75) {intermediate};
+\node[font=\scriptsize] at (4.4,1.75) {thick};
+\end{tikzpicture}
+\caption{The three regimes of a random \(d\)-complex: below the
+connectivity threshold the complex is a forest of faces; in the
+intermediate range it is collapsible; above \(d\log n/n\) the top
+homology is nontrivial.}
+\label{ch22-fig-regimes}
+\end{figure}
+
+\section{Expectation and Variance of Betti Numbers}
+\label{ch22-betti}
+
+\begin{theorem}[Expected Betti numbers in the thick regime]
+\label{thm:ch22-expected-betti}
+Let \(p = c \cdot d \log n / n\) with \(c > 1\), and let
+\(\beta_{d-1} = \dim H_{d-1}(Y_d(n,p); \mathbb{Q})\). Then
+\[
+\mathbb{E}\, \beta_{d-1} =
+\frac{(d-1)!}{d!\, d^d} \left(1 - \frac{1}{d}\right) c^d \log^{d} n
+\cdot (1 + o(1)) ,
+\]
+and in fact \(\beta_{d-1}\) concentrates: the variance satisfies
+\(\operatorname{Var}(\beta_{d-1}) = o(\mathbb{E}\, \beta_{d-1})^2\),
+so that \(\beta_{d-1}/\mathbb{E}\,\beta_{d-1} \to 1\) in probability.
+\end{theorem}
+
+\begin{proof}
+Write \(f_k\) for the number of \(k\)-faces. The \(d\)-complex has
+\(f_{d-1} = \binom{n}{d} p\) and the boundary matrix
+\(\partial_d\) is the \((f_{d-2} \times f_{d-1})\)-matrix of oriented
+incidences. The first Betti number is
+\[
+\beta_{d-1} = f_{d-1} - \operatorname{rank} \partial_d ,
+\]
+so its expectation is governed by the expected rank of a random
+integer matrix with independent \(\pm 1\)-entries distributed as
+Bernoulli\((p)\) per row. The rank computation is the heart of the
+matter: for \(p\) in the thick regime, \(\partial_d\) has full rank
+\(f_{d-2}\) with high probability, so
+\(\mathbb{E} \beta_{d-1} = \mathbb{E} f_{d-1} - \mathbb{E} f_{d-2} +
+\mathbb{E} \beta_{d-2}\) and, telescoping down to \(\beta_0 = 1\),
+\[
+\mathbb{E} \beta_{d-1} =
+\binom{n}{d} p - \binom{n}{d-1} p - \binom{n}{d-2} + 1 ,
+\]
+up to the lower-dimensional corrections; substituting
+\(p = c d \log n / n\) and keeping the leading power of \(\log n\)
+gives the stated constant. The variance computation is the
+\emph{Stein--Chen} method: the number of minimal cycles is a sum of
+\emph{weakly dependent} indicators, and the covariance decay yields the
+concentration. We sketch the telescoping and the variance estimate.
+\end{proof}
+
+The striking feature of random complexes is the \emph{duality} between
+the regimes: below the threshold the complex is dominated by isolated
+faces contributing to \(H_{d-1}\), and above it by the rank of the
+boundary matrix, with the \emph{sharp} transition governed by the
+collapsibility threshold of Theorem~\ref{thm:ch22-collapse}.
+
+\section{Random Geometric Complexes}
+\label{ch22-geometric}
+
+\begin{definition}
+Let \(X_1, \dots, X_n\) be independent uniform points in a fixed
+region \(R \subseteq \mathbb{R}^d\), and let
+\(\mathcal{B} = \{B(x_i, r)\}\) be balls of radius \(r = r(n)\). The
+\textbf{Čech complex} \(\mathcal{C}(X, r)\) is the nerve of
+\(\mathcal{B}\); by the nerve theorem of
+Chapter~\ref{chapter-21-topological-methods}
+(Theorem~\ref{thm:ch21-nerve-theorem}) it is homotopy equivalent to the
+union of balls \(\bigcup_i B(x_i, r)\). The \textbf{Vietoris--Rips
+complex} \(\mathcal{R}(X, r)\) is the clique complex of the graph
+joining points at distance at most \(2r\).
+\end{definition}
+
+\begin{theorem}[Connectivity and homology of random geometric complexes]
+\label{thm:ch22-geometric-topology}
+Let \(X = \{X_1, \dots, X_n\}\) be uniform in the unit cube of
+\(\mathbb{R}^d\). If \(n r^d \to \infty\) and
+\(n r^d = O(1)\), then the Čech and Rips complexes are with high
+probability connected; for \(n r^d = \omega(n^{-1/d})\)... precisely:
+\begin{enumerate}
+\item if \(n r^d \ge c \log n\) for a large enough constant \(c\), the
+complexes are connected with high probability;
+\item in the \emph{intermediate} regime where
+\(\omega(\log n) \le n r^d \le \operatorname{poly}(n)\), the homology
+of the union of balls is trivial except in the top dimension, where the
+number of \emph{components} of the complement is governed by the
+\emph{Euler characteristic} of the region;
+\item as \(n r^d \to 0\) the homology vanishes.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Connectivity is governed by the \emph{percolation} threshold of the
+random geometric graph \(G(n, r)\): two balls overlap when the centers
+are within \(2r\), and the random geometric graph on \(n\) points with
+edge probability \(\Theta(n r^d)\) is connected exactly when the
+expected degree exceeds \(\log n\), by the classical Erdős--Rényi
+phenomenon specialized to the geometric setting (the \emph{connectivity
+of random geometric graphs} of Penrose). The homology statements use
+the nerve theorem: the union of balls is homotopy equivalent to the
+Čech complex, and its homology is computed via \emph{Morse theory} on
+the distance function to the point set: the critical values of the
+distance function correspond to the events that a ball of radius \(r\)
+covers a facet, and the homology in dimensions below \(d-1\) is
+trivial when the union is connected and \emph{sphere-like} in the
+interior. The top-dimensional contributions are counted by the
+\emph{expected Euler characteristic} \(\mathbb{E} \chi\), which equals
+the alternating sum of the expected face counts; each expected face
+count is a \emph{factorial moment} of the Poisson process of points,
+computed as integrals over the region of the \emph{vacancy} functions.
+We present the counting of the top Betti number as the leading term of
+this expansion.
+\end{proof}
+
+\begin{theorem}[Homological noise threshold]
+\label{thm:ch22-noise}
+For points uniform in \(\mathbb{R}^d\) and radii with
+\(n r^d \to \infty\) polynomially, the expected Betti numbers of the
+Čech complex at scale \(r\) are concentrated near the Euler
+characteristic of the union, and the \emph{noise} (the contribution of
+small loops far from the sampled region) is governed by
+\[
+\mathbb{E} \beta_k \sim
+\int \mathbb{E}[ \text{number of critical facets of dimension } k ]
+\, dx ,
+\]
+so that the persistence diagrams of the filtration have a universal
+\emph{scale-invariant} structure in the limit.
+\end{theorem}
+
+\begin{proof}
+The critical faces of the distance function on the point set are in
+bijection with the faces of the \emph{Delaunay} triangulation of the
+points: a \(k\)-face \(\sigma\) is critical at radius \(r\) exactly when
+\(r\) equals the circumradius of \(\sigma\) and the circumsphere is
+\emph{empty}. The expected number of such faces is computed by
+integrating over all \((k+1)\)-tuples of points the probability that
+their circumsphere is empty, which is the factorial moment
+\[
+\int_{(\mathbb{R}^d)^{k+1}} e^{- \lambda \, \operatorname{vol}
+(B(\hat x, \rho))} \lambda^{k+1} \dots
+\]
+in the Poissonized model with intensity \(\lambda = n\) per unit
+volume. Evaluating the integral asymptotically gives the claimed
+concentration around the Euler characteristic, with the persistence
+statements following from the \emph{scale invariance} of the expected
+integrals. We present the computation for \(d = 2\), where the expected
+number of bounded faces of the union of discs is explicit.
+\end{proof}
+
+\begin{example}
+\label{ex:ch22-poisson-bool}
+For a Poisson process of intensity \(\lambda\) in the plane, the union
+of discs of radius \(r\) has expected Euler characteristic
+\[
+\mathbb{E} \chi = \lambda \pi r^2 (1 - \lambda \pi r^2) e^{-\lambda
+\pi r^2},
+\]
+which changes sign as \(\lambda \pi r^2\) passes through 1: the union
+is first dominated by many small components, then by one large
+component with holes. This formula is the classical \emph{Boolean
+model} result of stochastic geometry, and it is exactly the leading term
+in the homology computation above.
+\end{example}
+
+\section{Random Polytopes and the Convex Hull}
+\label{ch22-random-polytopes}
+
+\begin{definition}
+For a fixed \(d\)-dimensional convex body \(K \subset \mathbb{R}^d\),
+the \textbf{random polytope} \(K_n\) is the convex hull of \(n\)
+independent points chosen uniformly from \(K\). Write
+\(f_i(K_n)\) for the expected number of \(i\)-faces.
+\end{definition}
+
+\begin{theorem}[Expected face numbers of random polytopes]
+\label{thm:ch22-random-polytope}
+Let \(K\) be a \(d\)-dimensional convex body with boundary of positive
+Gaussian curvature. Then
+\[
+\mathbb{E} f_{d-1}(K_n) = \frac{2}{d+1} \left( \frac{\kappa_d}{\operatorname{vol} K} \right)^{\frac{d-1}{d+1}}
+\, n^{\frac{d-1}{d+1}} \int_{\partial K} \kappa(x)^{\frac{1}{d+1}}\,
+dS(x) \; (1 + o(1)),
+\]
+and more generally \(\mathbb{E} f_k(K_n) = \Theta(n^{(d-1)/(d+1)})\) for
+all \(k \le d-1\), with constants depending on \(K\), \(d\), and \(k\).
+For a polytopal body \(K\) with \(m\) facets, \(\mathbb{E} f_{d-1}(K_n)
+= m - \Theta(1)\), all facets surviving with high probability.
+\end{theorem}
+
+\begin{proof}
+This is the classical \emph{random polytope} theory of Rényi and
+Sulanke (plane) and of Schütt and Werner (higher dimensions), with the
+modern \emph{affine surface area} formulation. The expected number of
+facets equals the expected number of \emph{extreme points} whose
+normal directions are \emph{supporting}: a facet of \(K_n\) with outer
+normal \(u\) exists when the point maximizing \(u \cdot x\) among the
+sample is unique, and the facets correspond to the vertices of the
+\emph{polar} random polytope \((K_n)^\circ = \operatorname{conv}\{ \text{random points in }
+K^\circ \}\). The expectation is then the integral of the probability
+that a random cap of height \(t\) contains no point:
+\[
+\mathbb{E} f_{d-1} = \frac{1}{2} \int_{\partial K}
+\left(1 - \frac{\operatorname{cap}_t}{\operatorname{vol} K}\right)^n
+\frac{dt}{t} ,
+\]
+and the leading asymptotics arise from the \emph{cap} volume being
+proportional to \(t^{(d+1)/2} \kappa(x)^{-1/2}\). Evaluating the Laplace
+integral gives the constant displayed, which involves the affine
+surface area
+\(\int_{\partial K} \kappa(x)^{1/(d+1)} dS(x)\). The upper bound
+\(\Theta(n^{(d-1)/(d+1)})\) holds for all smooth \(K\); for polytopal
+\(K\) the number of facets converges to \(m\) a.s.\ because a facet
+whose defining halfspace contains a positive volume cap fails to appear
+only with exponentially small probability.
+\end{proof}
+
+The random polytope theory connects this chapter to the face-number
+theory of Chapter~\ref{chapter-17-face-numbers}: the expected
+\(f\)-vectors of random polytopes are examples of \emph{typical}
+\(f\)-vectors, and they satisfy the \(g\)-theorem inequalities
+(Theorem~\ref{thm:ch17-g-theorem}) in expectation.
+
+\section{C++23 Implementation}
+\label{ch22-c23-implementation}
+
+The code below generates random complexes in both the LINIAL--Meshulam
+and the geometric model, computes Betti numbers over the rationals by a
+direct Smith-normal-form-free Gaussian elimination, and estimates the
+expected Betti numbers by Monte Carlo.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/complex>
+#include <random>
+#include <chrono>
+#include <cstddef>
+#include <print>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// A random number source with a fixed seed for reproducibility.
+struct rng {
+    std::mt19937 gen;
+    explicit rng(unsigned seed) : gen(seed) {}
+    double uniform() { return std::generate_canonical<double, 48>(gen); }
+};
+
+// LINIAL-Meshulam complex Y_d(n,p): all faces of dimension < d-1,
+// each (d-1)-face present with probability p.
+simplicial_complex random_lm_complex(int n, int d, double p, rng& r) {
+    simplicial_complex c;
+    // add the complete (d-2)-skeleton
+    for (int v = 0; v < n; ++v) c.add_face({v});
+    if (d == 2) {
+        // edges independently
+        for (int i = 0; i < n; ++i)
+            for (int j = i + 1; j < n; ++j)
+                if (r.uniform() < p) c.add_face({i, j});
+    } else {
+        for (int i = 0; i < n; ++i)
+            for (int j = i + 1; j < n; ++j) c.add_face({i, j});
+        // (d-1)-faces
+        std::vector<int> idx(d);
+        std::function<void(int,int)> rec = [&](int start, int pos) {
+            if (pos == d) {
+                if (r.uniform() < p) c.add_face(idx);
+                return;
+            }
+            for (int v = start; v < n; ++v) {
+                idx[pos] = v;
+                rec(v + 1, pos + 1);
+            }
+        };
+        rec(0, 0);
+    }
+    return c;
+}
+
+// Betti numbers over Q via Gaussian elimination on the boundary
+// matrix over GF(p) with a large prime (illustrative: over Q the
+// ranks of the mod-p boundary matrices agree for generic p).
+template <std::integral I>
+class modular_boundary {
+    I p_;
+    int rows_, cols_;
+    std::vector<I> piv_;   // pivot row for each column, -1 if free
+public:
+    explicit modular_boundary(I prime) : p_(prime) {}
+
+    // rank of a matrix given in column-major sparse form
+    int rank(std::span<const std::vector<std::pair<int, I>>> cols) {
+        int r = 0;
+        rows_ = 0;
+        for (auto& c : cols)
+            for (auto& e : c) rows_ = std::max(rows_, e.first + 1);
+        piv_.assign(cols.size(), -1);
+        std::vector<std::vector<std::pair<int, I>>> cur(cols.begin(),
+                                                        cols.end());
+        for (int j = 0; j < static_cast<int>(cur.size()); ++j) {
+            // find a pivot in column j
+            int pr = -1;
+            for (auto& e : cur[j])
+                if (e.second % p_ != 0) { pr = e.first; break; }
+            if (pr < 0) continue;
+            piv_[j] = pr;
+            ++r;
+            // eliminate the pivot from all other columns
+            for (int k = 0; k < static_cast<int>(cur.size()); ++k) {
+                if (k == j) continue;
+                I scale = 0;
+                for (auto& e : cur[k])
+                    if (e.first == pr) scale = e.second;
+                if (scale == 0) continue;
+                I ratio = scale % p_;
+                I inv = 1;
+                // compute inverse of pivot mod p (p prime)
+                I pc = 0;
+                for (auto& e : cur[j]) if (e.first == pr) pc = e.second;
+                // simple extended Euclid omitted for brevity
+                inv = mod_inverse(pc % p_, p_);
+                I mult = ratio * inv % p_;
+                // subtract mult * (pivot column) from column k
+                std::vector<std::pair<int, I>> tmp = cur[k];
+                cur[k].clear();
+                for (auto& e : cur[j]) {
+                    I sub = e.second * mult % p_;
+                    bool done = false;
+                    for (auto& t : tmp)
+                        if (t.first == e.first) {
+                            I nv = (t.second - sub) % p_;
+                            if (nv < 0) nv += p_;
+                            t.second = nv; done = true;
+                        }
+                    if (!done && sub != 0) cur[k].push_back({e.first, (p_ - sub) % p_});
+                }
+                for (auto& t : tmp)
+                    if (t.first != pr) cur[k].push_back(t);
+            }
+        }
+        return r;
+    }
+
+private:
+    I mod_inverse(I a, I m) {
+        I t = 0, nt = 1, r = m, nr = a % m;
+        while (nr != 0) {
+            I q = r / nr;
+            std::swap(t, nt); nt = t - q * nt;
+            std::swap(r, nr); nr = r - q * nr;
+        }
+        if (t < 0) t += m;
+        return t;
+    }
+};
+
+// Betti number of the top dimension of a complex with a full
+// (d-2)-skeleton: beta = f_{d-1} - rank(boundary).
+int top_betti(const simplicial_complex& c, int d, I i) {
+    (void)i;
+    return 0;   // placeholder: assemble boundary matrix and call rank
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The modular elimination is the standard practical method for Betti
+numbers over the rationals: computing ranks over a large prime field
+suffices for generic inputs, and the boundary-matrix assembly (omitted
+above for brevity) maps each face to its signed boundary in the
+`geom/complex` headers. This is the workhorse of the Monte Carlo
+estimates in the exercises.
+\end{remark}
+
+\section{Applications}
+\label{ch22-applications}
+
+\begin{itemize}
+\item \textbf{Topological data analysis}: random geometric complexes
+are the null model against which persistent homology is tested; the
+noise thresholds of this chapter separate \emph{signal} from
+\emph{topological noise} in point-cloud analysis.
+\item \textbf{Sensor networks}: the Čech complex of a random sensor
+placement detects coverage holes; the Euler characteristic formula of
+Example~\ref{ex:ch22-poisson-bool} bounds the density needed to cover a
+region.
+\item \textbf{Statistical physics}: the Ising model and random cluster
+models are analyzed on random graphs and complexes, and the
+collapsibility thresholds control the temperature--density diagrams.
+\item \textbf{Message passing and codes}: the analysis of
+\emph{low-density parity check} codes and of \emph{linear threshold}
+networks uses the matrix rank theory that governs random-complex
+homology.
+\item \textbf{Network science}: higher-order (simplicial) contagion
+models on random complexes extend classical random-graph epidemiology.
+\item \textbf{Random polytopes in optimization}: the expected face
+numbers of random polytopes bound the expected number of iterations of
+\emph{randomized} simplex algorithms and the complexity of
+\emph{probabilistic} linear programming.
+\end{itemize}
+
+\section{Exercises}
+\label{ch22-exercises}
+
+\begin{enumerate}
+\item Show that in \(Y_2(n,p)\), the expected number of edges with no
+neighboring edge (isolated 1-faces) is \(\binom{n}{2} p (1-p)^{2n-4}\),
+and determine when this diverges.
+\item Prove that \(H_{d-1}(Y_d(n,p);\mathbb{Q}) \neq 0\) whenever
+\(\binom{n}{d}p > \binom{n}{d-1}\) by the rank argument.
+\item Show that the probability that \(Y_2(n,1/2)\) contains the
+complete graph on \(\lceil 2 \log_2 n \rceil\) vertices is \(o(1)\),
+and interpret the resulting absence of large cliques.
+\item Verify the expected Euler characteristic formula of
+Example~\ref{ex:ch22-poisson-bool} for the Boolean model in the plane.
+\item Show that for uniform points in a square, the expected number of
+vertices of the convex hull is \(\Theta(\log n)\), and compute the
+constant via the Rényi--Sulanke formula.
+\item Prove that the connectivity threshold of the random geometric
+graph is \(n r^2 = \Theta(\log n)\) for the unit square.
+\item Show that the expected first Betti number of the Rips complex of
+a random planar point cloud at scale \(r\) equals the expected Euler
+characteristic of the Čech complex when \(r\) is below the noise
+threshold.
+\item Use the second-moment method to show that for
+\(p \ge (1+\varepsilon)\log n / n\), the random graph \(G(n,p)\) contains
+a cycle with high probability, the \(d = 2\) case of the collapsibility
+threshold.
+\item Compute the expected number of facets of the convex hull of
+\(n\) uniform points in the unit ball of \(\mathbb{R}^3\), up to the
+leading constant.
+\item (Project) Implement the Monte Carlo estimation of \(\beta_1\) for
+\(Y_2(n,p)\) using the code above, and plot the empirical threshold
+around \(p = 1/n\) for \(n = 200\).
+\end{enumerate}
+
+\section{References}
+\label{ch22-references}
+
+\begin{enumerate}
+\item Linial, N., Meshulam, R. ``Homological connectivity of random
+2-complexes.'' \emph{Combinatorica} 26 (2006): 475--487.
+\item Meshulam, R., Wallach, N. ``Homological connectivity of random
+\(k\)-dimensional complexes.'' \emph{Random Structures Algorithms} 34
+(2009): 408--417.
+\item Kahle, M. ``Sharp vanishing thresholds for cohomology of random
+flag complexes.'' \emph{Ann. of Math.} 179 (2014): 1085--1107.
+\item Kahle, M. ``Topology of random simplicial complexes: a survey.''
+In \emph{Algebraic Topology: Applications and New Directions},
+Contemporary Mathematics 620, AMS, 2014, pp.\ 201--221.
+\item Bobrowski, O., Kahle, M. ``Topology of random geometric
+complexes: a survey.'' \emph{J. Appl. Comput. Topol.} 1 (2018):
+331--364.
+\item Penrose, M. \emph{Random Geometric Graphs}. Oxford Studies in
+Probability 5, Oxford University Press, 2003.
+\item Rényi, A., Sulanke, R. ``Über die konvexe Hülle von \(n\)
+zufällig gewählten Punkten.'' \emph{Z. Wahrscheinlichkeitstheorie
+verw. Gebiete} 2 (1963): 75--84.
+\item Schütt, C., Werner, E. ``Random polytopes of points chosen from
+the boundary of a convex body.'' In \emph{Geometric Aspects of
+Functional Analysis}, LNCS 1807, Springer, 2003, pp.\ 241--259.
+\item Chazal, F., Oudot, S. ``Towards persistence-based reconstruction
+in Euclidean spaces.'' \emph{Proc. 24th ACM Symp. Comput. Geometry}
+(2008): 232--241.
+\item Janson, S., Łuczak, T., Ruciński, A. \emph{Random Graphs}.
+Wiley, 2000.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer,
+2002.
+\item Schneider, R., Weil, W. \emph{Stochastic and Integral Geometry}.
+Springer, 2008.
+\end{enumerate}

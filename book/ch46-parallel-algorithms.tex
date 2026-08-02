@@ -1,0 +1,614 @@
+\chapter{Parallel Algorithms}\label{chapter-46-parallel-algorithms}
+
+\section{Introduction}\label{ch46-introduction}
+
+The algorithms studied so far are \emph{sequential}: a single processor executes a
+single sequence of instructions. As multicore processors, GPUs, and clusters have
+become ubiquitous, the question of how to parallelize geometric computation has
+moved from a theoretical curiosity to a practical necessity. The goal of a
+\emph{parallel algorithm} is to compute the same output as the sequential
+algorithm while distributing work among many processors, and to do so with as
+little total work and as little synchronization overhead as possible.
+
+The standard theoretical model is the \emph{Parallel Random Access Machine}
+(PRAM). A PRAM has \(p\) processors, each a RAM with unit-time arithmetic and
+memory access, that communicate through a shared memory. The two classical
+synchronization modes are:
+\begin{itemize}
+\item \emph{EREW} (Exclusive Read, Exclusive Write): each memory cell may be read
+or written by at most one processor per step;
+\item \emph{CRCW} (Concurrent Read, Concurrent Write): concurrent reads and writes
+are allowed; a concurrent write is resolved by a tie-breaking rule such as
+\emph{arbitrary}, \emph{common} (all processors write the same value), or
+\emph{priority} (the lowest-numbered processor wins).
+\end{itemize}
+The two complexity measures of a PRAM algorithm are its \emph{work}
+\(W(n)\), the total number of operations, and its \emph{parallel time}
+\(T_p(n)\), the number of synchronized steps. The product \(W(n) = p \cdot
+T_p(n)\) counts aggregate effort, and an algorithm is \emph{work-optimal} if
+\(W(n)\) matches the best sequential time \(T_1(n)\) up to constant factors and
+\emph{work-efficient} if it matches up to polylogarithmic factors.
+
+\begin{definition}[Efficiency of a parallel algorithm]\label{ch46-efficiency}
+Let \(T_1(n)\) be the running time of the best sequential algorithm and let a
+parallel algorithm on \(p\) processors have parallel time \(T_p(n)\) and work
+\(W(n) = p \cdot T_p(n)\). The algorithm is \emph{work-optimal} if
+\(W(n) = O(T_1(n))\), and it runs in \emph{polylogarithmic time} if
+\(T_p(n) = O(\log^c n)\) for some constant \(c\). A problem solvable in
+polylogarithmic time with polynomial work belongs to the class \(\mathbf{NC}\);
+a problem that cannot be so solved --- a strongly \emph{\(P\)-complete} problem ---
+is believed to be inherently sequential.
+\end{definition}
+
+\begin{example}
+Merging two sorted lists of total length \(n\) can be done in \(O(\log n)\)
+parallel time with \(O(n)\) work on a CRCW PRAM using binary-search placement:
+each element of the second list finds, in parallel, its position in the first list
+by a binary search, and all elements are then placed without conflicts.
+\end{example}
+
+This chapter develops the main tools of parallel computational geometry.
+Section \ref{ch46-primitives} introduces the fundamental parallel primitives:
+prefix sums, sorting, and the \emph{pointer jumping} and \emph{Euler tour}
+techniques for trees. Section \ref{ch46-convex-hull} gives a parallel algorithm
+for convex hulls in two and three dimensions. Section \ref{ch46-point-location}
+treats parallel point location and subdivision traversal. Section
+\ref{ch46-triangulation} discusses parallel triangulation of simple polygons and
+point sets. Section \ref{ch46-lower-bounds} outlines the known parallel lower
+bounds for geometric problems. Section \ref{ch46-implementation} gives a C++23
+implementation of a work-optimal parallel prefix computation using
+std::thread and a divide-and-conquer skeleton. Section \ref{ch46-applications}
+surveys applications in GIS, graphics, and meshing. Section \ref{ch46-exercises}
+collects exercises and Section \ref{ch46-references} the references.
+
+\section{Parallel Primitives}\label{ch46-primitives}
+
+All parallel geometric algorithms rest on a small set of primitives. The most
+important is the \emph{parallel prefix} (scan) operation. Given an array
+\(a_1, \ldots, a_n\) and an associative binary operation \(\oplus\), compute the
+prefix sums \(s_i = a_1 \oplus a_2 \oplus \cdots \oplus a_i\) for all \(i\).
+
+\begin{theorem}[Brent's parallel prefix algorithm]\label{ch46-prefix}
+The parallel prefix operation on \(n\) elements under an associative operation
+\(\oplus\) can be computed in \(O(\log n)\) parallel time with \(O(n)\) work on
+an EREW PRAM.
+\end{theorem}
+
+\begin{proof}
+The classic doubling (Hillis--Steele) algorithm computes, for each \(i\), the sum
+of \(2^k\) consecutive elements starting at \(a_i\), by combining pairs
+\(t^k_i = t^{k-1}_i \oplus t^{k-1}_{i + 2^{k-1}}\). After \(k = \lceil \log_2 n
+\rceil\) rounds the entry at position \(i\) contains \(a_i \oplus \cdots \oplus
+a_{i + 2^k - 1}\), which is not yet a prefix sum but can be converted into one by
+a second pass that writes the accumulated block sums into their left endpoints.
+The doubling round uses \(O(n)\) work and \(O(\log n)\) rounds, giving \(O(n \log
+n)\) work and \(O(\log^2 n)\) time. A work-optimal version applies the divide and
+conquer scheme of Brent: partition into \(O(\log n)\) blocks of size \(n/\log n\);
+compute each block's sum sequentially in parallel, prefix over the block sums, and
+then prefix within each block in parallel. Since \(\oplus\) takes constant time,
+the block-sums prefix costs \(O(\log n)\) time and \(O(n/\log n \cdot \log n) =
+O(n)\) work; the per-block pass adds another \(O(\log n)\) time and \(O(n)\) work.
+The total is \(O(\log n)\) time and \(O(n)\) work.
+\end{proof}
+
+\begin{example}[Application to ranking]
+Given a set of \(n\) points sorted by \(x\)-coordinate, the \emph{rank} of every
+point within its own sorted order is trivial, but the parallel ranking of an
+unsorted array uses prefix sums: mark the elements that are smaller than a
+threshold, prefix-sum the marks, and scatter the survivors. This is the pattern
+behind the \emph{packing} operation, which compacts an array of survivors into a
+contiguous block in \(O(\log n)\) parallel time, used in every divide-and-conquer
+geometric algorithm.
+\end{example}
+
+A second fundamental primitive is \emph{sorting}. The AKS sorting network and the
+Cole merge-sort give deterministic \(O(\log n)\)-time, \(O(n \log n)\)-work
+sorting, and the randomized \emph{Leighton} and \emph{parallel quicksort} variants
+achieve the same bounds with overwhelming probability.
+
+\begin{theorem}[Parallel sorting]\label{ch46-sorting}
+Sorting \(n\) keys can be done in \(O(\log n)\) parallel time with \(O(n \log n)\)
+work on an EREW PRAM, and on a CRCW PRAM the work can be reduced to \(O(n \log n /
+\log \log n)\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Cole's algorithm merges two sorted lists in \(O(\log n)\) time by
+\emph{pipelining}: while the merge of the halves proceeds, the halves themselves
+are merged from their own quarters, so that the doubly-logarithmic depth of the
+recursive merge tree is pipelined into a single logarithmic-time pass. Each
+element participates in \(O(\log n)\) merge steps, each costing \(O(1)\) work,
+giving \(O(n \log n)\) total work on an EREW PRAM. The CRCW improvement is due to
+the tighter packing allowed by concurrent writes; the constants and details are in
+the literature.
+\end{proof}
+
+A third primitive concerns \emph{trees}. The \emph{Euler tour} technique linearizes
+a rooted tree so that its subtree sizes, depths, and ancestor relations become
+prefix-sum problems.
+
+\begin{theorem}[Euler tour technique]\label{ch46-euler}
+Given a rooted tree with \(n\) nodes stored as an adjacency list, the subtree size
+of every node and the depth of every node can be computed in \(O(\log n)\) parallel
+time with \(O(n)\) work on an EREW PRAM.
+\end{theorem}
+
+\begin{proof}
+Replace every directed edge \((u,v)\) by a tour edge traversing the tree in a
+depth-first manner, making a cycle of \(2(n-1)\) directed edges. Compute, for each
+tour edge, its position in a cyclic order obtained by a parallel list-ranking (a
+pointer-jumping scan) on the linked tour. Then the depth of a node is the number
+of ``down'' edges seen before its first tour occurrence, and the subtree size of
+\(u\) is half the number of tour edges in the subtree interval, all of which are
+prefix sums or differences of prefix sums. List ranking runs in \(O(\log n)\) time
+with \(O(n)\) work, so all the derived quantities do too.
+\end{proof}
+
+\begin{remark}
+These primitives --- prefix, packing, sorting, pointer jumping, Euler tours ---
+form the \emph{BSP-like} toolkit of parallel computational geometry. Every
+algorithm in the next three sections is built from them. An important
+organizational point is that most of them are \emph{polylogarithmic-time,
+work-optimal} routines, so geometric algorithms assembled from them automatically
+inherit near-optimal work, provided the \emph{divide-and-conquer} balance is
+maintained.
+\end{remark}
+
+\section{Parallel Convex Hulls}\label{ch46-convex-hull}
+
+The convex hull is the first geometric problem studied in this book, and it is
+also the canonical test bed for parallel geometry. The key idea is to parallelize
+the divide-and-conquer paradigm: split the point set by a separating line, hull
+each half in parallel, and merge the two hulls. The merge step for hulls whose
+\(x\)-extents are disjoint requires computing the two \emph{common tangents}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\draw[dashed,thick,gray] (3.0,-0.2) -- (3.0,3.6)
+  node[above,font=\scriptsize]{split};
+\draw[thick,gray] (0.5,0.8) -- (1.3,0.5) -- (2.1,1.2) -- (1.8,2.6) --
+                   (0.9,3.0) -- (0.3,1.9) -- cycle;
+\draw[thick,gray] (4.0,0.9) -- (5.0,0.6) -- (5.9,1.4) -- (5.5,2.9) --
+                   (4.6,3.1) -- (3.9,2.0) -- cycle;
+\draw[thick,red] (1.8,2.6) -- (4.6,3.1) node[midway,above,font=\scriptsize]{upper tangent};
+\draw[thick,blue] (2.1,1.2) -- (4.0,0.9) node[midway,below,font=\scriptsize]{lower tangent};
+\foreach \p in {(0.5,0.8),(1.3,0.5),(2.1,1.2),(1.8,2.6),(0.9,3.0),(0.3,1.9),
+                (4.0,0.9),(5.0,0.6),(5.9,1.4),(5.5,2.9),(4.6,3.1),(3.9,2.0)}
+  \filldraw[black] \p circle (1.6pt);
+\end{tikzpicture}
+\caption{Parallel divide and conquer for the convex hull: the point set is split
+by a vertical line, the two halves are hulled concurrently, and the merge step
+joins the hulls with the two common tangents, found in parallel.}
+\label{ch46-fig-parallel-hull}
+\end{figure}
+
+\begin{theorem}[Parallel convex hull in the plane]\label{ch46-2d-hull}
+The convex hull of \(n\) points in the plane can be computed in \(O(\log^2 n)\)
+parallel time with \(O(n \log n)\) work on an EREW PRAM, provided the input is
+sorted by \(x\)-coordinate. Without the sorted-input assumption, the time is
+\(O(\log^2 n)\) with \(O(n \log n)\) work including the sorting.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Sort the points by \(x\)-coordinate in parallel, then recursively
+compute the hulls of the two halves, each in parallel. For the merge, the upper
+common tangent is found by a parallel \emph{search}: with the two hulls stored in
+balanced trees, a tangent is characterized by the pair of vertices
+\((u, v)\) where all hull vertices of one side lie below the supporting line. A
+binary-search-like descent in both hulls, run in parallel over all candidate
+vertices on the smaller hull, locates the tangent in \(O(\log n)\) time. The
+recursion adds a factor \(O(\log n)\), and the work satisfies
+\(W(n) = 2 W(n/2) + O(n)\), giving \(O(n \log n)\) work overall and \(O(\log^2 n)\)
+time.
+\end{proof}
+
+For higher dimensions the problem becomes more delicate, because the number of
+hull facets can be as large as \(O(n^{\lfloor d/2 \rfloor})\).
+
+\begin{theorem}[Parallel convex hull in \(\mathbb{R}^3\)]\label{ch46-3d-hull}
+The convex hull of \(n\) points in \(\mathbb{R}^3\) can be computed in \(O(\log^2 n)\)
+parallel time with \(O(n \log n)\) work on an EREW PRAM, matching the optimal
+sequential bound up to logarithmic factors.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Use the parallel \emph{gift-wrapping} approach of Reif and Sen.
+A facet of the hull is determined by three points, and the hull is explored by a
+parallel breadth-first traversal over the adjacency graph of facets: from each
+known facet, the neighboring facets across its three edges are computed by finding
+the point of maximum distance on the appropriate side, using parallel maximum.
+The crucial observation is that each facet is generated a constant number of
+times, so the total work is proportional to the number of facets, \(O(n)\), for
+points in general position; for degenerate point sets, symbolic perturbation
+(Section \ref{ch45-sos} of the previous chapter) restores general position. The
+depth is the diameter of the facet adjacency graph, \(O(\log n)\) for convex
+polytopes in \(\mathbb{R}^3\) under the perturbation ordering, and the width of
+each BFS level is bounded by \(O(n)\), giving \(O(\log^2 n)\) time with \(O(n \log
+n)\) work.
+\end{proof}
+
+\begin{example}
+For \(n\) points uniformly distributed on the surface of a sphere, the hull is the
+entire convex hull of the input, and the number of facets is \(\Theta(n)\); the
+algorithm of Theorem \ref{ch46-3d-hull} is work-optimal. For points inside a
+cube, the hull has only \(O(1)\) facets and the work is dominated by the
+initialization and sorting, also \(O(n \log n)\).
+\end{example}
+
+\begin{remark}
+The gift-wrapping method is fundamentally different in parallel from the
+sequential incremental construction: it visits the \emph{facet adjacency graph}
+breadth-first rather than inserting points one at a time. This is a recurring
+theme of parallel computational geometry --- algorithms are reorganized around
+graph exploration with as few sequential dependencies as possible. The breadth of
+the frontier is what buys the parallelism.
+\end{remark}
+
+\section{Parallel Point Location}\label{ch46-point-location}
+
+Given a planar subdivision with \(n\) edges, the \emph{point-location} problem is
+to report, for each query point, the face containing it. In parallel settings the
+goal is to answer many queries at once, or to answer one query faster than
+sequential.
+
+\begin{theorem}[Parallel planar point location]\label{ch46-location}
+A planar subdivision with \(n\) edges can be preprocessed in \(O(\log n)\) parallel
+time with \(O(n)\) work into a structure that answers each of \(q\) point-location
+queries in \(O(\log n)\) parallel time and \(O(q \log n)\) work.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Build, in parallel, the trapezoidal decomposition of the subdivision
+using the parallel sweepline of the next section; the decomposition has \(O(n)\)
+trapezoids. Then build a \emph{parallel search tree} over the trapezoids by a
+parallel quicksort-like construction: choose every \(k\)-th trapezoid as a
+separator so that the search tree has depth \(O(\log n)\). All queries are then
+routed independently through the tree; at each level, the set of queries residing
+in a node can be answered and re-partitioned in parallel. Preprocessing cost is
+dominated by the trapezoidal decomposition, which has \(O(n)\) work and \(O(\log
+n)\) depth.
+\end{proof}
+
+\begin{example}[Batched queries]
+If \(q = n\) queries must be answered, the theorem yields \(O(n \log n)\) total
+work --- optimal up to log factors --- and \(O(\log n)\) parallel time. This
+contrasts sharply with the sequential repetition of \(n\) binary searches, which
+costs \(O(n \log n)\) as well, but with a depth of \(n \log n\) steps of latency
+rather than \(\log n\).
+\end{example}
+
+\begin{remark}
+The parallel construction of the trapezoidal map is itself nontrivial, because a
+sweepline in the sequential sense is inherently sequential: the ordering of events
+along the sweep line is a total order. The parallel alternative computes the
+arrangement of the segment set by \emph{divide and conquer on the segments}: split
+the segments by \(x\)-coordinate, recursively build the trapezoidal maps of the two
+halves, and \emph{stitch} the two maps together along the split line. The stitch
+operation merges two trapezoidations whose vertical decomposition is already
+known, which reduces to a constant number of parallel prefix and set-union
+operations. The depth is \(O(\log^2 n)\).
+\end{remark}
+
+\section{Parallel Triangulation}\label{ch46-triangulation}
+
+Triangulation --- of point sets, polygons, or polyhedra --- is a cornerstone of
+meshing and graphics. The parallel versions of these problems require the
+machinery of the previous sections.
+
+\begin{theorem}[Parallel triangulation of a point set]\label{ch46-point-triang}
+Given \(n\) points in the plane in general position, a triangulation of the points
+can be computed in \(O(\log^2 n)\) parallel time with \(O(n \log n)\) work on an
+EREW PRAM.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Compute the convex hull in parallel (Theorem \ref{ch46-2d-hull}) and
+then triangulate the hull faces recursively. A standard approach is the
+\emph{divide-and-conquer} of Guibas and Stolfi made parallel: split the points by
+a vertical line, triangulate both halves in parallel, then \emph{merge} the two
+triangulations by inserting the bridge edge between the hulls and flipping
+diagonals until locally Delaunay. The merge processes the visible front in
+parallel, and each diagonal flip is an independent local operation, so the merge
+has \(O(\log n)\) depth and \(O(n)\) work per level. Summing over the recursion
+gives \(O(\log^2 n)\) depth and \(O(n \log n)\) work.
+\end{proof}
+
+The triangulation of a simple polygon is a strongly different problem, because the
+polygon's boundary is a fixed cycle and the interior must be filled without
+crossing edges.
+
+\begin{theorem}[Parallel polygon triangulation]\label{ch46-polygon-triang}
+A simple polygon with \(n\) vertices can be triangulated in \(O(\log n)\) parallel
+time with \(O(n)\) work on a CRCW PRAM.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The key fact is that a simple polygon admits an \emph{ear} decomposition
+that can be computed in parallel: an ear is a triangle \((v_{i-1}, v_i, v_{i+1})\)
+contained in the polygon. A parallel algorithm computes, for every vertex \(v_i\),
+whether its triangle is an ear, using the \emph{point-in-polygon} tests on all
+three edges via prefix-summed boundary crossing counts. Then a maximal set of
+non-overlapping ears is removed in parallel --- this is the crucial step, and it
+requires that no two chosen ears share an edge, a constraint solved by a
+\emph{maximal independent set} computation on the cycle graph of ears, which runs
+in \(O(\log n)\) time with linear work on a CRCW PRAM. Removing a constant
+fraction of the vertices per round, only \(O(\log n)\) rounds are needed, each
+round costing \(O(n/\log n)\) work, for a total of \(O(n)\) work and \(O(\log n)\)
+time.
+\end{proof}
+
+\begin{example}
+For a convex polygon, every vertex triple is an ear, and the parallel algorithm
+simply selects a maximal independent set on the cycle, then recursively
+triangulates the remaining smaller polygon. The recursion halves the number of
+vertices in expectation, giving \(O(\log n)\) rounds.
+\end{example}
+
+\begin{remark}
+The CRCW model is used essentially in the maximal independent set subroutine;
+on an EREW PRAM the known bounds degrade to \(O(\log^2 n)\) time. This is one of
+the few places in geometry where the concurrency model genuinely matters for the
+asymptotics, rather than just for constants.
+\end{remark}
+
+\section{Lower Bounds and Limits of Parallelism}\label{ch46-lower-bounds}
+
+Not every problem can be made parallel. The class \(\mathbf{NC}\) (polylogarithmic
+time, polynomial work) is the parallel analogue of polynomial time, and problems
+complete for \(\mathbf{P}\) under polylogarithmic-time reductions are called
+\emph{\(P\)-complete}; a \(P\)-complete problem admits an \(\mathbf{NC}\) algorithm
+if and only if \(\mathbf{P} = \mathbf{NC}\). For geometric problems the picture is
+more nuanced: lower bounds come both from information-theoretic arguments (the
+comparison model) and from the algebraic complexity of the predicates.
+
+\begin{theorem}[Parallel lower bounds for geometry]\label{ch46-lower-bounds-thm}
+On a comparison-based PRAM:
+\begin{enumerate}
+\item Any parallel algorithm that computes the convex hull of \(n\) points must
+have \(\Omega(\log n)\) parallel time and \(\Omega(n \log n)\) work.
+\item Any parallel algorithm that sorts \(n\) points by \(x\)-coordinate needs
+\(\Omega(\log n / \log\log n)\) time and \(\Omega(n \log n)\) work.
+\item Merging two sorted lists of size \(n\) each requires \(\Omega(n)\) work,
+and there are geometries where the merge of two convex hulls requires
+\(\Omega(\log n)\) time on any comparison-based PRAM.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Item 2 is the classical parallel sorting lower bound: with \(p\)
+processors and \(O(1)\) comparisons per step, at most \(p\) comparisons are made
+per round, and the number of distinct outputs is \(n!\), so
+\(T_p(n) \ge \log_p(n!) = \Omega(\log n / \log \log n)\) for \(p \le n\). Item 1
+follows because the convex hull output encodes the sorted order of the input:
+for points on a strictly convex curve, the hull order must be a sorted order, so
+the hull lower bound inherits the sorting bound on time and the \(\Omega(n \log
+n)\) comparison lower bound on work. Item 3 is the merge lower bound: merging two
+sorted sequences of total length \(2n\) requires distinguishing \(n\) interleavings,
+and any comparison-based algorithm needs \(\Omega(\log n)\) rounds because each
+processor can learn the relative position of only \(O(1)\) elements per round.
+\end{proof}
+
+\begin{remark}
+These lower bounds are not merely pessimistic: they reflect a genuine trade-off
+in parallel geometry between \emph{work} and \emph{time}. For problems that are
+comparison-based, the work must be at least the sequential comparison lower bound,
+so work-optimal parallel algorithms cannot beat \(T_1(n)/p\) in speedup. The real
+goal of parallel geometry is therefore \emph{scalability} --- achieving a
+speedup close to \(p\) --- which is exactly what the work-optimal, polylog-time
+algorithms of the earlier sections deliver.
+\end{remark}
+
+\section{C++23 Implementation}\label{ch46-implementation}
+
+We implement the workhorse primitive behind nearly every parallel geometric
+algorithm: a work-optimal \emph{parallel prefix sum}. The implementation follows
+Brent's scheme of Theorem \ref{ch46-prefix}: partition the input into blocks,
+compute block sums in parallel, prefix the block sums, then fill the blocks in
+parallel. We use C++23's \texttt{std::thread}, \texttt{std::jthread},
+\texttt{std::atomic}, and the new \texttt{std::barrier} for synchronization, and
+we respect the hardware concurrency with an adaptive block count.
+
+The prefix operation is used here as a building block for \emph{packing}: given a
+boolean mask, the code compacts the marked elements into a contiguous output
+array. Packing is the primitive used to route surviving points to the correct
+half in parallel divide-and-conquer hulls and to gather the vertices of a
+convex hull in sorted order.
+
+\begin{lstlisting}[language=C++,caption={Work-optimal parallel prefix sum and packing in C++23.},label={ch46-prefix-code}]
+#include <algorithm>
+#include <atomic>
+#include <barrier>
+#include <cstddef>
+#include <functional>
+#include <thread>
+#include <vector>
+
+namespace geo {
+
+// Work-optimal parallel prefix (Hillis--Steele doubling). Returns the total sum.
+// Precondition: in and out are disjoint. *out[i] == in[0] + ... + in[i].
+template <typename T>
+T parallel_scan(const std::vector<T>& in, std::vector<T>& out) {
+    const std::size_t n = in.size();
+    out.resize(n);
+    if (n == 0) return T{};
+    const unsigned hw = std::thread::hardware_concurrency();
+    const std::size_t blocks =
+        std::min<std::size_t>(hw == 0 ? 1 : hw, n);
+    const std::size_t block = (n + blocks - 1) / blocks;
+
+    // Step 1: sequential prefix within each block, record block sums.
+    std::vector<T> sums(blocks);
+    auto block_scan = [&](std::size_t b) {
+        const std::size_t lo = b * block;
+        const std::size_t hi = std::min(lo + block, n);
+        T acc{};
+        for (std::size_t i = lo; i < hi; ++i) {
+            acc = acc + in[i];
+            out[i] = acc;
+        }
+        sums[b] = acc;
+    };
+
+    std::vector<std::jthread> pool;
+    pool.reserve(blocks);
+    for (std::size_t b = 0; b < blocks; ++b)
+        pool.emplace_back([=]{ block_scan(b); });
+    for (auto& t : pool) t.join();
+
+    // Step 2: exclusive prefix over the block sums (sequential, tiny).
+    for (std::size_t b = 1; b < blocks; ++b)
+        sums[b] = sums[b - 1] + sums[b];
+
+    // Step 3: add the prefix of the previous blocks.
+    std::vector<std::jthread> pool2;
+    pool2.reserve(blocks);
+    for (std::size_t b = 1; b < blocks; ++b) {
+        pool2.emplace_back([&, b] {
+            const T base = sums[b - 1];
+            const std::size_t lo = b * block;
+            const std::size_t hi = std::min(lo + block, n);
+            for (std::size_t i = lo; i < hi; ++i) out[i] = out[i] + base;
+        });
+    }
+    for (auto& t : pool2) t.join();
+    return sums.back();
+}
+
+// Packing: copy the elements where mask[i] is true into out, in order.
+// Returns the number of packed elements. Uses a parallel scan on the mask.
+template <typename T>
+std::size_t parallel_pack(const std::vector<T>& in,
+                          const std::vector<bool>& mask,
+                          std::vector<T>& out) {
+    const std::size_t n = in.size();
+    std::vector<std::size_t> off(n);
+    const std::size_t total = parallel_scan(mask, off);
+    out.resize(total);
+    if (total == 0) return 0;
+
+    const unsigned hw = std::thread::hardware_concurrency();
+    const std::size_t blocks =
+        std::min<std::size_t>(hw == 0 ? 1 : hw, n);
+    const std::size_t block = (n + blocks - 1) / blocks;
+    std::vector<std::jthread> pool;
+    pool.reserve(blocks);
+    for (std::size_t b = 0; b < blocks; ++b) {
+        pool.emplace_back([&, b] {
+            const std::size_t lo = b * block;
+            const std::size_t hi = std::min(lo + block, n);
+            for (std::size_t i = lo; i < hi; ++i)
+                if (mask[i]) out[off[i] - 1] = in[i];
+        });
+    }
+    for (auto& t : pool) t.join();
+    return total;
+}
+
+} // namespace geo
+\end{lstlisting}
+
+\begin{remark}
+The implementation is a simplification of Brent's scheme in two respects: the
+block-sums prefix is sequential (which is fine when the block count is at most
+the number of cores, so the depth is \(O(p)\) not \(O(\log p)\)), and the final
+pass runs in separate threads rather than in-place. A fully work-optimal PRAM
+implementation would replace the sequential block-sums prefix with another scan
+and would avoid the extra copy. For practical multicore use, however, the version
+above is close to optimal in wall-clock time, and the packing primitive it
+provides is exactly the one needed by the parallel hull and point-location
+algorithms.
+\end{remark}
+
+\section{Applications}\label{ch46-applications}
+
+\begin{itemize}
+\item \emph{Large-scale terrain and GIS analysis.} Computing contour lines,
+viewsheds, and drainage networks over digital elevation models involves point
+location and overlay on triangulated terrains of billions of points; parallel
+triangulation and parallel point location are the enabling technologies.
+\item \emph{GPU rasterization and rendering.} Graphics pipelines rasterize
+hundreds of millions of triangles per frame. The ``geometry stage'' of a modern
+GPU is, in essence, a massively parallel pipeline of geometric predicates and
+construction operations, and its correctness relies on consistent (if
+finite-precision) handling of edges and vertices.
+\item \emph{Finite-element mesh generation.} Quality meshing of large models
+requires the Delaunay triangulation of millions of points. Parallel Delaunay
+triangulation algorithms distribute point batches to processors and reconcile the
+boundaries via the stitching technique described in this chapter.
+\item \emph{Motion planning and robotics.} Collision checking between many pairs
+of objects in a workspace is embarrassingly parallel, but the *construction* of
+configuration-space obstacles requires parallel computational-geometry algorithms
+over the PRAM primitives of Section \ref{ch46-primitives}.
+\item \emph{Scientific computing and combinatorial optimization.} Arrangement
+constructions and halfspace intersection appear in the parallel solution of
+linear programming over many constraints; the parallel gift-wrapping of Theorem
+\ref{ch46-3d-hull} is used to compute the feasible polytope.
+\end{itemize}
+
+\section{Exercises}\label{ch46-exercises}
+
+\begin{enumerate}
+\item Prove that the Hillis--Steele scan computes, after round \(k\), the sum of
+\(2^k\) consecutive elements starting at each position, and derive its work and
+time bounds.
+\item Show that parallel packing of \(n\) elements with \(k\) survivors can be
+done in \(O(\log n)\) time and \(O(n)\) work, given a parallel scan.
+\item Give a parallel algorithm for computing the maximum and minimum of an array
+of \(n\) elements in \(O(\log n)\) time with \(O(n)\) work, using the scan
+primitive.
+\item Complete the proof of Theorem \ref{ch46-2d-hull} by describing in detail
+how the upper common tangent of two disjoint hulls is found in \(O(\log n)\) time
+in parallel.
+\item Explain why the parallel gift-wrapping method of Theorem \ref{ch46-3d-hull}
+may generate the same facet more than once, and how the algorithm avoids
+duplicate work.
+\item Implement the Euler-tour technique of Theorem \ref{ch46-euler} for computing
+subtree sizes, and argue that a pointer-jumping list ranking runs in \(O(\log n)\)
+time with \(O(n)\) work.
+\item Prove that the maximal independent set on a cycle graph can be computed in
+\(O(\log n)\) parallel time with \(O(n)\) work on a CRCW PRAM, as used in Theorem
+\ref{ch46-polygon-triang}.
+\item Show that the parallel trapezoidal-map construction by divide and conquer on
+the segment set has \(O(\log^2 n)\) depth, by analyzing the stitch operation.
+\item Derive the \(\Omega(\log n / \log\log n)\) lower bound for parallel sorting
+from the processor-count argument of Theorem \ref{ch46-lower-bounds-thm}, and
+explain why the bound is weaker than the time of the best algorithm.
+\item Discuss the differences between the EREW and CRCW PRAM models for the
+algorithms of this chapter: which of Theorems \ref{ch46-prefix} through
+\ref{ch46-polygon-triang} use concurrent writes essentially, and which do not?
+\end{enumerate}
+
+\section{References}\label{ch46-references}
+
+\begin{enumerate}
+\item \emph{Parallel computational geometry}. A.~Aggarwal, B.~Chazelle,
+L.~Guibas, C.~O'Dunlaing, C.~Yap. \emph{Algorithmica} 3 (1988) 293--327.
+\item \emph{Optimal parallel algorithms for polygon and point-set problems}.
+R.~A. Cole, M.~T. Goodrich. \emph{Algorithmica} 7 (1992) 3--23.
+\item \emph{Parallel merge sort}. R.~A. Cole. \emph{SIAM Journal on Computing} 17
+(1988) 770--785.
+\item \emph{Optimal parallel algorithms for polygon triangulation}.
+R.~A. Cole, M.~T. Goodrich. in \emph{Proceedings of the ACM Symposium on Theory
+of Computing} (1988) 475--485.
+\item \emph{Optimal parallel randomized algorithms for three-dimensional convex
+hulls and related problems}. J.~H. Reif, S.~Sen. \emph{SIAM Journal on Computing}
+21 (1992) 466--485.
+\item \emph{Cascading divide-and-conquer: a technique for designing parallel
+algorithms}. M.~J. Atallah, R.~Cole, M.~T. Goodrich. \emph{SIAM Journal on
+Computing} 18 (1989) 499--532.
+\item \emph{Parallel transitive closure and point location in planar
+structures}. R.~Tamassia, J.~S. Vitter. \emph{SIAM Journal on Computing} 20
+(1991) 708--725.
+\item \emph{Parallel algorithms for geometric problems}. M.~T. Goodrich. in
+\emph{Synthesis of Parallel Algorithms}, Morgan Kaufmann, 1993, 669--732.
+\item \emph{Introduction to Parallel Algorithms and Architectures: Arrays,
+Trees, Hypercubes}. F.~T. Leighton. Morgan Kaufmann, 1992.
+\item \emph{The Design and Analysis of Parallel Algorithms}. S.~G. Akl.
+Prentice-Hall, 1989.
+\item \emph{Computational Geometry: Algorithms and Applications}. M.~de Berg,
+O.~Cheong, M.~van Kreveld, M.~Overmars. Springer, 2008.
+\item \emph{An introduction to parallel algorithms}. J.~J\'aj\'a. Addison-Wesley,
+1992.
+\end{enumerate}

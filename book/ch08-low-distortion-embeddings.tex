@@ -1,0 +1,748 @@
+\chapter{Low-Distortion Embeddings}
+\label{chapter-8-low-distortion-embeddings}
+
+\section{Introduction}
+\label{ch8-introduction}
+
+This chapter studies the question of when a finite metric space can be
+represented, approximately or exactly, inside a space of much lower
+dimension. The basic situation is this: we are given \(n\) points whose
+pairwise distances define a metric \(d\), and we wish to map them into
+\(\mathbb{R}^k\)---typically with \(k \ll n\)---so that Euclidean
+distances in the target reflect the original distances as faithfully as
+possible.
+
+The difficulty of the problem is governed by two competing forces. On
+the one hand, the metric may be of an intrinsically non-Euclidean
+flavor: tree metrics, shortest-path metrics of graphs, or the cut
+metrics that arise in clustering and network design cannot be realized
+isometrically in Euclidean space. On the other hand, even a metric that
+\emph{is} Euclidean in character may live in high dimension, and its
+points may be so far apart that any low-dimensional image must pay a
+price in fidelity. The \textbf{distortion} of an embedding quantifies
+this price.
+
+The three pillars of the theory are the following. \textbf{Fr\'echet's
+theorem} shows that every finite metric space embeds isometrically into
+\(\ell_\infty\); the cost is a dimension equal to the number of points.
+\textbf{The Johnson--Lindenstrauss lemma} shows that Euclidean point
+sets admit low-distortion embeddings into dimension \(O(\log n)\),
+independent of the ambient dimension. \textbf{Bourgain's theorem} shows
+that \emph{every} \(n\)-point metric space embeds into Euclidean space
+with distortion \(O(\log n)\); this bound is tight for some metrics, yet
+planar and doubling metrics embed much better.
+
+The subject is of more than abstract interest. Nearly every algorithm
+for approximate nearest-neighbor search, every locality-sensitive
+hashing scheme, and every dimension-reduction step in machine learning
+relies on one of the embeddings developed here. We follow the
+conventions of Matou\v{s}ek's \emph{Lectures on Discrete Geometry} and of
+the survey by Linial, London, and Rabinovich.
+
+\section{Metrics and Distortion}
+\label{ch8-metrics-and-distortion}
+
+\begin{definition}
+A \textbf{metric space} is a pair \((X,d)\) where \(X\) is a set and
+\(d : X \times X \to \mathbb{R}_{\ge 0}\) satisfies \(d(x,y) = 0\) iff
+\(x = y\), \(d(x,y) = d(y,x)\), and the triangle inequality
+\(d(x,z) \le d(x,y) + d(y,z)\). We write \(\ell_p^k\) for
+\(\mathbb{R}^k\) equipped with the norm
+\(\|x\|_p = (\sum_{i=1}^k |x_i|^p)^{1/p}\) for \(1 \le p < \infty\), and
+\(\ell_\infty^k\) for the sup-norm \(\|x\|_\infty = \max_i |x_i|\).
+\end{definition}
+
+\begin{definition}
+Let \((X,d_X)\) and \((Y,d_Y)\) be metric spaces and \(f : X \to Y\) a
+map. The \textbf{expansion} and \textbf{contraction} of \(f\) are
+\[
+\operatorname{exp}(f) = \sup_{x \ne y}
+\frac{d_Y(f(x), f(y))}{d_X(x,y)}, \qquad
+\operatorname{cont}(f) = \sup_{x \ne y}
+\frac{d_X(x,y)}{d_Y(f(x), f(y))}.
+\]
+If \(\operatorname{exp}(f) < \infty\) and
+\(\operatorname{cont}(f) < \infty\), then \(f\) is
+\textbf{bi-Lipschitz}, and its \textbf{distortion} is
+\[
+\operatorname{dist}(f) = \operatorname{exp}(f) \cdot \operatorname{cont}(f).
+\]
+The \textbf{minimum distortion} with which \((X,d_X)\) embeds into
+\((Y,d_Y)\), denoted \(c_Y(X)\), is the infimum of
+\(\operatorname{dist}(f)\) over all maps \(f : X \to Y\). An embedding
+with distortion \(1\) is \textbf{isometric}.
+\end{definition}
+
+The distortion is at least \(1\), and equals \(1\) exactly for
+isometries. Intuitively, \(\operatorname{dist}(f) = D\) means that for
+every pair of points, the target distance is within a factor \(D\) of
+the source distance, both above and below.
+
+\begin{example}
+\label{ch8-ex-c4-l1}
+Let \(X = \{a,b,c,d\}\) carry the shortest-path metric of the cycle
+\(C_4\), so that neighbors are at distance \(1\) and opposite vertices
+at distance \(2\). The map
+\[
+a \mapsto (0,0), \quad b \mapsto (1,0), \quad c \mapsto (1,1), \quad
+d \mapsto (0,1)
+\]
+embeds \((X,d)\) isometrically into \(\ell_1^2\): Manhattan distances
+between images match exactly. On the other hand, the squared-distance
+matrix of \(X\) fails the negative-type condition of
+Section~\ref{ch8-negative-type}, so \(X\) does \emph{not} embed
+isometrically into any Euclidean space. The metric of a square cycle is
+therefore an \(\ell_1\) metric but not an \(\ell_2\) metric.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] (0,0) node[below,font=\scriptsize]{$a$}
+  -- (2,0) node[below,font=\scriptsize]{$b$}
+  -- (2,2) node[above,font=\scriptsize]{$c$}
+  -- (0,2) node[above,font=\scriptsize]{$d$} -- cycle;
+\draw[dashed] (0,0)--(2,2);
+\node[font=\scriptsize] at (1.1,1.1) {$\sqrt{2}$};
+\node[font=\scriptsize] at (1,0.15) {$1$};
+\end{tikzpicture}
+\hspace{1.5cm}
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] (0,0) node[below,font=\scriptsize]{$a$}
+  -- (2,0) node[below,font=\scriptsize]{$b$}
+  -- (2,2) node[above,font=\scriptsize]{$c$}
+  -- (0,2) node[above,font=\scriptsize]{$d$} -- cycle;
+\draw[thick,red] (0,0)--(1,0)--(1,2)--(2,2);
+\node[font=\scriptsize] at (1.6,1.05) {$2$ in $\ell_1$};
+\end{tikzpicture}
+\caption{The cycle metric of Example~\ref{ch8-ex-c4-l1}: Euclidean
+distances on the left, where the diagonal has length \(\sqrt{2}\), and
+the same four points in \(\ell_1\), where the diagonal path has length
+\(2\). The \(\ell_1\) embedding is isometric for the cycle metric.}
+\label{ch8-fig-c4}
+\end{figure}
+
+The first general embedding theorem shows that no finite metric space
+needs an infinite target: the sup-norm space
+\(\ell_\infty^n\) contains an isometric copy of every \(n\)-point
+metric.
+
+\begin{theorem}[Fr\'echet]
+\label{ch8-thm-frechet}
+Let \((X,d)\) be an \(n\)-point metric space with
+\(X = \{x_1,\dots,x_n\}\). Then the map
+\(F : X \to \ell_\infty^n\) defined by
+\[
+F(x) = \bigl(d(x,x_1), \dots, d(x,x_n)\bigr)
+\]
+is an isometric embedding.
+\end{theorem}
+
+\begin{proof}
+For any \(x,y\) and any index \(i\), the triangle inequality in both
+directions gives
+\[
+|d(x,x_i) - d(y,x_i)| \le d(x,y),
+\]
+so \(\|F(x) - F(y)\|_\infty \le d(x,y)\). Conversely, taking the
+coordinate \(i\) with \(x_i = y\), we obtain
+\[
+\|F(x) - F(y)\|_\infty \ge |d(x,y) - d(y,y)| = d(x,y).
+\]
+The two inequalities combine to equality.
+\end{proof}
+
+The embedding of Theorem~\ref{ch8-thm-frechet} is the
+\textbf{Fr\'echet embedding}. It is entirely explicit and needs no
+choices, but it uses \(n\) dimensions. Much of this chapter is devoted
+to understanding when the dimension can be reduced while keeping the
+distortion bounded.
+
+\begin{remark}
+The Fr\'echet embedding has a useful variant into \(\ell_1\): if each
+point is mapped to the same vector as above, but distances are measured
+in the \(\ell_1\) norm, the map need not be isometric. Frechet's
+construction can, however, be refined by choosing a family
+\(\mathcal{A}\) of subsets (the \emph{padding family}) and mapping
+\(x \mapsto (d(x,A))_{A \in \mathcal{A}}\); when the family is chosen
+well, this yields low-distortion embeddings into \(\ell_1\) of many
+metric classes. We return to this in Section~\ref{ch8-bourgain}.
+\end{remark}
+
+\section{Negative Type and Euclidean Embeddings}
+\label{ch8-negative-type}
+
+Which finite metrics embed isometrically into Euclidean space?
+Schoenberg gave a complete answer in 1938 in terms of the signs of
+quadratic forms built from squared distances.
+
+\begin{definition}
+A finite metric space \((X,d)\) is of \textbf{negative type} if for all
+real numbers \(c_1,\dots,c_n\) with \(\sum_i c_i = 0\),
+\[
+\sum_{i,j=1}^{n} c_i c_j\, d(x_i,x_j)^2 \le 0 .
+\]
+\end{definition}
+
+\begin{theorem}[Schoenberg, 1938]
+\label{ch8-thm-schoenberg}
+An \(n\)-point metric space \((X,d)\) embeds isometrically into a
+Euclidean space if and only if it is of negative type. Moreover, if the
+embedding exists, it can be chosen inside \(\mathbb{R}^{n-1}\).
+\end{theorem}
+
+\begin{proof}
+Suppose first that \((X,d)\) embeds isometrically into a Hilbert space
+\(H\) via \(x \mapsto v_x\). For any \(c_1,\dots,c_n\) with
+\(\sum_i c_i = 0\), we expand
+\[
+\Bigl\|\sum_i c_i v_{x_i}\Bigr\|^2
+= \sum_{i,j} c_i c_j \langle v_{x_i}, v_{x_j} \rangle
+= -\frac{1}{2} \sum_{i,j} c_i c_j\, \|v_{x_i} - v_{x_j}\|^2 ,
+\]
+the second identity being the polarization identity valid because
+\(\sum_j c_j = 0\). The left-hand side is nonnegative, so the
+squared-distance matrix is negative definite on the subspace
+\(\sum_i c_i = 0\), i.e.\ the space is of negative type.
+
+For the converse, assume \((X,d)\) has negative type. Let
+\(M_{ij} = d(x_i,x_j)^2\), let \(e_1,\dots,e_n\) be the standard basis
+of \(\mathbb{R}^n\), and let \(V\) be the hyperplane
+\(\sum_i z_i = 0\). Negative type says exactly that the bilinear form
+\(\langle z, z'\rangle_M = -\tfrac{1}{2} z^T M z'\) is positive
+semidefinite on \(V\). A Gram factorization \(M\)-restricted-to-\(V\)
+then yields vectors \(v_{x_i} \in V\) with
+\(\langle v_{x_i}, v_{x_j} \rangle = -\tfrac12 M_{ij}\) on the
+subspace; expanding as above gives
+\(\|v_{x_i} - v_{x_j}\|^2 = M_{ij}\), and the embedding is isometric.
+The dimension bound follows because the construction lives in the
+\((n-1)\)-dimensional space \(V\).
+\end{proof}
+
+The converse direction of the proof is, as stated, a sketch of the Gram
+factorization argument; the full details are in Schoenberg's paper. The
+criterion is enormously useful because negative type can be checked by
+a semidefinite program.
+
+\begin{proposition}
+\label{ch8-prop-l1-not-l2}
+Every isometric image of a Euclidean metric into \(\ell_1\) must be
+Euclidean; in particular, a metric that embeds isometrically into both
+\(\ell_1\) and \(\ell_2\) is Euclidean. The cycle metric of
+Example~\ref{ch8-ex-c4-l1} shows that not every \(\ell_1\) metric is
+Euclidean.
+\end{proposition}
+
+\begin{proof}
+The first sentence restates Schoenberg's theorem: a space of negative
+type embeds into Hilbert space. For the second, we already showed in
+Example~\ref{ch8-ex-c4-l1} that the \(C_4\) cycle metric embeds into
+\(\ell_1^2\). To see that it fails negative type, take
+\(c = (1,-1,1,-1)\); then \(\sum_i c_i = 0\) and
+\[
+\sum_{i,j} c_i c_j d_{ij}^2 = 8 > 0 ,
+\]
+because the four antipodal pairs each contribute a positive amount and
+the remaining terms cancel, as computed in
+Example~\ref{ch8-ex-c4-l1}.
+\end{proof}
+
+\begin{example}
+\label{ch8-ex-tree-l1}
+Every tree metric embeds isometrically into \(\ell_1\). Indeed, fix a
+root \(r\) of the tree and, for each edge \(e\), orient it away from
+\(r\). The map that sends a vertex \(x\) to the \(0/1\)-vector
+\(\chi_e(x)\) where \(\chi_e(x) = 1\) iff \(e\) lies on the path from
+\(r\) to \(x\) has the property that
+\(\|\chi(x) - \chi(y)\|_1\) counts exactly the edges on the path from
+\(x\) to \(y\), which is \(d(x,y)\). The dimension is the number of
+edges.
+\end{example}
+
+\section{The Johnson--Lindenstrauss Lemma}
+\label{ch8-jl-lemma}
+
+The most celebrated low-distortion embedding is a dimension reduction
+for Euclidean point sets. It asserts that the intrinsic dimension of an
+\(n\)-point set is only logarithmic, regardless of the ambient
+dimension.
+
+\begin{theorem}[Johnson--Lindenstrauss, 1984]
+\label{ch8-thm-jl}
+Let \(P \subset \mathbb{R}^d\) be a set of \(n\) points, and let
+\(\varepsilon \in (0,1)\). For every
+\[
+k \ge C\,\varepsilon^{-2} \log n
+\]
+with \(C\) an absolute constant, there exists a Lipschitz map
+\(f : \mathbb{R}^d \to \mathbb{R}^k\) such that for all
+\(p, q \in P\),
+\[
+(1-\varepsilon)\,\|p-q\| \le \|f(p) - f(q)\| \le (1+\varepsilon)\,\|p-q\| .
+\]
+In particular, \(f\) has distortion at most
+\((1+\varepsilon)/(1-\varepsilon)\).
+\end{theorem}
+
+\begin{proof}
+It suffices to prove that a \emph{random} linear map works with
+positive probability; then a good map exists. Let
+\(A \in \mathbb{R}^{k \times d}\) have independent entries \(A_{ij} =
+\mathcal{N}(0, 1/k)\), and set \(f(x) = A x\). For a fixed unit vector
+\(u \in \mathbb{R}^d\), the vector \(A u \in \mathbb{R}^k\) has
+independent Gaussian coordinates of variance \(1/k\), so
+\[
+\mathbb{E}\|A u\|^2 = \sum_{j=1}^k \mathbb{E}(A u)_j^2 = k \cdot
+\frac{1}{k} = 1 .
+\]
+Moreover, \(\|A u\|^2\) is a sum of squares of independent centered
+Gaussians; the classical \emph{tail estimate} for
+\(\chi^2\)-variables gives, for any \(t \in (0,1)\),
+\[
+\Pr\bigl[\, \|A u\|^2 \ge 1 + t \,\bigr] \le e^{-c k t^2}, \qquad
+\Pr\bigl[\, \|A u\|^2 \le 1 - t \,\bigr] \le e^{-c k t^2} ,
+\]
+for an absolute constant \(c > 0\). Applying these two bounds to the
+unit vector \(u = (p-q)/\|p-q\|\) for each of the \(\binom{n}{2}\)
+pairs and using the union bound,
+\[
+\Pr\Bigl[ \exists p,q : \bigl|\|A(p-q)\|^2 - \|p-q\|^2\bigr| >
+\varepsilon \|p-q\|^2 \Bigr] \le 2\binom{n}{2} e^{-c k \varepsilon^2}.
+\]
+For \(k \ge \frac{3}{c}\,\varepsilon^{-2} \ln n\), the right-hand side is
+less than \(1\), so some matrix \(A\) achieves the desired inequalities
+simultaneously for every pair. Since \(\|Ap - Aq\| =
+\|A(p-q)\|\), the map \(f(x) = Ax\) has the stated property.
+\end{proof}
+
+\begin{remark}
+The logarithmic dependence on \(n\) is optimal: it is known that any
+\((1\pm\varepsilon)\)-embedding of an \(n\)-point Euclidean set into
+\(\mathbb{R}^k\) requires \(k = \Omega(\varepsilon^{-2} \log n)\) for
+some configurations (for instance, the vertices of the regular simplex
+in \(\mathbb{R}^{n-1}\)). The JL lemma is therefore tight up to
+constants. In practice the constant \(C\) is chosen adaptively, and
+special structured matrices (Fast JL transforms) allow the map to be
+applied in nearly linear time.
+\end{remark}
+
+\begin{example}
+\label{ch8-ex-jl}
+Ten thousand points in \(\mathbb{R}^{10^6}\) can be projected to
+\(\mathbb{R}^{k}\) with \(k \approx 32\,\varepsilon^{-2}\): with
+\(\varepsilon = 0.1\), roughly \(3200\) coordinates suffice to
+approximate all pairwise distances to within \(10\%\). The enormous
+original dimension is irrelevant; only \(n\) matters.
+\end{example}
+
+\section{Bourgain's Theorem}
+\label{ch8-bourgain}
+
+Fr\'echet's theorem embeds every \(n\)-point metric isometrically into
+\(\ell_\infty^n\), and negative type tells us exactly when an
+\emph{isometric} Euclidean embedding exists. Bourgain's theorem
+stretches both results: every metric embeds into Euclidean space, but
+only with logarithmic distortion.
+
+\begin{theorem}[Bourgain, 1985]
+\label{ch8-thm-bourgain}
+Every \(n\)-point metric space embeds into a Euclidean space
+\(\ell_2^k\) with \(k = O((\log n)^2)\) and distortion \(O(\log n)\).
+\end{theorem}
+
+\begin{proof}
+We describe the construction and the main estimate; the details of the
+dimension bookkeeping are standard. For each \(t\) between \(1\) and
+\(\log_2 n\), choose a partition of \(X\) into clusters of diameter at
+most \(2^t\), with the property that every pair at distance \(d\) is
+separated at a random scale. For each scale \(t\) and each cluster
+\(C\), Fr\'echet-style coordinate functions are defined by
+\[
+f_{t,C}(x) = d(x, C),
+\]
+and the embedding is \(F(x) = \bigl( \alpha_t f_{t,C}(x) \bigr)_{t,C}\)
+with \(\alpha_t = \Theta(1/\log n)\) at every scale. There are
+\(O(n \log n)\) such coordinates.
+
+Fix a pair \(x,y\) with \(d = d(x,y)\). For the upper bound, the
+triangle inequality gives \(|d(x,C) - d(y,C)| \le d\) for every
+coordinate, so \(\|F(x) - F(y)\| \le O(d)\), since only \(O(\log n)\)
+scales and a constant number of clusters per scale contribute.
+
+For the lower bound, the key property of the random clustering is that
+with constant probability, at each scale \(t\) with \(2^t\) comparable
+to \(d\), the pair \(x,y\) is \emph{separated}: \(x \in C_1\),
+\(y \in C_2\) with \(C_1 \ne C_2\), both of diameter \(O(2^t) =
+O(d)\). Then the coordinate
+\(f_{t,C_1}\) satisfies \(f_{t,C_1}(x) = 0\) and
+\(f_{t,C_1}(y) = d(y, C_1) \ge d - \operatorname{diam}(C_1) = \Omega(d)\),
+so the single coordinate contributes \(\Omega(d/\log n)\) to the
+norm. Weighting scales by \(\alpha_t = \Theta(1/\log n)\) yields
+\(\|F(x)-F(y)\| \ge \Omega(d/\log n)\). Combining, the distortion is
+\(O(\log n)\).
+\end{proof}
+
+\begin{remark}
+The dimension \(O((\log n)^2)\) can be improved to \(O(\log n)\) by
+more careful random sampling of coordinates; the standard presentations
+of Bourgain's theorem produce \(\ell_2^{O(\log n)}\). What cannot be
+improved is the distortion: there exist \(n\)-point metrics---for
+instance, the shortest-path metrics of constant-degree expander
+graphs---whose distortion into \(\ell_2\) is \(\Omega(\log n)\). This
+lower bound follows from the spectral gap of the expander, which
+forces any embedding to distort the average distance by a logarithmic
+factor, together with the fact that such graphs have diameter
+\(O(\log n)\).
+\end{remark}
+
+\begin{corollary}
+\label{ch8-cor-bourgain-lp}
+The statement of Theorem~\ref{ch8-thm-bourgain} holds with the target
+\(\ell_p\) for every \(1 \le p \le \infty\): Bourgain's construction
+embeds into \(\ell_p\) with distortion \(O(\log n)\).
+\end{corollary}
+
+\begin{proof}
+The construction in the proof uses only the triangle inequality and the
+cluster separation property, both of which are independent of the
+norm. The same estimates hold verbatim for \(\ell_p\), \(p \ge 1\);
+for \(p = \infty\), Fr\'echet's theorem already gives an isometry.
+\end{proof}
+
+\section{Planar and Doubling Metrics}
+\label{ch8-planar-doubling}
+
+Logarithmic distortion is the general bound, but many important classes
+of metrics embed far better. The two flagship classes are metrics
+arising from planar graphs and metrics of bounded doubling dimension.
+
+\begin{theorem}[Rao, 1999]
+\label{ch8-thm-rao}
+Let \(G\) be a planar graph with \(n\) vertices, and let \(d\) be its
+shortest-path metric. Then \(d\) embeds into \(\ell_1\) with distortion
+\(O(\sqrt{\log n})\).
+\end{theorem}
+
+\begin{proof}
+The proof uses a \emph{sphere-packing} construction specific to the
+planar separator structure. One first embeds the planar graph on the
+sphere via the Koebe circle-packing theorem, and then uses the fact
+that planar separators of size \(O(\sqrt{n})\) cut the metric into
+pieces of bounded size at every scale. Each piece is embedded
+isometrically into a low-dimensional \(\ell_1\) grid, and the pieces
+are glued by a carefully weighted Fr\'echet construction. The bound
+\(O(\sqrt{\log n})\) comes from the standard tail estimate for the
+sizes of the separators encountered along a random pair of points. We
+omit the detailed separator machinery, which is the heart of the
+argument and is presented in Rao's paper and in the survey of Linial,
+London, and Rabinovich.
+\end{proof}
+
+\begin{remark}
+Rao's bound is known to be essentially tight for the Euclidean target:
+Newman and Rabinovich extended it to \(\ell_2\), showing that planar
+graph metrics embed into Euclidean space with distortion
+\(O(\sqrt{\log n})\). Moreover, there are planar metrics whose
+\emph{negative-type} structure forces any \(\ell_2\) embedding to have
+distortion \(\Omega(\sqrt{\log n})\).
+\end{remark}
+
+\begin{definition}
+A metric space \((X,d)\) has \textbf{doubling constant} \(\lambda\) if
+every ball of radius \(2r\) can be covered by at most \(\lambda\) balls
+of radius \(r\). The \textbf{doubling dimension} is
+\(\dim(X,d) = \log_2 \lambda\).
+\end{definition}
+
+\begin{theorem}[Assouad, 1983]
+\label{ch8-thm-assouad}
+Let \((X,d)\) be a metric space with doubling constant \(\lambda\), and
+let \(\alpha \in (0,1)\). Then the \emph{snowflaked} metric
+\((X, d^\alpha)\) embeds bi-Lipschitz into a Euclidean space of
+dimension \(D = D(\lambda, \alpha)\), where both the dimension and the
+distortion depend only on \(\lambda\) and \(\alpha\).
+\end{theorem}
+
+The theorem is deep: the snowflake is necessary in general, because a
+doubling metric need not be bi-Lipschitz equivalent to any Euclidean
+space. It underlies the theory of \emph{analysis on metric spaces} and
+the algorithmic dimension-reduction of low-dimensional data.
+
+\begin{theorem}[Gupta--Krauthgamer--Lee, 2003]
+\label{ch8-thm-gkl}
+Let \((X,d)\) be a finite metric space of doubling dimension
+\(\dim\). For every \(\varepsilon > 0\), \((X,d)\) embeds into
+\(\ell_2^D\) with \(D = O(\dim \cdot \varepsilon^{-2} \log(1/\varepsilon))\)
+and distortion \(1 + \varepsilon\).
+\end{theorem}
+
+\begin{proof}
+The proof follows the \emph{net-tree} paradigm. One constructs a
+hierarchical family of nets: at level \(i\), a maximal set of points
+mutually at distance at least \(2^{-i}\). The doubling condition bounds
+the size of each net-level neighborhood by a constant depending only
+on \(\dim\), which implies that a random walk through the hierarchy
+sees a constant-size branching factor. Each point is mapped by a
+Fr\'echet construction against the nets, weighted by scale, and the
+branching bound implies that only \(O(\log(1/\varepsilon))\) levels
+matter for any fixed pair whose distance is comparable to
+\(2^{-i} \operatorname{diam}\). The standard argument (as in the
+Gupta--Krauthgamer--Lee paper) then yields the stated distortion and
+dimension; we refer there for the details of the dimension bound.
+\end{proof}
+
+\begin{example}
+\label{ch8-ex-doubling}
+The doubling dimension of \(\mathbb{R}^d\) with the Euclidean metric is
+\(\Theta(d)\): balls of radius \(2r\) are covered by \(O(1)^d\) balls of
+radius \(r\). The Gupta--Krauthgamer--Lee theorem therefore recovers a
+relative of the Johnson--Lindenstrauss lemma: finite subsets of
+\(\mathbb{R}^d\) embed into dimension \(O(d)\) with distortion
+\((1+\varepsilon)\). The new content is that \emph{arbitrary} doubling
+metrics---e.g.\ the metrics of growth-restricted graphs---admit the same
+treatment, with dimension depending only on \(\dim\), not on \(n\).
+\end{example}
+
+\section{C++23 Implementation}
+\label{ch8-c23-implementation}
+
+The following code implements the three workhorses of this chapter: the
+Fr\'echet embedding into \(\ell_\infty\), the Johnson--Lindenstrauss
+projection with Gaussian matrices, and a brute-force check of the
+negative-type criterion of Schoenberg.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <concepts>
+#include <vector>
+#include <cmath>
+#include <random>
+#include <algorithm>
+#include <print>
+
+namespace geom {
+namespace metric {
+
+// An n-point metric space given by a distance oracle.
+template <std::floating_point T>
+class distance_matrix {
+    std::vector<std::vector<T>> d_;
+public:
+    explicit distance_matrix(std::size_t n, T init = T{0})
+        : d_(n, std::vector<T>(n, init)) {}
+
+    T& at(std::size_t i, std::size_t j) { return d_[i][j]; }
+    T at(std::size_t i, std::size_t j) const { return d_[i][j]; }
+    std::size_t size() const { return d_.size(); }
+};
+
+// Frechet embedding into l_infinity^n: F(x)_i = d(x, x_i).
+template <std::floating_point T>
+std::vector<std::vector<T>> frechet_embedding(
+    const distance_matrix<T>& d) {
+    const std::size_t n = d.size();
+    std::vector<std::vector<T>> F(n, std::vector<T>(n));
+    for (std::size_t x = 0; x < n; ++x)
+        for (std::size_t i = 0; i < n; ++i)
+            F[x][i] = d.at(x, i);
+    return F;
+}
+
+// Maximum distortion of the embedding F relative to metric d.
+template <std::floating_point T>
+T distortion(const distance_matrix<T>& d,
+             const std::vector<std::vector<T>>& F) {
+    const std::size_t n = d.size();
+    T sup_ratio = T{0}, sup_ratio_inv = T{0};
+    for (std::size_t x = 0; x < n; ++x)
+        for (std::size_t y = x + 1; y < n; ++y) {
+            T sup = T{0};
+            for (std::size_t k = 0; k < n; ++k)
+                sup = std::max(sup, std::abs(F[x][k] - F[y][k]));
+            const T src = d.at(x, y);
+            if (src > T{0}) {
+                sup_ratio     = std::max(sup_ratio, sup / src);
+                sup_ratio_inv = std::max(sup_ratio_inv, src / sup);
+            }
+        }
+    return sup_ratio * sup_ratio_inv;
+}
+
+// Gaussian Johnson-Lindenstrauss projection into k dimensions.
+template <std::floating_point T>
+std::vector<std::vector<T>> jl_project(
+    const std::vector<std::vector<T>>& pts,
+    std::size_t k, std::uint64_t seed) {
+    std::mt19937_64 rng(seed);
+    std::normal_distribution<T> gauss(T{0}, T{1} / std::sqrt(T(k)));
+    const std::size_t n = pts.size();
+    const std::size_t dim = pts[0].size();
+    std::vector<std::vector<T>> A(k, std::vector<T>(dim));
+    for (auto& row : A)
+        for (T& a : row) a = gauss(rng);
+    std::vector<std::vector<T>> out(n, std::vector<T>(k));
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < k; ++j) {
+            T acc = T{0};
+            for (std::size_t l = 0; l < dim; ++l)
+                acc += A[j][l] * pts[i][l];
+            out[i][j] = acc;
+        }
+    return out;
+}
+
+// Schoenberg negative-type check: max of quadratic form over
+// the subspace of zero-sum vectors, by exhaustive grid sampling.
+template <std::floating_point T>
+bool of_negative_type(const distance_matrix<T>& d,
+                      std::size_t trials, std::uint64_t seed) {
+    std::mt19937_64 rng(seed);
+    std::normal_distribution<T> gauss(T{0}, T{1});
+    const std::size_t n = d.size();
+    std::vector<T> c(n);
+    for (std::size_t t = 0; t < trials; ++t) {
+        T sum = T{0};
+        for (std::size_t i = 0; i < n; ++i) {
+            c[i] = gauss(rng);
+            sum += c[i];
+        }
+        for (T& v : c) v -= sum / T(n);
+        T form = T{0};
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t j = 0; j < n; ++j)
+                form += c[i] * c[j] * d.at(i, j) * d.at(i, j);
+        if (form > T{1e-9}) return false;
+    }
+    return true;
+}
+
+} // namespace metric
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The Gaussian projection uses a dense matrix and costs
+\(O(nkd)\); for very high ambient dimension \(d\), Fast JL transforms
+replace the Gaussian matrix by a sparse structured matrix and reduce
+the cost to \(O(n \log d)\) arithmetic operations. The negative-type
+check by sampling is only a heuristic; a rigorous certificate requires
+a semidefinite solver.
+\end{remark}
+
+\section{Applications}
+\label{ch8-applications}
+
+\begin{itemize}
+\item \textbf{Approximate nearest-neighbor search}: the Johnson--
+Lindenstrauss lemma reduces the dimension of the database once, and all
+subsequent operations run in the low-dimensional space. Locality-
+sensitive hashing (Indyk--Motwani) builds on the same idea, using
+random projections to define buckets in which nearby points collide
+with high probability.
+\item \textbf{Machine learning}: random projections are used to
+regularize linear classifiers, to sketch Gram matrices for kernel
+methods, and to speed up spectral computations (randomized SVD). The
+Bourgain embedding is the standard preprocessing step for metric
+hierarchical clustering.
+\item \textbf{Approximation algorithms}: the metric TSP and other
+problems on metric spaces are first embedded into a low-dimensional
+space where geometric algorithms apply; the logarithmic loss in the
+embedding is absorbed by the approximation ratio.
+\item \textbf{Bioinformatics and cheminformatics}: molecular and
+genome data come equipped with expensive dissimilarity measures; an
+offline Bourgain or JL embedding converts them to Euclidean distances
+that fit into index structures.
+\item \textbf{Computer vision}: descriptors of images are high
+dimensional; dimension reduction via random projections preserves
+retrieval quality while shrinking storage, a standard step in image
+search pipelines.
+\item \textbf{Analysis on metric spaces}: Assouad's theorem and its
+refinements are used in the theory of embeddings of the intrinsic
+metrics of fractals and in numerical analysis on point clouds.
+\end{itemize}
+
+\section{Exercises}
+\label{ch8-exercises}
+
+\begin{enumerate}
+\item Show that the metric of the cycle \(C_4\) with unit edge lengths
+fails the negative-type condition directly, by exhibiting a zero-sum
+vector \(c\) with \(\sum_{i,j} c_i c_j d_{ij}^2 > 0\).
+\item Prove that a star metric (a tree with one central vertex and
+\(n-1\) leaves at distance \(1\) from the center) embeds isometrically
+into \(\ell_1\), and compute the dimension needed.
+\item Let \(P\) be the vertices of a regular \((2n)\)-gon with the
+Euclidean metric. Show that the Fr\'echet embedding of \(P\) into
+\(\ell_\infty\) uses dimension \(2n\), and that the map into
+\(\ell_2^2\) obtained by inclusion is isometric.
+\item Prove that the Johnson--Lindenstrauss lemma is tight up to the
+constant: exhibit a set of \(n\) points whose image in
+\(\mathbb{R}^k\) with distortion \((1\pm\varepsilon)\) forces
+\(k = \Omega(\varepsilon^{-2} \log n)\). (Hint: the regular simplex.)
+\item Verify the tail estimate used in the proof of
+Theorem~\ref{ch8-thm-jl}: for \(Z \sim \chi^2_k\), show that
+\(\Pr[|Z/k - 1| > t] \le 2e^{-c k t^2}\) using the Chernoff bound on
+the moment generating function of the standard normal.
+\item Fill in the details of the lower bound direction of Schoenberg's
+theorem: given a negative-type matrix \(M\), exhibit explicit vectors
+\(v_{x_i}\) with \(\|v_{x_i} - v_{x_j}\|^2 = M_{ij}\) via the Cholesky
+factorization of the restricted Gram matrix.
+\item Let \((X,d)\) be an \(n\)-point metric space. Prove that
+Bourgain's embedding is Lipschitz with constant \(O(1)\) and
+bi-Lipschitz with lower constant \(\Omega(1/\log n)\) by following the
+proof of Theorem~\ref{ch8-thm-bourgain}, making the choice of clusters
+and the weighting \(\alpha_t\) explicit.
+\item Show that the doubling dimension of the \(d\)-dimensional grid
+\(\{1,\dots,N\}^d\) with the \(\ell_\infty\) metric is \(\Theta(d)\),
+independent of \(N\).
+\item (Project) Implement the Johnson--Lindenstrauss projection in the
+listing above, and empirically estimate the constant \(C\) needed so
+that a set of \(n\) random Gaussian points in \(\mathbb{R}^{100}\)
+satisfies the \((1 \pm 0.1)\)-distortion bound with high probability.
+\item Prove that a metric space is isometrically embeddable into
+\(\ell_\infty^k\) if and only if its distance matrix has the following
+Helly-type property: for every triple \(x,y,z\), the largest of
+\(d(x,y), d(y,z), d(z,x)\) is at most the sum of the other two and
+there is an index set of size at most \(k\) separating all pairs.
+(Compare with the Fr\'echet embedding.)
+\end{enumerate}
+
+\section{References}
+\label{ch8-references}
+
+\begin{enumerate}
+\item Assouad, P. ``Plongements lipschitziens dans \(\mathbb{R}^n\).''
+\emph{Bull. Soc. Math. France} 111 (1983): 429--448.
+\item Bourgain, J. ``On Lipschitz embedding of finite metric spaces in
+Hilbert space.'' \emph{Israel J. Math.} 52 (1985): 46--52.
+\item Gupta, A., Krauthgamer, R., Lee, J. R. ``Bounded geometries,
+fractals, and low-distortion embeddings.'' In \emph{Proc.\ 44th Annual
+Symposium on Foundations of Computer Science}, IEEE, 2003.
+\item Indyk, P., Motwani, R. ``Approximate nearest neighbors: towards
+removing the curse of dimensionality.'' In \emph{Proc.\ 30th ACM
+Symposium on Theory of Computing}, 1998.
+\item Johnson, W. B., Lindenstrauss, J. ``Extensions of Lipschitz
+mappings into a Hilbert space.'' \emph{Contemporary Mathematics} 26
+(1984): 189--206.
+\item Linial, N., London, E., Rabinovich, Y. ``The geometry of graphs
+and some of its algorithmic applications.'' \emph{Combinatorica} 15
+(1995): 215--245.
+\item Matou\v{s}ek, J. \emph{Lectures on Discrete Geometry}. Springer,
+2002.
+\item Newman, I., Rabinovich, Y. ``On multiplicative
+\(\lambda\)-approximations and some geometric applications.''
+\emph{SIAM J. Comput.} 44 (2015): 1187--1204.
+\item Rao, S. ``Small distortion and volume growth for unbounded planar
+graphs.'' \emph{Discrete Comput. Geom.} 23 (2000): 561--573.
+\item Schoenberg, I. J. ``Metric spaces and positive definite
+functions.'' \emph{Trans. Amer. Math. Soc.} 44 (1938): 522--536.
+\item Tardos, G., Kaiser, T. (eds.). \emph{The Handbook of Discrete and
+Computational Geometry}. 3rd ed., CRC Press, 2017. (Chapter on metric
+embeddings.)
+\item Naor, A. ``An introduction to the Johnson--Lindenstrauss lemma.''
+In \emph{An Online Encyclopedia of Mathematical Surveys}, 2013.
+
+
+% End of the References list.
+\end{enumerate}

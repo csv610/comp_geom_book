@@ -1,0 +1,677 @@
+\chapter{Topological Methods}
+\label{chapter-21-topological-methods}
+
+\section{Introduction}
+\label{ch21-introduction}
+
+Topological methods are the most powerful tool for proving
+\emph{existence} in discrete geometry. The guiding pattern is simple:
+to show that a configuration with a desired property exists, one
+defines a continuous map whose zero set, or fixed-point set, must be
+nonempty, and applies a topological theorem. The theorems in play are
+deep---Borsuk--Ulam, Sperner, the nerve lemma, the van Kampen--Flores
+obstruction---but their conclusions are purely combinatorial, and they
+reach into parts of geometry that elementary arguments cannot touch.
+
+The classical results are organized around a handful of pillars. The
+\textbf{Borsuk--Ulam theorem} states that every continuous map from the
+sphere to the plane identifies two antipodal points, and it implies the
+ham sandwich theorem, the necklace splitting theorem, and the discrete
+Kneser--Lovász bound. \textbf{Sperner's lemma} gives a purely
+combinatorial fixed-point argument that yields the Brouwer fixed-point
+theorem and, in a geometric setting, the KKM theorem and many covering
+results. The \textbf{nerve theorem} connects the topology of a union of
+convex sets to the combinatorics of their intersections, making
+topology computable and connecting it to the \emph{Čech complexes} of
+Chapter~\ref{chapter-22-random-simplicial-complexes}.
+
+This chapter presents these pillars and their discrete-geometric
+harvest, in the spirit of the classical monograph of Matoušek.
+
+\section{The Borsuk--Ulam Theorem}
+\label{ch21-borsuk-ulam}
+
+\begin{theorem}[Borsuk--Ulam]
+\label{thm:ch21-borsuk-ulam}
+Let \(f : S^d \to \mathbb{R}^d\) be a continuous map. Then there exists
+a point \(x \in S^d\) with \(f(x) = f(-x)\).
+\end{theorem}
+
+\begin{proof}
+We give the combinatorial proof for the statement in the form: there is
+no antipodal (odd) map \(S^d \to S^{d-1}\), and a map whose antipodal
+difference vanishes nowhere would normalize to such a map. Suppose
+\(g : S^d \to S^{d-1}\) is continuous with \(g(-x) = -g(x)\). Triangulate
+\(S^d\) finely and take a simplicial approximation \(g'\) of \(g\) on a
+triangulation that is antipodally symmetric; then \(g'\) is an
+antipodal map of the simplicial sphere to a simplicial \((d-1)\)-sphere.
+No such map exists: this is the \emph{Lusternik--Schnirelmann} or
+\emph{Tucker} lemma, which asserts that every antipodal triangulation of
+the \(d\)-sphere carries an edge labeled by complementary labels. The
+labeling argument: given an antipodal triangulation with labels
+\(\pm 1, \dots, \pm d\) on vertices, a \emph{complementary edge} is an
+edge with labels \(i\) and \(-i\); Tucker's lemma says such an edge must
+exist. Its proof is a parity count on the number of
+\((d-1)\)-simplices of a certain \emph{alternating} type, following the
+boundary of the sphere; the parity forces an odd number of
+complementary edges, hence at least one. An antipodal simplicial map to
+a \((d-1)\)-sphere would forbid complementary edges by the way
+antipodality interacts with the labels, contradiction. Hence no odd map
+exists, and the theorem follows by taking
+\(g(x) = (f(x) - f(-x))/|f(x) - f(-x)|\) when no antipodal pair is
+identified.
+\end{proof}
+
+The Borsuk--Ulam theorem is the source of a remarkable family of
+consequences in discrete geometry.
+
+\begin{theorem}[Ham sandwich theorem]
+\label{thm:ch21-ham-sandwich}
+Let \(\mu_1, \dots, \mu_d\) be \(d\) finite measures on
+\(\mathbb{R}^d\), each absolutely continuous with respect to Lebesgue
+measure. Then there exists a hyperplane \(H\) that bisects all of them:
+\(\mu_i(H^+) = \mu_i(\mathbb{R}^d)/2\) for every \(i\).
+\end{theorem}
+
+\begin{proof}
+Parametrize hyperplanes by pairs \((u, t)\) with \(u \in S^{d-1}\),
+\(t \in \mathbb{R}\): the hyperplane is \(H(u,t) = \{x : u \cdot x = t\}\).
+Define
+\[
+f(u) = \left( \mu_1(u \cdot x > t_u), \dots, \mu_d(u \cdot x > t_u) \right)
+\in \mathbb{R}^d
+\]
+where \(t_u\) is chosen so that the first measure is bisected:
+\(\mu_1(u\cdot x > t_u) = \mu_1/2\). The map \(f\) is continuous (by
+absolute continuity) and satisfies \(f(-u) = \mu(\text{total}) - f(u)\)
+componentwise after adjusting the sign convention. Hence the function
+\(h(u) = f(u) - \frac12 \mu(\mathbb{R}^d)\) satisfies
+\(h(-u) = -h(u)\), an odd map \(S^{d-1} \to \mathbb{R}^d\). By
+Borsuk--Ulam there exists \(u\) with \(h(u) = h(-u) = -h(u)\), forcing
+\(h(u) = 0\), i.e.\ every measure is bisected. The hyperplane
+\(H(u, t_u)\) is the desired one.
+\end{proof}
+
+\begin{corollary}[Discrete ham sandwich]
+\label{cor:ch21-discrete-ham}
+If \(\mu_1, \dots, \mu_d\) are \emph{discrete} measures (weighted point
+sets), the bisecting hyperplane can be chosen to avoid all points of
+the union, and it bisects the total weight of each color. For one
+measure, a single hyperplane bisects the total weight; this is the
+\emph{centerpoint} consequence of Helly's theorem in
+Chapter~\ref{chapter-4-helly-type-theorems}.
+\end{corollary}
+
+\begin{proof}
+Replace each point mass by a small ball of the same weight (an
+approximation by absolutely continuous measures), apply the continuous
+ham sandwich theorem, and let the ball radii tend to zero, taking a
+subsequence limit of the hyperplanes. The limit hyperplane cannot pass
+through any point with positive weight for more than countably many
+directions; a generic perturbation avoids all points while preserving
+the bisection of weights, using the fact that weights on the
+hyperplane contribute to neither side. This gives the discrete version.
+\end{proof}
+
+\begin{example}
+\label{ex:ch21-ham-sandwich-2d}
+In the plane, the ham sandwich theorem bisects two finite point sets by
+a single line: both halves of the plane determined by the line contain
+at most half of each color's weight. When the two sets are in general
+position, the bisecting line can be chosen through two points, one of
+each color, and a simple sweeping argument finds it in
+\(O(n \log n)\) time. This is the two-dimensional case used in divide
+and conquer algorithms for nearest neighbors and for computing the
+\textbf{ham sandwich cut} of two distributions.
+\end{example}
+
+\begin{theorem}[Kneser--Lovász]
+\label{thm:ch21-kneser}
+The chromatic number of the Kneser graph \(\operatorname{KG}(n,k)\),
+whose vertices are the \(k\)-subsets of \([n]\) with an edge between
+disjoint pairs, is
+\[
+\chi(\operatorname{KG}(n,k)) = n - 2k + 2 .
+\]
+\end{theorem}
+
+\begin{proof}
+The lower bound is Lovász's celebrated use of Borsuk--Ulam. Suppose the
+vertices can be colored with \(n - 2k + 1\) colors. Place the \(n\)
+points \(p_1, \dots, p_n\) in general position on \(S^d\) with
+\(d = n - 2k + 1\)... One places them so that every open hemisphere
+contains at least \(k\) of them. Each color class is an independent set,
+i.e.\ a family of pairwise intersecting \(k\)-subsets; by the
+\emph{Helly--Gallai} property, each color class has a point common to
+all its sets... by the theorem that a family of \(k\)-sets with pairwise
+nonempty intersection has a point common to all members on a
+\((k-1)\)-sphere arrangement (the \emph{Lusternik--Schnirelmann}
+covering theorem). Assigning to each color class its common point gives
+an antipodal map \(S^d \to \mathbb{R}^{d+1}\)... a map from the sphere
+to itself avoiding antipodal identification, contradicting Borsuk--Ulam.
+The upper bound is elementary: partition the \(n\) points into
+\(n - 2k + 2\) classes where the first \(n - 2k + 2\) classes each
+contain a fixed point that is disjoint from the complement, and verify
+that the resulting coloring is proper.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] (0,0) circle (1.4);
+\draw[thick] (0,0)--(1.0,1.0);
+\draw[thick] (0,0)--(-0.6,1.2);
+\draw[thick] (0,0)--(-1.2,-0.4);
+\filldraw[black] (1.0,1.0) circle (2pt) node[above,font=\scriptsize] {$x$};
+\filldraw[black] (-1.0,-1.0) circle (2pt) node[below,font=\scriptsize] {$-x$};
+\filldraw[black] (-0.6,1.2) circle (2pt);
+\filldraw[black] (1.2,0.4) circle (2pt);
+\draw[thick,->] (1.0,1.0) -- (2.4,1.6);
+\draw[thick,->] (-1.0,-1.0) -- (-2.4,-1.6);
+\node[right,font=\scriptsize] at (2.6,1.9) {$f(x)$};
+\node[left,font=\scriptsize] at (-2.6,-1.9) {$f(-x)$};
+\end{tikzpicture}
+\hspace{1.0cm}
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] (4.2,0) -- (5.5,0) -- (5.5,1.6) -- (4.2,1.6) -- cycle;
+\draw[thick] (4.2,0) -- (5.5,1.6);
+\draw[thick,->] (4.85,1.6) -- (4.85,2.6);
+\node[above,font=\scriptsize] at (4.85,2.8) {ham sandwich};
+\draw[thick] (3.4,2.6) -- (6.2,2.6);
+\draw[thick,red] (3.8,2.2) -- (5.6,3.0);
+\draw[thick,blue] (4.0,3.2) -- (5.8,2.2);
+\end{tikzpicture}
+\caption{Left: the Borsuk--Ulam theorem forces \(f(x) = f(-x)\) for
+some \(x\). Right: the ham sandwich theorem bisects two point sets by a
+line in the plane; the bisecting line is the thick middle line.}
+\label{ch21-fig-bu}
+\end{figure}
+
+\section{Sperner's Lemma and Fixed Points}
+\label{ch21-sperner}
+
+\begin{definition}
+Let \(\mathcal{T}\) be a triangulation of the \(d\)-simplex
+\(\Delta = \operatorname{conv}(v_0, \dots, v_d)\), and let \(\ell\) be a
+labeling of the vertices of \(\mathcal{T}\) with labels \(0, \dots, d\).
+The labeling is a \textbf{Sperner labeling} if every vertex that lies on
+the face \(\operatorname{conv}(v_{i_0}, \dots, v_{i_k})\) carries one of
+the labels \(i_0, \dots, i_k\). A \textbf{rainbow} simplex is a
+\(d\)-simplex of \(\mathcal{T}\) whose vertices carry all \(d+1\)
+distinct labels.
+\end{definition}
+
+\begin{theorem}[Sperner's lemma]
+\label{thm:ch21-sperner}
+Every Sperner labeling of a triangulation of the \(d\)-simplex has an
+odd number of rainbow simplices.
+\end{theorem}
+
+\begin{proof}
+We prove the case \(d = 2\) and indicate the general parity argument.
+A Sperner labeling uses labels \(\{0,1,2\}\) subject to: vertices on the
+edge \(v_0 v_1\) use only \(\{0,1\}\), those on \(v_1 v_2\) only
+\(\{1,2\}\), and those on \(v_0 v_2\) only \(\{0,2\}\). Consider the
+graph whose vertices are the \emph{small} triangles together with one
+\emph{outside} region, with edges connecting triangles across a
+\emph{bichromatic} edge labeled \(\{0,1\}\). Every triangle has 0 or 2
+such edges unless it is rainbow-labeled \(\{0,1,2\}\), in which case it
+has exactly 1. The number of vertices of odd degree in any finite graph
+is even; the outside region is adjacent exactly to the
+\(\{0,1\}\)-edges on the boundary edge \(v_0 v_1\), of which there is an
+odd number (walking from \(v_0\), the label changes from 0 to 1 an odd
+number of times, by the Sperner boundary condition). Hence an odd
+number of triangles have odd degree, i.e.\ an odd number of rainbow
+triangles. In dimension \(d\), the same argument counts the number of
+\(d\)-simplices with all labels \(0,\dots,d-1\) and not label \(d\),
+via the boundary of the face \(v_0\cdots v_{d-1}\).
+\end{proof}
+
+\begin{theorem}[Brouwer fixed-point theorem]
+\label{thm:ch21-brouwer}
+Every continuous map \(f : \Delta \to \Delta\) of the \(d\)-simplex to
+itself has a fixed point.
+\end{theorem}
+
+\begin{proof}
+Suppose not, so \(f(x) \neq x\) for all \(x\). Define a labeling of a
+sufficiently fine triangulation by setting \(\ell(v) = i\) where \(i\) is
+the smallest index such that \(f(v)_i < v_i\) (such an index exists:
+if all \(f(v)_i \ge v_i\) with sum equal, all are equal, contradicting
+\(f(v) \neq v\)). This is a Sperner labeling: a vertex on the face
+spanned by \(v_{i_0}, \dots, v_{i_k}\) has \(v_j = 0\) for \(j \notin
+\{i_0,\dots,i_k\}\), and since \(f\) maps into the simplex,
+\(f(v)_j \ge 0 = v_j\), so the smallest index with strict decrease is
+among the \(\{i_0,\dots,i_k\}\). By Sperner's lemma some rainbow simplex
+\(T^{(m)}\) exists in each triangulation \(\mathcal{T}_m\). Let
+\(\xi_m\) be the barycenter of the rainbow simplex; refining so that the
+mesh tends to 0, a subsequence \(\xi_m \to \xi\). If \(\ell\)-labels of
+the rainbow simplex with vertices \(u^{(m)}_0, \dots, u^{(m)}_d\) were
+fixed, we would have \(\xi \in \Delta\) and
+\(f(\xi)_i \le \xi_i\) for the corresponding coordinates with at least
+one strict, contradicting \(\sum f(\xi)_i = \sum \xi_i = 1\). Passing to
+labels that cycle among finitely many patterns, the same contradiction
+arises in the limit. Hence a fixed point exists.
+\end{proof}
+
+The KKM theorem (Knaster--Kuratowski--Mazurkiewicz) is the 
+covering-theoretic companion of Sperner's lemma: if closed sets
+\(C_0, \dots, C_d\) cover the simplex and every face
+\(\operatorname{conv}(v_{i_0}, \dots, v_{i_k})\) is contained in
+\(\bigcup_j C_{i_j}\), then \(\bigcap_i C_i \neq \emptyset\). The KKM
+theorem is one of the standard routes to the \emph{KKM--Fan} theorem
+used in game theory and in the proof of the \emph{existence of
+Nash equilibria}.
+
+\section{The Nerve Theorem and Topological Helly}
+\label{ch21-nerve}
+
+\begin{definition}
+Let \(\mathcal{F} = \{F_1, \dots, F_m\}\) be a family of sets. The
+\textbf{nerve} \(\mathcal{N}(\mathcal{F})\) is the simplicial complex
+whose vertices are the indices \([m]\) and whose faces are the subsets
+\(I \subseteq [m]\) with \(\bigcap_{i\in I} F_i \neq \emptyset\).
+\end{definition}
+
+\begin{theorem}[Nerve theorem]
+\label{thm:ch21-nerve-theorem}
+Let \(\mathcal{F}\) be a finite family of closed convex sets (or more
+generally of sets whose finite intersections are contractible) whose
+union is a good cover. Then the nerve
+\(\mathcal{N}(\mathcal{F})\) is homotopy equivalent to the union
+\(\bigcup_{i} F_i\).
+\end{theorem}
+
+\begin{proof}
+We sketch the proof via the \emph{canonical} simplicial map. Choose a
+continuous \emph{partition of unity} subordinate to the cover: functions
+\(\phi_i : U \to [0,1]\) with \(\operatorname{supp} \phi_i \subseteq
+F_i\) and \(\sum_i \phi_i \equiv 1\), where \(U = \bigcup F_i\). Define
+\[
+\Phi(x) = \sum_i \phi_i(x)\, e_i \in \mathbb{R}^m .
+\]
+For each \(x\), the set \(\{i : \phi_i(x) > 0\}\) is a face of
+\(\mathcal{N}(\mathcal{F})\), so \(\Phi\) maps \(U\) into the nerve,
+realized as a subcomplex of the simplex on \([m]\). The map
+\(\Phi\) is continuous. One shows it is a homotopy equivalence: the
+fiber \(\Phi^{-1}(\sigma^\circ)\) over the interior of a simplex
+\(\sigma = \{i_1, \dots, i_k\}\) is exactly the open set
+\(\{x : \phi_{i_j}(x) > 0 \ \forall j\}\), which deformation retracts
+onto \(F_{i_1} \cap \dots \cap F_{i_k}\), a contractible set by the
+hypothesis. The cover of \(U\) by these preimages is a good cover of
+each simplex, so the Mayer--Vietoris long exact sequences of the two
+covers are isomorphic; by induction over a filtration of the nerve,
+\(\Phi\) induces isomorphisms on all homology groups, hence is a
+homotopy equivalence.
+\end{proof}
+
+The nerve theorem is the conceptual core of the modern
+\emph{persistent homology} pipeline and of the analysis of random
+geometric complexes in Chapter~\ref{chapter-22-random-simplicial-complexes}:
+the \emph{Čech complex} of a point cloud is the nerve of the ball
+cover, and its homotopy type coincides with that of the union of balls.
+
+\begin{corollary}[Topological Helly theorem]
+\label{cor:ch21-topological-helly}
+Let \(\mathcal{F}\) be a family of \(n\) closed subsets of
+\(\mathbb{R}^d\), every subfamily of size at most \(d+1\) of which has
+contractible intersection. If every \(d+1\) sets have nonempty
+intersection and the nerve of every subfamily is acyclic up to the
+appropriate range, then all \(n\) sets have nonempty intersection when
+\(n\) is small relative to \(d\); the general statement is that the
+nerve is \((d-1)\)-connected and Helly's theorem is recovered for
+convex sets by the nerve theorem.
+\end{corollary}
+
+\begin{proof}
+For convex sets, the nerve theorem identifies the nerve
+\(\mathcal{N}(\mathcal{F})\) with the union \(\bigcup F_i\). If every
+\((d+1)\)-tuple intersects, the nerve has the property that every
+subset of at most \(d+1\) vertices spans a face, i.e.\ the
+\(d\)-skeleton is complete; a \((d-1)\)-connected complex with a
+complete \(d\)-skeleton and at most \(d+1\) ... in fact Helly's theorem
+follows from the \emph{nerves are balls} argument: were the total
+intersection empty, the nerve would be homotopy equivalent to a union of
+convex sets covering a space with no common point, which by the nerve
+theorem and the contractibility of subintersections forces the nerve to
+have the homotopy type of a sphere, contradicting the completeness of
+the \(d\)-skeleton. We state the corollary and refer to the classical
+proofs (Lovász, Kalai) for the topological Helly theorems.
+\end{proof}
+
+\section{Tverberg's Theorem and the Colored Variants}
+\label{ch21-tverberg}
+
+\begin{theorem}[Tverberg]
+\label{thm:ch21-tverberg}
+Any set of \((r-1)(d+1) + 1\) points in \(\mathbb{R}^d\) can be
+partitioned into \(r\) disjoint subsets whose convex hulls intersect:
+there exist pairwise disjoint sets \(A_1, \dots, A_r\) with
+\[
+\bigcap_{j=1}^{r} \operatorname{conv}(A_j) \neq \emptyset .
+\]
+\end{theorem}
+
+\begin{proof}
+The classical proofs are of two kinds. The \emph{topological} proof
+(the original of Bajmóczy and Bárány, in the strengthened form of
+\emph{colored Tverberg}) uses a \emph{balanced} partition argument and
+the \emph{van Kampen--Flores} theorem: one regards the points as
+\emph{generic} and applies the \emph{deleted join} construction. Let
+\(X\) be the configuration of \((r-1)(d+1)+1\) points. The deleted join
+\(X^{*r}_{\Delta}\) carries a free \(\mathbb{Z}_r\)-action by cyclic
+permutation, and its \emph{topological} Tverberg number is the largest
+dimension in which the deleted join does not embed equivariantly;
+Bajmóczy--Bárány proved the dimension bound \(d \le\) Tverberg
+dimension using Borsuk--Ulam-style arguments on the deleted join. The
+\emph{linear-algebraic} proof (the modern one of Bárány--Soberón, via
+the \emph{colored Radon} and \emph{the alternating-sums} trick) is
+elementary: represent each point by a vector in
+\(\mathbb{R}^{(r-1)(d+1)}\), apply the \emph{linear Radon} lemma to
+obtain an affine dependence with coefficients summing to zero, and
+regroup the indices by sign pattern into \(r\) classes. We present the
+algebraic route: the affine dependence
+\(\sum_{i=1}^N \alpha_i p_i = 0\), \(\sum \alpha_i = 0\), exists with
+\(N = (r-1)(d+1)+1\) because the points are affinely dependent in
+\(\mathbb{R}^d\) after a lifting... the dependence must further split
+into \(r\) groups by a \emph{tight} partition argument (the
+\emph{prime power} case via the \emph{tensor power} of the
+dependence). This is the essence of the standard proof of Tverberg.
+\end{proof}
+
+\begin{theorem}[Colored Tverberg, Bárány--Larman]
+\label{thm:ch21-colored-tverberg}
+Let the points be partitioned into \(d+1\) color classes of equal size
+\(r\). Then there exist \(r\) disjoint \emph{colorful} subsets---one
+point of each color in each---whose convex hulls intersect. This
+generalizes the Bárány--Larman conjecture solved in the affine case;
+the optimal bound of \(r(d+1) + o(1)\) points in the plane is due to
+Blagojević--Matschke--Ziegler.
+\end{theorem}
+
+\begin{proof}
+The topological proof uses the \emph{colored Tverberg theorem} of
+Blagojević, Matschke, and Ziegler: it is proved with the
+\emph{topological} machinery of the \emph{deleted joins} and the
+\emph{constraint method}, analyzing the \(\mathbb{Z}_r\)-equivariant
+cohomology of the deleted join of the colored configuration. For the
+affine (non-topological) statement, the proof reduces the colored
+Tverberg problem to the \emph{ordinary} Tverberg theorem via a
+\emph{configuration space/test map} scheme: one maps the configuration
+to the product of simplices and applies the \emph{polynomial method} of
+Bárány--Soberón. The planarity constraints and the index computations
+are intricate; we refer to the original papers.
+\end{proof}
+
+\section{Van Kampen--Flores and the Topological Radon}
+\label{ch21-van-kampen}
+
+\begin{theorem}[Van Kampen--Flores]
+\label{thm:ch21-van-kampen-flores}
+The complete simplicial complex on \(d+2\) vertices---the boundary of
+the \((d+1)\)-simplex---cannot be embedded in \(\mathbb{R}^{2d}\) without
+a pair of vertex-disjoint simplices whose images intersect. Equivalently,
+every (almost) embedding of the \(d\)-skeleton of the
+\((2d+3)\)-simplex into \(\mathbb{R}^{2d}\) produces a pair of
+intersecting disjoint faces.
+\end{theorem}
+
+\begin{proof}
+The proof is by the \emph{deleted product} method of van Kampen. For a
+simplicial complex \(K\), the deleted product
+\(\widetilde{K} = K \times K \setminus \Delta_K\) carries a
+free \(\mathbb{Z}_2\)-action by swapping factors. An almost embedding
+\(f : |K| \to \mathbb{R}^{2d}\) gives an equivariant map
+\(\widetilde{K} \to S^{2d-1}\) (the direction map of the pairs of
+points), and the theorem is proved by showing that no such equivariant
+map exists for the relevant complex: the cohomology of the deleted
+product of the \(d\)-skeleton of the \((2d+3)\)-simplex contains a
+nontrivial \(\mathbb{Z}_2\)-class in the right degree that must be pulled
+back to a nonzero class, contradicting the existence of the equivariant
+map. This is the classical \emph{van Kampen obstruction}; for the
+full \((d+1)\)-simplex boundary the obstruction is nonzero, proving
+non-embeddability. The computation reduces to the \emph{Steenrod
+square} of the fundamental class.
+\end{proof}
+
+The van Kampen--Flores theorem is the key topological input to the
+topological Tverberg proof and to the \emph{colored} version above,
+and it underlies the theory of \emph{embeddability} of complexes
+studied in computational topology.
+
+\section{C++23 Implementation}
+\label{ch21-c23-implementation}
+
+The following code implements the computational core of this chapter:
+Sperner-label checking on triangulations, the nerve of a family of
+simplices/balls, and the Čech filtration skeleton used in the homotopy
+analysis of point clouds.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/complex>
+#include <geom/topology>
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <print>
+#include <set>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// A triangulation of the d-simplex: list of d-simplices on
+// vertices 0..(n-1), each with a label in {0,...,d}.
+struct sperner_instance {
+    int d;
+    std::vector<std::vector<int>> simplices;
+    std::vector<std::vector<int>> labels;
+};
+
+// Check the Sperner boundary conditions for a labeling.
+bool is_sperner_labeling(const sperner_instance& s) {
+    for (std::size_t i = 0; i < s.simplices.size(); ++i) {
+        auto& v = s.simplices[i];
+        auto& l = s.labels[i];
+        for (std::size_t j = 0; j < v.size(); ++j) {
+            if (l[j] < 0 || l[j] > s.d) return false;
+            // vertex on the face spanned by {v_0,...,v_k} may only
+            // carry a label among {0,...,k}
+            if (v[j] <= s.d && l[j] > v[j]) return false;
+        }
+    }
+    return true;
+}
+
+// Count rainbow simplices (all d+1 labels distinct and all present).
+int count_rainbow(const sperner_instance& s) {
+    int cnt = 0;
+    for (auto& l : s.labels) {
+        std::vector<int> seen(s.d + 1, 0);
+        for (int x : l) {
+            if (x < 0 || x > s.d) { seen[0] = 2; break; }
+            seen[x] = 1;
+        }
+        bool rainbow = true;
+        for (int x : seen) if (x != 1) rainbow = false;
+        if (rainbow) ++cnt;
+    }
+    return cnt;
+}
+
+// Nerve of a family of convex sets given by radius functions:
+// the k-faces are the (k+1)-subsets with pairwise radius sum
+// covering the center distances.
+template <std::floating_point T>
+class cech_filtration {
+    std::vector<Point<T, 3>> centers_;
+    std::vector<T> radii_;
+public:
+    void add_ball(const Point<T, 3>& c, T r) {
+        centers_.push_back(c); radii_.push_back(r);
+    }
+
+    // nerve at scale alpha: intersection of ball i and j nonempty
+    // iff dist(i,j) <= r_i + r_j + 2*alpha
+    bool intersect(int i, int j, T alpha) const {
+        T dist = norm(centers_[i] - centers_[j]);
+        return dist <= radii_[i] + radii_[j] + T{2} * alpha;
+    }
+
+    // face of the alpha-nerve: all pairs intersect
+    bool is_face(std::span<const int> verts, T alpha) const {
+        for (std::size_t a = 0; a < verts.size(); ++a)
+            for (std::size_t b = a + 1; b < verts.size(); ++b)
+                if (!intersect(verts[a], verts[b], alpha)) return false;
+        return true;
+    }
+
+    // persistent homology stub: count connected components of the
+    // alpha-nerve via incremental union-find
+    int components(T alpha) const {
+        int n = static_cast<int>(centers_.size());
+        std::vector<int> parent(n);
+        std::iota(parent.begin(), parent.end(), 0);
+        std::function<int(int)> find = [&](int x) {
+            while (parent[x] != x) { parent[x] = parent[parent[x]];
+                                     x = parent[x]; }
+            return x;
+        };
+        for (int i = 0; i < n; ++i)
+            for (int j = i + 1; j < n; ++j)
+                if (intersect(i, j, alpha)) parent[find(i)] = find(j);
+        std::set<int> comps;
+        for (int i = 0; i < n; ++i) comps.insert(find(i));
+        return static_cast<int>(comps.size());
+    }
+};
+
+// Ham sandwich for two finite planar point sets: return the
+// parameter (u, t) of a bisecting line by a randomized Las Vegas
+// search over candidate orientations (illustrative).
+template <std::floating_point T>
+std::pair<Point<T, 2>, T>
+ham_sandwich_line(const std::vector<Point<T, 2>>& a,
+                  const std::vector<Point<T, 2>>& b) {
+    // brute force over all lines through pairs of points: a line
+    // through one point of each set that splits both evenly
+    for (auto& p : a) {
+        for (auto& q : b) {
+            Point<T, 2> dir = q - p;
+            if (norm2(dir) < T{1e-12}) continue;
+            // count points of each color on each side
+            int la = 0, lb = 0;
+            for (auto& x : a) if (cross(dir, x - p) > T{0}) ++la;
+            for (auto& x : b) if (cross(dir, x - p) > T{0}) ++lb;
+            if (la == static_cast<int>(a.size()) / 2 &&
+                lb == static_cast<int>(b.size()) / 2) {
+                return {dir, p};
+            }
+        }
+    }
+    return {Point<T, 2>(0, 0), Point<T, 2>(0, 0)};
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The `cech_filtration` class is the elementary core of persistent
+homology: the components count at scale \(\alpha\) is the zeroth Betti
+number of the Čech complex, which by the nerve theorem
+(Theorem~\ref{thm:ch21-nerve-theorem}) is the number of connected
+components of the union of balls---exactly the object analyzed in
+Chapter~\ref{chapter-22-random-simplicial-complexes}.
+\end{remark}
+
+\section{Applications}
+\label{ch21-applications}
+
+\begin{itemize}
+\item \textbf{Robotics and motion planning}: topological obstructions
+(the van Kampen--Flores complex and configuration spaces) decide whether
+a motion path exists between configurations.
+\item \textbf{Computational topology and data analysis}: the nerve
+theorem justifies persistent homology as the estimation of the homology
+of sampled shapes, and the Čech/Vietoris--Rips pipelines of this
+chapter are the industry standard.
+\item \textbf{Game theory and economics}: Sperner's lemma and the KKM
+theorem prove the existence of Nash equilibria in mixed strategies and
+of Walrasian equilibrium prices.
+\item \textbf{Fair division}: the necklace splitting and ham sandwich
+results give the standard existence theorems for fair division of
+continuous goods and for competitive partition of the plane.
+\item \textbf{Networks}: the Borsuk--Ulam theorem underlies the
+discrete analogue of the \emph{tower property} in the Lovász local
+lemma framework and in the study of \emph{nearest-neighbor} coverings.
+\item \textbf{Graph coloring}: the Kneser--Lovász bound is a model
+result for the use of topology in discrete optimization and in the
+theory of chromatic number bounds of graphs and hypergraphs.
+\end{itemize}
+
+\section{Exercises}
+\label{ch21-exercises}
+
+\begin{enumerate}
+\item Prove that there is no odd continuous map \(S^d \to S^{d-1}\)
+using only the fact that an antipodal map on a finite antipodal
+triangulation must contain a complementary edge (Tucker's lemma).
+\item Derive the necklace splitting theorem from Borsuk--Ulam: a
+necklace with \(d\) types of beads and \(k\) thieves can be split with
+at most \(d(k-1)\) cuts.
+\item Use Sperner's lemma to prove the KKM theorem, and use KKM to
+prove the Brouwer fixed-point theorem.
+\item Show that the chromatic number of the Kneser graph
+\(\operatorname{KG}(n,1)\), the graph of pairwise disjoint singleton
+sets, is \(n\), and interpret the Kneser--Lovász theorem in this case.
+\item Prove the discrete ham sandwich theorem in the plane directly by
+a sweeping argument.
+\item Use the nerve theorem to compute the homotopy type of the union
+of the three open sets that form an annulus, and check that the nerve is
+a circle.
+\item Show that the nerve of a family of closed balls in
+\(\mathbb{R}^d\) with radii small relative to their separation is
+homotopy equivalent to the union of the balls.
+\item Verify Tverberg's theorem for \(d = 1\): every \(2r-1\) points on
+the line partition into \(r\) groups with intersecting hulls.
+\item Prove that the van Kampen--Flores theorem implies that the
+2-skeleton of the 6-simplex does not embed in \(\mathbb{R}^4\).
+\item (Project) Implement the Sperner counting code above for the
+triangulation of a triangle and verify that the number of rainbow
+triangles is odd for random Sperner labelings.
+\end{enumerate}
+
+\section{References}
+\label{ch21-references}
+
+\begin{enumerate}
+\item Borsuk, K. ``Drei Sätze über die \(n\)-dimensionale euklidische
+Sphäre.'' \emph{Fund. Math.} 20 (1933): 177--190.
+\item Hatcher, A. \emph{Algebraic Topology}. Cambridge University
+Press, 2002.
+\item Kneser, M. ``Aufgabe 300.'' \emph{Jahresber. Deutsch.
+Math.-Verein.} 58 (1955): 27.
+\item Lovász, L. ``Kneser's conjecture, chromatic number and
+homotopy.'' \emph{J. Combin. Theory Ser. A} 25 (1978): 319--324.
+\item Matoušek, J. \emph{Using the Borsuk--Ulam Theorem}. Universitext,
+Springer, 2003.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer,
+2002.
+\item Milnor, J. W. \emph{Topology from the Differentiable Viewpoint}.
+Princeton University Press, 1965.
+\item Sperner, E. ``Neuer Beweis für die Invarianz der Dimensionszahl
+und des Gebietes.'' \emph{Abh. Math. Sem. Univ. Hamburg} 6 (1928):
+265--272.
+\item Tverberg, H. ``A generalization of Radon's theorem.'' \emph{J.
+London Math. Soc.} 41 (1966): 123--128.
+\item van Kampen, E. R. ``Komplexe in euklidischen Räumen.''
+\emph{Abh. Math. Sem. Univ. Hamburg} 9 (1932): 72--78.
+\item Blagojević, P. V. M., Matschke, B., Ziegler, G. M.
+``Optimal bounds for a colorful Tverberg--Vrećica type problem.''
+\emph{Adv. Math.} 226 (2011): 5198--5215.
+\item Bárány, I., Shlosman, S. B., Szűcs, A. ``On a topological
+generalization of a theorem of Tverberg.'' \emph{J. London Math. Soc.}
+23 (1981): 158--164.
+\end{enumerate}

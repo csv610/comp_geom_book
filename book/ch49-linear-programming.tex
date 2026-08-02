@@ -1,0 +1,798 @@
+\chapter{Linear Programming}
+\label{chapter-49-linear-programming}
+
+\section{Introduction}
+\label{ch49-introduction}
+
+Linear programming is the computational geometry of a single convex
+polyhedron. Given \(n\) linear inequalities in \(d\) variables and a
+linear objective function, one must find a point satisfying all
+inequalities that maximizes the objective---or report that no such point
+exists, or that the optimum is unbounded. In the plane the feasible
+region is an intersection of halfplanes, the optimum is attained at a
+vertex of that polygon, and the problem is a direct relative of convex
+hull computation; in fixed dimension \(d\), where the number of vertices
+of the feasible polyhedron can grow like \(n^{\lfloor d/2\rfloor}\), the
+problem nevertheless admits algorithms whose running time is
+\emph{linear} in the number of constraints. The discovery that linear
+programming in fixed dimension can be solved in linear time, by Megiddo,
+and the beautiful randomized algorithms of Seidel, Clarkson, and Sharir
+and Welzl, form one of the central stories of modern computational
+geometry.
+
+The subject connects many threads of this book. The \emph{smallest
+enclosing ball} of a point set is a linear programming problem in
+dimension \(d+1\) over quadratically many constraints; the \emph{maximum
+margin classifier} of machine learning is a linear program; and the
+feasibility question is governed by Helly's theorem, which is itself a
+linear-programming duality statement (Chapters~\ref{chapter-4-helly-type-theorems}
+and \ref{chapter-36-computational-convexity}). Beyond the classical
+setting, the abstract theory of \emph{LP-type problems} of Sharir and
+Welzl shows that the randomized algorithms solve not only linear
+programs but any problem with a suitable combinatorial basis structure,
+including smallest enclosing balls and ellipsoids and the intersection
+depth of convex sets.
+
+This chapter proceeds as follows. Section~\ref{ch49-geometry} reviews
+the geometry and duality theory of linear programming.
+Section~\ref{ch49-seidel} presents Seidel's randomized incremental
+algorithm, the cleanest linear-time algorithm for fixed dimension.
+Section~\ref{ch49-clarkson} develops Clarkson's sampling-based method,
+whose randomized analysis introduced the basis-sampling viewpoint.
+Section~\ref{ch49-lptype} abstracts the whole theory into LP-type
+problems and proves the Sharir--Welzl theorem. Section~\ref{ch49-lower-bounds}
+surveys deterministic linear time, subexponential algorithms, and lower
+bounds. Section~\ref{ch49-c23-implementation} gives a C++23
+implementation of the two-dimensional randomized incremental algorithm,
+followed by applications, exercises, and references.
+
+\section{Geometry of Linear Programming}
+\label{ch49-geometry}
+
+\begin{definition}
+A \textbf{linear program} (LP) in dimension \(d\) consists of a
+collection of \(n\) \textbf{constraints} \(h_i: a_i \cdot x \le b_i\),
+\(i = 1,\dots,n\), with \(a_i \in \mathbb{R}^d\), \(b_i \in
+\mathbb{R}\), and an \textbf{objective} \(c \cdot x\) to be maximized.
+The \textbf{feasible region} is the convex polyhedron
+\[
+P = \{\, x \in \mathbb{R}^d : a_i \cdot x \le b_i \text{ for all }
+i \,\} .
+\]
+A constraint is \textbf{active} at \(x\) if \(a_i \cdot x = b_i\). A
+\textbf{vertex} of \(P\) is a point at which \(d\) linearly independent
+constraints are active. The LP is \textbf{feasible} if \(P \neq
+\emptyset\), \textbf{bounded} if \(c \cdot x\) is bounded above on \(P\),
+and \textbf{solvable} if it is both; the \textbf{optimum value} is then
+\(\max_{x \in P} c \cdot x\).
+\end{definition}
+
+The first structural fact is that an optimum, if it exists, is found at
+a vertex. This reduces the continuous problem to the finite
+(if enormous) enumeration of vertices, and it is the geometric content
+of the simplex method.
+
+\begin{theorem}[Optimality at a vertex]
+\label{ch49-thm-vertex}
+Let \(P \subset \mathbb{R}^d\) be the feasible region of a solvable
+linear program with objective \(c\). There exists an optimal solution
+\(x^* \in P\) that is a vertex of \(P\).
+\end{theorem}
+
+\begin{proof}
+Let \(x^*\) maximize \(c \cdot x\) over \(P\), and among all optimal
+points choose one at which the number of active constraints is maximal.
+If \(x^*\) is not a vertex, the active constraints at \(x^*\) span a
+subspace of dimension at most \(d-1\), so there is a nonzero direction
+\(v\) with \(a_i \cdot v = 0\) for every active constraint \(a_i\). For
+all sufficiently small \(t\), the point \(x^* + t v\) keeps all active
+constraints active and hence stays feasible on a line segment through
+\(x^*\). If \(c \cdot v \neq 0\), moving in the direction that increases
+\(c \cdot x\) contradicts optimality; hence \(c \cdot v = 0\), and
+\(x^* \pm t v\) are both optimal. Moving either way, the segment
+eventually hits a new constraint, which becomes active, contradicting
+the maximality of the number of active constraints. Hence \(x^*\) is a
+vertex.
+\end{proof}
+
+\begin{definition}
+The \textbf{dual} of the LP \(\max\{ c \cdot x : a_i \cdot x \le b_i,
+\ i=1,\dots,n \}\) is the LP
+\[
+\min \left\{ \sum_{i=1}^n b_i y_i : \sum_{i=1}^n y_i a_i = c, \quad
+y_i \ge 0 \right\}
+\]
+in the variables \(y_1,\dots,y_n\). The original problem is called the
+\textbf{primal}. A dual solution \(y\) is \textbf{feasible} if
+\(\sum_i y_i a_i = c\) and \(y_i \ge 0\) for all \(i\).
+\end{definition}
+
+Weak duality---every feasible dual gives an upper bound on the primal
+optimum---is immediate: for feasible \(x\) and \(y\),
+\[
+c \cdot x = \sum_i y_i\, (a_i \cdot x) \le \sum_i y_i b_i .
+\]
+Strong duality, that the two optima agree, is the analytic form of the
+separation theorem for convex cones, stated here as the theorem of the
+alternative of Farkas.
+
+\begin{theorem}[Farkas lemma]
+\label{ch49-thm-farkas}
+For a matrix \(A\) and vector \(b\), exactly one of the following holds:
+\begin{enumerate}
+\item there exists \(x \ge 0\) with \(A x = b\);
+\item there exists \(y\) with \(y^T A \ge 0\) and \(y^T b < 0\).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+The alternatives are mutually exclusive: if both held, then \(0 > y^T b
+= y^T A x \ge 0\), a contradiction. Suppose (1) fails, so \(b \notin K
+= \{ A x : x \ge 0 \}\), the closed convex cone generated by the columns
+of \(A\). By the hyperplane separation theorem applied to the point
+\(b\) and the cone \(K\), there is a vector \(y\) and a constant
+\(\alpha\) with \(y^T b < \alpha < y^T z\) for all \(z \in K\). Since
+\(K\) is a cone containing \(0\), necessarily \(y^T z \ge 0\) for all
+\(z \in K\) (otherwise scaling \(z\) violates the bound at \(0\)), and
+then \(\alpha < \inf_K y^T z = 0\). Taking \(z = A e_i = a_i\), the
+\(i\)-th column, gives \(y^T a_i \ge 0\) for every \(i\), i.e.\ \(y^T A
+\ge 0\), while \(y^T b < 0\), which is (2).
+\end{proof}
+
+\begin{corollary}[Strong duality]
+\label{ch49-cor-duality}
+If the primal and dual linear programs are both feasible, then both are
+solvable and their optimum values agree.
+\end{corollary}
+
+\begin{proof}
+(Sketch.) If the primal optimum is \(\gamma\), the system
+\(c \cdot x \ge \gamma\), \(a_i \cdot x \le b_i\) is feasible. Applying
+Farkas' lemma to the derived homogeneous systems shows that any bound
+\(\gamma\) on the primal gives a feasible dual of value at most
+\(\gamma\); combining the two directions yields equality.
+\end{proof}
+
+\begin{example}
+For the planar LP
+\[
+\max\ x + y \qquad \text{subject to } x \ge 0,\ y \ge 0,\ x + 2y \le 4,
+\]
+the feasible region is a triangle with vertices \((0,0)\), \((4,0)\),
+and \((0,2)\). The optimum is the vertex \((4,0)\) with value \(4\).
+The dual has two nontrivial constraints and attains the same value, as
+predicted by Corollary~\ref{ch49-cor-duality}.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.85]
+\fill[gray!15] (1,0.5) -- (4,1) -- (2.5,3.2) -- (0.4,2.6) -- cycle;
+\draw[gray,thin] (-1.4,0.1) -- (6.4,1.4);
+\draw[gray,thin] (1.15,5.18) -- (5.35,-0.98);
+\draw[gray,thin] (-0.65,2.3) -- (3.55,3.5);
+\draw[gray,thin] (0.1,3.65) -- (1.3,-0.55);
+\draw[thick] (1,0.5) -- (4,1) -- (2.5,3.2) -- (0.4,2.6) -- cycle;
+\filldraw[black] (2.5,3.2) circle (2.5pt);
+\node[right,font=\scriptsize] at (2.6,3.3) {$x^*$};
+\node[above left,font=\scriptsize] at (2.5,2.4) {$h_2$};
+\node[right,font=\scriptsize] at (4.1,1.0) {$h_1$};
+\node[left,font=\scriptsize] at (0.3,2.5) {$h_4$};
+\node[above,font=\scriptsize] at (1.4,3.5) {$h_3$};
+\draw[->,thick] (1.6,1.2) -- (2.5,2.2);
+\node[above,font=\scriptsize] at (2.3,1.7) {$c$};
+\end{tikzpicture}
+\caption{A two-dimensional linear program. The feasible region is the
+intersection of the four halfplanes \(h_1,\dots,h_4\); the objective
+\(c\) points northeast, and the optimum is the vertex \(x^*\) where the
+constraints \(h_2\) and \(h_3\) meet.}
+\label{ch49-fig-lp}
+\end{figure}
+
+\section{Seidel's Randomized Incremental Algorithm}
+\label{ch49-seidel}
+
+Seidel's algorithm is the direct randomized analogue of the incremental
+convex hull. It processes the constraints in random order, maintaining
+the optimal vertex of the processed prefix, and whenever the new
+constraint \(h\) is violated it observes that the new optimum must lie
+on the \emph{boundary} of \(h\), reducing the dimension by one. The
+analysis rests on a single probabilistic observation, which we isolate
+as a lemma.
+
+\begin{lemma}[Backwards-analysis violation bound]
+\label{ch49-lem-violation}
+Let \(H\) be a feasible set of \(n\) constraints whose optimal basis has
+size at most \(d\), and let \(h\) be a uniformly random constraint of
+\(H\). If \(h\) is processed last in a random order, then the
+probability that \(h\) is violated by the optimum of \(H \setminus
+\{h\}\) is at most \(d/n\).
+\end{lemma}
+
+\begin{proof}
+The constraint \(h\) is violated by the optimum of \(H \setminus \{h\}\)
+if and only if adding \(h\) changes the optimal basis, which happens
+if and only if \(h\) belongs to the optimal basis of \(H\) itself:
+the basis of \(H \setminus \{h\}\) is already optimal for \(H\) exactly
+when it is feasible, i.e.\ when it satisfies \(h\). The optimal basis
+of \(H\) has at most \(d\) elements, and the random constraint \(h\) is
+a uniformly random element of the \(n\)-element set \(H\). Hence
+\[
+\Pr[h \text{ violated}] = \Pr[h \in B(H)] \le \frac{|B(H)|}{n} \le
+\frac{d}{n} .
+\]
+\end{proof}
+
+\begin{theorem}[Seidel, 1991]
+\label{ch49-thm-seidel}
+A linear program with \(n\) constraints in \(d\) variables can be solved
+by a randomized incremental algorithm in expected time
+\[
+T(n,d) = O(d!\, n),
+\]
+which is linear in \(n\) for every fixed dimension \(d\).
+\end{theorem}
+
+\begin{proof}
+Order the constraints uniformly at random and process them one by one,
+maintaining the optimum vertex \(v_i\) of the first \(i\) constraints.
+When the next constraint \(h_i\) is feasible at \(v_{i-1}\), nothing
+changes. When \(h_i\) is violated, the new optimum lies on the boundary
+hyperplane \(a_i \cdot x = b_i\) of \(h_i\), so we solve the
+\((d-1)\)-dimensional LP obtained by intersecting every constraint with
+that hyperplane and projecting the objective; the expected cost of that
+subproblem is \(T(i-1, d-1)\). Write \(E(n,d)\) for the expected number
+of elementary steps. By Lemma~\ref{ch49-lem-violation}, the
+\((i-1)\)-st constraint, which is a uniform random element of the prefix
+of size \(i\), is violated with probability at most \(d/i\), and each
+violation costs one recursive call:
+\[
+E(n,d) = \sum_{i=1}^{n} \left( 1 + \frac{d}{i}\, E(i-1,d-1) \right),
+\qquad E(m,0) = 1 .
+\]
+Assume inductively that \(E(m,d-1) \le c\,(d-1)!\, m\) for all
+\(m \le n\). Then the increment at index \(i\) is at most
+\[
+1 + \frac{d}{i}\, c\,(d-1)!\,(i-1) \le 1 + c\, d! ,
+\]
+and summing over \(i\) from \(d+1\) to \(n\), together with the base
+cost \(E(d,d) = O(d!)\) of solving \(d\) constraints by enumeration,
+gives \(E(n,d) = O(d!\, n)\). The base case \(E(m,0) = 1\) is the
+one-dimensional feasibility check along the boundary line.
+\end{proof}
+
+\begin{remark}
+The factorial is the price of solving a basis by enumeration: a basis
+in dimension \(d\) has \(d\) constraints, and the optimal vertex among
+them is found by trying all \(O(d!)\) candidate orders. For the
+planar case \(d = 2\), the expected running time is \(O(n)\), with a
+tiny constant, which is why the two-dimensional randomized incremental
+algorithm is the algorithm of choice in practice; the C++23
+implementation of Section~\ref{ch49-c23-implementation} follows it.
+\end{remark}
+
+\section{Clarkson's Algorithm}
+\label{ch49-clarkson}
+
+Seidel's analysis is incremental: one constraint at a time. Clarkson's
+algorithm is \emph{sampling-based}: draw a random subset of the
+constraints, solve the small program defined by it, and use the violated
+constraints as evidence about where the true optimum lies. The engine is
+a sampling bound whose proof is the same exchangeability argument as in
+Lemma~\ref{ch49-lem-violation}.
+
+\begin{lemma}[Clarkson's sampling bound]
+\label{ch49-lem-clarkson}
+Let \(H\) be a feasible set of \(n\) constraints in dimension \(d\) and
+let \(R\) be a uniform random sample of \(r \ge 2d\) constraints of
+\(H\). If \(B(R)\) is the optimal basis of the program restricted to
+\(R\), then the expected number of constraints of \(H\) violated by
+\(B(R)\) is at most
+\[
+\frac{d\,(n-r)}{r} .
+\]
+\end{lemma}
+
+\begin{proof}
+A constraint \(h \notin R\) is violated by \(B(R)\) exactly when adding
+\(h\) changes the basis, i.e.\ when \(h \in B(R \cup \{h\})\). Condition
+on the random set \(R \cup \{h\}\) of size \(r+1\): by exchangeability
+\(h\) is a uniformly random element of it, and the basis has at most
+\(d\) elements, so
+\[
+\Pr\!\bigl[\, h \in B(R \cup \{h\}) \,\bigr]
+= \mathbb{E}\!\left[ \frac{|B(R \cup \{h\})|}{r+1} \right]
+\le \frac{d}{r+1} \le \frac{d}{r} .
+\]
+Summing the indicator variables over the \(n - r\) constraints outside
+\(R\) gives the claimed expectation.
+\end{proof}
+
+\begin{corollary}
+\label{ch49-cor-clarkson}
+With a sample of \(r \ge 4d\) constraints, the number of violated
+constraints exceeds \(n/2\) with probability at most \(1/2\).
+\end{corollary}
+
+\begin{proof}
+By Markov's inequality and Lemma~\ref{ch49-lem-clarkson},
+\[
+\Pr\!\left[ |V| > \frac{n}{2} \right] \le
+\frac{\mathbb{E}|V|}{n/2} \le \frac{2d(n-r)}{r n} \le \frac{1}{2}
+\]
+for \(r \ge 4d\) and \(n \ge 2r\).
+\end{proof}
+
+\begin{theorem}[Clarkson, 1995]
+\label{ch49-thm-clarkson}
+A linear program with \(n\) constraints in \(d\) variables can be solved
+by a randomized algorithm with expected running time
+\[
+O\!\left( d^2 n + d^{d/2+O(1)} \log n \right),
+\]
+which is linear in \(n\) for every fixed \(d\), with no dependence on
+the combinatorial factor \(d!\) multiplying the \(n\)-term.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Repeat the following phase. Sample \(r = \Theta(d)\)
+constraints uniformly, solve the sampled program by enumerating all
+\(r\)-element bases in time \(O(r^{d+1}) = O(d^{d+1})\), and let \(B\)
+be its optimal basis. Scan all \(n\) constraints and collect the set
+\(V\) of constraints violated by \(B\). If \(|V| \le n/2\), replace the
+constraint set by \(V\) and repeat; the solution of the program on
+\(V\), with \(B\) kept as a witness, is the solution of the whole
+program, because any constraint violated by the true optimum was
+violated by some intermediate basis. Each phase costs
+\(O(d^{d+1} + n)\) and, by Corollary~\ref{ch49-cor-clarkson},
+halves the constraint set with probability at least \(1/2\), so the
+expected number of phases is \(O(\log n)\) and the expected total is
+\(O(d^{d+1}\log n + n \log n)\). Clarkson's refinement removes the
+\(\log n\) from the \(n\)-term by a two-level sampling scheme in which
+the violated set from the first phase is combined with the sample of a
+second phase, giving the claimed \(O(d^2 n + d^{d/2+O(1)}\log n)\).
+\end{proof}
+
+\begin{remark}
+The practical message of the two algorithms is complementary. Seidel's
+method has the smaller constant and is simplest to implement, but its
+\(d!\) factor is catastrophic in dimension \(20\); Clarkson's method
+replaces the factorial by \(d^{O(d)}\), paying only a fixed (if
+exponential) price in \(d\), and its dependence on \(n\) is
+\(O(d^2 n)\), which is the reason it is the algorithm of choice inside
+high-dimensional solvers that embed small LP calls in larger
+combinatorial searches.
+\end{remark}
+
+\section{Abstract LP-Type Problems}
+\label{ch49-lptype}
+
+The analyses of Sections~\ref{ch49-seidel} and
+\ref{ch49-clarkson} never used the linear structure of the constraints:
+only two facts mattered, namely that the optimal basis has size at most
+\(d\), and that adding a constraint changes the basis only if the new
+constraint enters it. Sharir and Welzl formalized this as the theory of
+\textbf{LP-type problems}.
+
+\begin{definition}
+An \textbf{LP-type problem} is given by a finite set \(H\) of
+\emph{constraints}, a family of \emph{bases}, and a function
+\(w(H')\) assigning a value to every subset \(H' \subseteq H\), such
+that
+\begin{enumerate}
+\item \textbf{(Monotonicity)} for \(F \subseteq G \subseteq H\),
+\(w(F) \le w(G)\);
+\item \textbf{(Locality)} if \(F \subseteq G \subseteq H\), \(B\) is an
+optimal basis of \(G\), and \(w(B) = w(F \cup B)\), then \(B\) is an
+optimal basis of \(F \cup G\).
+\end{enumerate}
+A subset \(B \subseteq H'\) is an \textbf{optimal basis} of \(H'\) if
+\(w(B) = w(H')\) and \(B\) is minimal with this property. The
+\textbf{combinatorial dimension} is
+\[
+d = \max_{H' \subseteq H} |B(H')| ,
+\]
+the maximum size of an optimal basis. An element \(x\) is
+\textbf{violated} by a basis \(B\) of \(H'\) if \(w(B) < w(H' \cup
+\{x\})\).
+\end{definition}
+
+\begin{example}
+A linear program of dimension \(d\) is an LP-type problem of
+combinatorial dimension \(d\): the constraints are the halfspaces, the
+value of a subset is its optimum (or \(-\infty\) if infeasible), and
+the optimal basis is the set of active constraints at the optimum,
+which has size at most \(d\).
+\end{example}
+
+\begin{example}
+The smallest enclosing ball of \(n\) points in \(\mathbb{R}^d\) is an
+LP-type problem of combinatorial dimension \(d+1\): the constraints are
+the points, the value of a subset is the radius of its smallest
+enclosing ball, and every basis is determined by at most \(d+1\) points
+on the boundary of the ball. This is the content of Seidel's
+generalization of the theorem that two or three points determine the
+smallest enclosing disk of a planar set.
+\end{example}
+
+The abstract analogue of Lemma~\ref{ch49-lem-violation} is the basis
+change bound, which holds for every LP-type problem by the same
+symmetry argument.
+
+\begin{lemma}[Abstract basis-change bound]
+\label{ch49-lem-abstract}
+Let \((H, w)\) be an LP-type problem of combinatorial dimension \(d\)
+and let \(R\) be a uniformly random subset of \(H\) of size \(r\). For a
+uniformly random element \(x \in R\),
+\[
+\Pr\!\bigl[\, B(R) \neq B(R \setminus \{x\}) \,\bigr] \le \frac{d}{r} .
+\]
+\end{lemma}
+
+\begin{proof}
+The basis changes when removing \(x\) exactly when \(x \in B(R)\), for
+if \(x \notin B(R)\) then \(B(R)\) is feasible and hence optimal for
+\(R \setminus \{x\}\). Condition on the set \(R\): the random element
+\(x\) is uniform among its \(r\) elements, so
+\[
+\Pr[x \in B(R)] = \mathbb{E}\!\left[ \frac{|B(R)|}{r} \right] \le
+\frac{d}{r} ,
+\]
+since \(|B(R)| \le d\) for every \(R\).
+\end{proof}
+
+\begin{theorem}[Sharir--Welzl, 1992]
+\label{ch49-thm-swelzl}
+Let \((H, w)\) be an LP-type problem on \(n\) constraints of
+combinatorial dimension \(d\), with an oracle that returns the optimal
+basis of any subset and detects whether a constraint is violated by a
+given basis. Then the problem is solvable by a randomized algorithm in
+expected time \(O(d!\, n)\) when the oracle runs in constant time, and
+in expected time \(2^{O(\sqrt{d \log d})}\, n^{O(1)}\) under an
+additional condition on the problem.
+\end{theorem}
+
+\begin{proof}
+Run the incremental scheme of Seidel: process the constraints in random
+order, maintaining the optimal basis \(B\) of the processed prefix, and
+when a violated constraint is encountered, recurse on the
+\emph{relative basis} obtained by fixing \(B \cup \{x\}\) as new
+constraints and restricting the remaining ones. Because
+Lemma~\ref{ch49-lem-abstract} bounds the probability that a newly added
+constraint changes the basis by \(d/i\) at step \(i\), the recurrence of
+Theorem~\ref{ch49-thm-seidel} holds verbatim, and its solution
+\(O(d!\, n)\) transfers unchanged. The subexponential improvement
+replaces the exhaustive basis computation by a recursive scheme whose
+running time satisfies a recurrence in the two parameters \((n,d)\)
+that solves to \(2^{O(\sqrt{d \log d})}\, n^{O(1)}\); this is the
+algorithm of Kalai and of Matoušek, Sharir, and Welzl.
+\end{proof}
+
+\begin{remark}
+The virtue of the abstract theory is that it is purely combinatorial:
+a problem that satisfies the two axioms is solved by the same code, with
+the basis oracle as the only geometry. This is how the smallests
+enclosing ball (Welzl's algorithm), the minimum enclosing ellipsoid, the
+largest empty circle, and the intersection depth of convex sets are all
+solved by one template. The price is that the axioms must be verified
+for each new problem, typically by an appeal to a Helly-type theorem.
+\end{remark}
+
+\section{Deterministic Methods and Lower Bounds}
+\label{ch49-lower-bounds}
+
+The randomized algorithms of the preceding sections are not only simple
+but provably optimal in the constant-dimensional regime: any algorithm
+must inspect a linear number of constraints, because a single
+constraint---possibly the last one read---can cut off the optimum.
+
+\begin{theorem}[Input lower bound]
+\label{ch49-thm-lower}
+Any deterministic or randomized algorithm that solves linear programs
+with \(n\) constraints and \(d \ge 2\) variables must examine
+\(\Omega(n)\) constraints in the worst case.
+\end{theorem}
+
+\begin{proof}
+(Adversary.) Let the constraints be the \(n\) halfplanes \(x_1 \le
+i\), \(i = 1,\dots,n\), with objective \(x_1\), and let the adversary
+answer every query about a constraint without revealing the last one.
+Until the algorithm has read \(n - 1\) constraints, the claimed optimum
+\(x_1 = n\) is consistent with the revealed data; the adversary then
+declares the final constraint to be \(x_1 \le 1\), forcing the correct
+answer \(x_1 = 1\). Any algorithm returning before reading that
+constraint is wrong on this instance, so \(\Omega(n)\) constraints must
+be read. The randomized version follows by averaging over a set of
+instances differing in which constraint is the hidden one.
+\end{proof}
+
+The existence of \emph{deterministic} linear-time algorithms is the
+achievement of Megiddo, who gave an elegant prune-and-search argument
+for the plane.
+
+\begin{theorem}[Megiddo, 1984]
+\label{ch49-thm-megiddo}
+A linear program with \(n\) constraints in two variables can be solved
+in deterministic \(O(n)\) time.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Group the constraints into \(\lfloor n/2 \rfloor\) pairs and
+compute, for each pair, the intersection of the two boundary lines.
+Find the median of the \(x\)-coordinates of these intersections, using
+the linear-time median algorithm, and evaluate the objective at that
+\(x\)-coordinate to determine on which side of it the optimum lies. For
+each pair whose intersection lies on the wrong side, one of the two
+constraints is dominated by the other on the entire relevant halfplane
+and can be deleted; hence at least \(\lfloor n/4 \rfloor\) constraints
+are discarded in \(O(n)\) time. Iterating gives a running time of
+\(O(n + 3n/4 + (3n/4)^2/\dots) = O(n)\) up to the final constant-size
+problem, which is solved by enumeration.
+\end{proof}
+
+For dimensions \(d \ge 3\), Megiddo's prune-and-search becomes
+considerably more involved, but the conclusion survives: LP in fixed
+dimension is solvable in deterministic linear time, with constants that
+grow (doubly) exponentially in \(d\). The randomized and deterministic
+bounds together show that for every fixed \(d\) the problem is
+\emph{linear}: the entire algorithmic difficulty of linear programming
+is concentrated in the dependence on the dimension. In the regime where
+\(d\) is large, the simplex method with the randomized pivot rules of
+Kalai and of Matoušek, Sharir, and Welzl achieves expected
+\(2^{O(\sqrt{d \log d})}\) pivots, and a matching subexponential lower
+bound is conjectured for all randomized simplex variants; resolving this
+gap is one of the major open problems of the area.
+
+\section{C++23 Implementation}
+\label{ch49-c23-implementation}
+
+The listing implements the two-dimensional randomized incremental
+algorithm of Theorem~\ref{ch49-thm-seidel}. A halfplane is stored as an
+outward normal and a constant; the optimal vertex is updated as
+constraints arrive, and a violation triggers the one-dimensional
+subproblem along the violated boundary line. The code uses the
+hypothetical \emph{geom} library for points and halfplanes.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/halfplane>
+#include <geom/random>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <random>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// 2D linear programming by Seidel's randomized incremental method.
+// Maximize c.x over the intersection of halfplanes given by
+//     n.x() * x + n.y() * y <= c
+// with outward normal n and constant c.  The optimum is a vertex,
+// so it lies on the boundary of two active constraints; when a new
+// constraint is violated, the new optimum lies on its boundary line,
+// and we solve a 1D LP there.
+
+template <std::floating_point T>
+struct lp_result {
+    point<T, 2> vertex;
+    T value = T{0};
+    bool feasible = false;
+};
+
+template <std::floating_point T>
+T dot(const point<T, 2>& a, const point<T, 2>& b) {
+    return a.x() * b.x() + a.y() * b.y();
+}
+
+template <std::floating_point T>
+point<T, 2> intersect(const halfplane<T, 2>& a, const halfplane<T, 2>& b) {
+    // Vertex of the wedge a ^ b; the caller guards against parallel
+    // boundaries, where the determinant vanishes.
+    T det = a.n.x() * b.n.y() - a.n.y() * b.n.x();
+    T x = (a.c * b.n.y() - b.c * a.n.y()) / det;
+    T y = (a.n.x() * b.c - b.n.x() * a.c) / det;
+    return {x, y};
+}
+
+template <std::floating_point T>
+point<T, 2> line_point(const halfplane<T, 2>& g) {
+    // Any point on the boundary line g.n . x = g.c.
+    T n2 = g.n.x() * g.n.x() + g.n.y() * g.n.y();
+    return {g.c * g.n.x() / n2, g.c * g.n.y() / n2};
+}
+
+// 1D LP along the boundary line of the violated constraint g: maximize
+// dot(c, .) over the intersection of the line with the constraints prev.
+template <std::floating_point T>
+lp_result<T> solve_along_line(std::span<const halfplane<T, 2>> prev,
+                              const halfplane<T, 2>& g,
+                              const point<T, 2>& c) {
+    point<T, 2> v{g.n.y(), -g.n.x()};     // direction of the boundary line
+    point<T, 2> p = line_point(g);        // a point on the line
+    T lo = -std::numeric_limits<T>::infinity();
+    T hi =  std::numeric_limits<T>::infinity();
+    for (auto& f : prev) {
+        T a = dot(f.n, v);                // f's slope along the line
+        T b = dot(f.n, p) - f.c;          // f's value at p
+        if (std::abs(a) < std::numeric_limits<T>::epsilon()) {
+            if (b > 0) return lp_result<T>{};   // f excludes the line
+        } else if (a > 0) {
+            hi = std::min(hi, -b / a);
+        } else {
+            lo = std::max(lo, -b / a);
+        }
+    }
+    if (lo > hi + std::numeric_limits<T>::epsilon())
+        return lp_result<T>{};            // line meets no feasible point
+    T t = (dot(v, c) >= 0) ? hi : lo;     // linear objective on a segment
+    return lp_result<T>{p + v * t, dot(p + v * t, c), true};
+}
+
+template <std::floating_point T>
+lp_result<T> seidel_lp_2d(std::vector<halfplane<T, 2>> h,
+                          const point<T, 2>& c, std::uint64_t seed) {
+    std::mt19937_64 rng(seed);
+    std::ranges::shuffle(h, rng);
+    if (h.size() < 2) return lp_result<T>{};
+
+    // Initial basis: the intersection of the first two boundary lines.
+    point<T, 2> opt = intersect(h[0], h[1]);
+    if (std::isinf(opt.x()) || std::isinf(opt.y()))
+        return lp_result<T>{};            // parallel boundaries: degenerate
+    if (!h[0].contains(opt) || !h[1].contains(opt))
+        return lp_result<T>{};            // infeasible basis
+
+    std::vector<halfplane<T, 2>> prev{h[0], h[1]};
+    for (std::size_t i = 2; i < h.size(); ++i) {
+        const auto& g = h[i];
+        if (g.contains(opt)) {            // g does not cut off the optimum
+            prev.push_back(g);
+            continue;
+        }
+        lp_result<T> r = solve_along_line(prev, g, c);
+        if (!r.feasible) return r;        // infeasible overall
+        opt = r.vertex;
+        prev.push_back(g);
+    }
+    return lp_result<T>{opt, dot(opt, c), true};
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The listing follows the textbook recipe: a fixed random order, an
+\(O(1)\) feasibility check per constraint, and a recursion to dimension
+one only when a constraint is violated. Because the expected number of
+violations is \(O(\log n)\) in dimension two (each new violation halves
+the probability budget; see Exercise~5), the expected running time is
+\(O(n)\), matching Theorem~\ref{ch49-thm-seidel} for \(d = 2\). The
+`intersect` routine assumes nonparallel boundaries; production code
+handles the degenerate cases by symbolic perturbation
+(Chapter~\ref{chapter-45-robust-geometric-computation}).
+\end{remark}
+
+\section{Applications}
+\label{ch49-applications}
+
+\begin{itemize}
+\item \textbf{Smallest enclosing ball.} Welzl's algorithm, an LP-type
+instance of dimension \(d+1\), computes the smallest enclosing ball of
+\(n\) points in expected \(O(n)\) time for fixed \(d\); this is the
+workhorse of computer-graphics bounding hierarchies and of support
+vector machine geometry.
+\item \textbf{Largest empty circle and minimum width annuli.} Via the
+point--line duality of Chapter~\ref{chapter-28-arrangements}, locating
+the largest empty circle tangent to three sites and the minimum width
+annulus enclosing a point set reduce to linear programming in
+dimension \(2\) or \(3\).
+\item \textbf{Chebyshev approximation.} Fitting a function by a linear
+combination of \(d\) basis functions minimizing the maximum error
+(\(\ell_\infty\) regression) is an LP with \(2n\) constraints in
+\(d+1\) variables; the \(O(n)\) fixed-dimensional solvers make this
+practical even for millions of samples.
+\item \textbf{Linear separability.} Deciding whether two point sets are
+linearly separable, and if so finding a separating hyperplane with
+margin, is an LP feasibility problem; the maximum-margin solution is
+the support vector machine of machine learning, and its dual is an LP
+when the hinge loss is measured in the \(\ell_1\)-norm.
+\item \textbf{Helly-type feasibility.} By Helly's theorem and its
+quantitative variants (Chapters~\ref{chapter-4-helly-type-theorems} and
+\ref{chapter-36-computational-convexity}), feasibility questions about
+huge families of convex sets reduce to LP-type problems on small
+subfamilies, and the LP-type framework of Section~\ref{ch49-lptype}
+supplies the algorithms.
+\item \textbf{Ray shooting and collision detection.} Determining whether
+a ray or a moving point avoids a convex obstacle is an LP in fixed
+dimension; preprocessed by the randomized incremental scheme, such
+queries run in linear time and support the collision pipelines of
+Chapters~\ref{ch39-collision-proximity} and
+\ref{ch51-robotics}.
+\end{itemize}
+
+\section{Exercises}
+\label{ch49-exercises}
+
+\begin{enumerate}
+\item Prove Helly's theorem for halfspaces in the plane using the
+duality of Corollary~\ref{ch49-cor-duality}: if every three of \(n\)
+halfplanes have a common point, then all of them do.
+\item Derive strong duality for two-dimensional linear programs by a
+purely geometric argument: show that if the primal is bounded, its
+optimum is the maximum of the values of the dual vertices, and hence
+agrees with the dual optimum.
+\item Show that the smallest enclosing ball problem is LP-type of
+combinatorial dimension \(d+1\) by verifying the two axioms of
+Section~\ref{ch49-lptype}, using the fact that the ball through
+\(d+1\) points in general position is unique.
+\item Implement the listing of Section~\ref{ch49-c23-implementation}
+and compare the expected number of violated constraints for random and
+for adversarial (sorted) constraint orders on \(n = 10^5\) halfplanes.
+\item \label{ch49-ex-violations} Show that the expected total number of
+violations in Seidel's two-dimensional algorithm is \(O(\log n)\):
+using Lemma~\ref{ch49-lem-violation}, bound the expected number of
+indexes \(i\) with \(h_i\) violated at step \(i\) by
+\(2 H_n\).
+\item Prove that the bound of Lemma~\ref{ch49-lem-clarkson} is tight:
+exhibit a family of constraints for which the expected number of
+violated constraints is \(\Theta(d(n-r)/r)\).
+\item Give a complete description of Megiddo's prune-and-search
+algorithm for the plane, and argue that each round discards at least
+\(\lfloor n/4 \rfloor\) constraints; implement it and compare its
+practical constant with the randomized algorithm.
+\item Verify the LP-type axioms for the minimum-width annulus problem:
+the value is the minimum, over all center-and-radius pairs, of the
+width of the annulus containing the points. What is its combinatorial
+dimension?
+\item (Project) Implement Welzl's algorithm for the smallest enclosing
+disk of a planar point set, both as a basis-recursive LP-type solver and
+as a special-purpose routine, and measure their running times.
+\item Show that any algorithm for linear programming in dimension
+\(d \ge 2\) must read \(\Omega(n)\) constraints even when the input is
+randomly permuted, by a Yao lower-bound argument applied to the
+adversary construction of Theorem~\ref{ch49-thm-lower}.
+\end{enumerate}
+
+\section{References}
+\label{ch49-references}
+
+\begin{enumerate}
+\item Chazelle, B., Matoušek, J. ``On linear-time deterministic
+algorithms for optimization problems in fixed dimension.'' \emph{Proc.\
+ACM-SIAM Sympos.\ Discrete Algorithms (SODA)}, 1993: 281--290.
+\item Clarkson, K. L. ``Las Vegas algorithms for linear and integer
+programming when the dimension is small.'' \emph{J.\ ACM} 42 (1995):
+488--499.
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Dyer, M. E. ``Linear time algorithms for two- and three-variable
+linear programs.'' \emph{SIAM J.\ Comput.} 13 (1984): 31--45.
+\item Gärtner, B. ``A subexponential algorithm for abstract optimization
+problems.'' \emph{SIAM J.\ Comput.} 24 (1995): 1018--1035.
+\item Kalai, G. ``A subexponential randomized simplex algorithm.''
+\emph{Proc.\ ACM Sympos.\ Theory of Computing (STOC)}, 1992:
+475--482.
+\item Matoušek, J., Sharir, M., Welzl, E. ``A subexponential bound for
+linear programming and related problems.'' \emph{Algorithmica} 16
+(1996): 498--516.
+\item Megiddo, N. ``Linear programming in linear time when the dimension
+is fixed.'' \emph{J.\ ACM} 31 (1984): 114--127.
+\item Schrijver, A. \emph{Theory of Linear and Integer Programming}.
+Wiley, 1986.
+\item Seidel, R. ``Small-dimensional linear programming and convex hulls
+made easy.'' \emph{Discrete Comput.\ Geom.} 6 (1991): 423--434.
+\item Sharir, M., Welzl, E. ``A combinatorial bound for linear
+programming and related problems.'' \emph{Proc.\ Sympos.\ Theoretical
+Aspects of Computer Science (STACS)}, LNCS 577, Springer, 1992:
+569--579.
+\item Welzl, E. ``Smallest enclosing disks (balls and ellipsoids).'' In
+\emph{New Results and New Trends in Computer Science}, LNCS 555,
+Springer, 1991: 359--370.
+\end{enumerate}
+
+

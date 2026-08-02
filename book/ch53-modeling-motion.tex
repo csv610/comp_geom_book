@@ -1,0 +1,729 @@
+\chapter{Modeling Motion}
+\label{chapter-53-modeling-motion}
+
+\section{Introduction}
+\label{ch53-introduction}
+
+Modeling motion means describing how a rigid body or a collection of
+linked bodies moves through space over time. The subject sits at the
+intersection of computational geometry, classical kinematics, and
+control theory, and it underlies robotics, computer animation, and
+computer-aided motion analysis. A motion is a curve in the space of all
+possible positions of a body---its \emph{configuration space}---and much
+of the theory is the geometry of such spaces: which configurations are
+reachable, which are collision-free, and how to interpolate between two
+poses smoothly and without self-intersection.
+
+This chapter develops the geometric core of motion modeling. We begin
+with the Euclidean groups of rigid motions, prove the classical
+decomposition theorems of Euler and Chasles, and derive the kinematics of
+open linkages and the configuration-space obstacles of
+Chapter~\ref{chapter-50-motion-planning}-style planning. We then study
+trajectories through the differential geometry of curves, and end with
+the interpolation techniques used to turn sparse key poses into smooth
+motion, connecting to the spline theory of
+Chapter~\ref{chapter-56-splines-modeling}.
+
+\section{Rigid Motions and the Euclidean Groups}
+\label{ch53-euclidean-groups}
+
+\begin{definition}
+A \textbf{rigid motion} (or \textbf{isometry}) of \(\mathbb{R}^d\) is a
+map preserving all pairwise distances. The orientation-preserving rigid
+motions form the \textbf{special Euclidean group}
+\[
+\operatorname{SE}(d) = \operatorname{SO}(d) \ltimes \mathbb{R}^d,
+\]
+whose elements are pairs \((R, t)\) acting by \(x \mapsto Rx + t\),
+with \(R \in \operatorname{SO}(d)\) a rotation and \(t \in
+\mathbb{R}^d\) a translation. The group operation is
+\[
+(R_1, t_1) \circ (R_2, t_2) = (R_1 R_2,\; R_1 t_2 + t_1) .
+\]
+\end{definition}
+
+The semidirect product structure reflects the fact that rotation and
+translation do not commute; every rigid motion is nevertheless
+completely specified by the \(d \times d\) rotation and the translation
+vector, which in homogeneous coordinates is the \((d+1)\times(d+1)\)
+matrix
+\[
+\begin{bmatrix} R & t \\ 0 & 1 \end{bmatrix}
+\]
+of Section~\ref{ch52-transforms}. The first structural fact is Euler's
+classical theorem.
+
+\begin{theorem}[Euler's rotation theorem]
+\label{ch53-thm-euler}
+Every rotation \(R \in \operatorname{SO}(3)\) fixes a line through the
+origin pointwise: there exists a unit vector \(u\) with \(Ru = u\). This
+line is the \textbf{axis of rotation}.
+\end{theorem}
+
+\begin{proof}
+A real \(3\times3\) matrix has a real eigenvalue, since its
+characteristic polynomial has odd degree and real coefficients. If
+\(R\) has eigenvalue \(\lambda\), then \(R^{-1}\) has eigenvalue
+\(\lambda^{-1}\), and the product of all eigenvalues equals
+\(\det R = 1\). The only possibilities compatible with the geometry of
+rotations are \(\lambda \in \{1, e^{\pm i\theta}\}\), since
+\(\operatorname{SO}(3)\) consists of orthogonal matrices with
+determinant \(1\). Hence \(1\) is an eigenvalue and the corresponding
+eigenvector \(u \neq 0\) satisfies \(Ru = u\); the fixed set is exactly
+the line \(\mathbb{R}u\).
+\end{proof}
+
+The theorem also gives the parametrization of rotations by axis--angle:
+\(R\) is a rotation by some angle \(\theta\) about the axis \(u\), and
+the trace formula \(\operatorname{tr} R = 1 + 2\cos\theta\) recovers
+\(\theta\). This is the basis of the axis--angle and quaternion
+representations used throughout animation software.
+
+\begin{theorem}[Chasles' theorem]
+\label{ch53-thm-chasles}
+Every orientation-preserving rigid motion of \(\mathbb{R}^3\) is a
+\textbf{screw motion}: a rotation about some line (the \textbf{screw
+axis}), followed by a translation along that same line.
+\end{theorem}
+
+\begin{proof}
+Let the motion be \(g(x) = Rx + t\) with \(R \in
+\operatorname{SO}(3)\). If \(R = I\), the motion is a pure translation,
+a screw with zero rotation. Otherwise, by
+Theorem~\ref{ch53-thm-euler}, \(R\) fixes a unit vector \(u\). Decompose
+\(t = \beta u + w\) with \(w \perp u\). The restriction of \(I - R\) to
+the plane \(u^\perp\) is an isomorphism: its kernel inside \(u^\perp\) is
+the eigenspace of \(R\) for eigenvalue \(1\), which is the line
+\(\mathbb{R}u\). Hence there is a unique \(v \in u^\perp\) with
+\((I - R)v = w\). Put \(a = v\). For every \(x\),
+\[
+R(x - a) + a + \beta u
+= Rx - Ra + a + \beta u
+= Rx - (I - R)a + \beta u
+= Rx - w + \beta u
+= Rx + t ,
+\]
+since \(t = \beta u + w\). Thus \(g\) is the rotation about the line
+\(a + \mathbb{R}u\) (which fixes every point of that line) followed by
+the translation \(\beta u\) along it.
+\end{proof}
+
+\begin{example}
+\label{ch53-ex-instant}
+Every planar rigid motion has an \textbf{instantaneous center of
+rotation}: the velocity field of a moving planar body is a rotation
+about a (possibly moving) point, which degenerates to pure translation
+when the point is at infinity. This is the planar shadow of Chasles'
+theorem and is the basis of the \emph{instant centers} used in
+mechanism design.
+\end{example}
+
+\section{Kinematics of Linkages}
+\label{ch53-linkages}
+
+\begin{definition}
+A \textbf{linkage} is a collection of rigid bodies (\textbf{links})
+joined by \textbf{joints}. An \textbf{open chain} is a linkage whose
+joints form a path; a planar \textbf{\(2R\) arm} is an open chain of
+two links of lengths \(l_1, l_2\) with two revolute joints, the first
+anchored at the origin. Its \textbf{configuration} is the pair of joint
+angles \((\theta_1, \theta_2)\), and its \textbf{forward kinematics}
+maps
+\[
+(\theta_1, \theta_2) \longmapsto
+p = l_1 \begin{pmatrix} \cos\theta_1 \\ \sin\theta_1 \end{pmatrix}
++ l_2 \begin{pmatrix} \cos(\theta_1+\theta_2) \\
+\sin(\theta_1+\theta_2) \end{pmatrix}.
+\]
+\end{definition}
+
+\begin{theorem}[Workspace of a planar \(2R\) arm]
+\label{ch53-thm-workspace}
+The set of positions \(p\) reachable by the endpoint of a planar
+\(2R\) arm with link lengths \(l_1, l_2\) is the closed annulus (or disk)
+\[
+W = \{\, p : |l_1 - l_2| \le |p| \le l_1 + l_2 \,\}.
+\]
+\end{theorem}
+
+\begin{proof}
+Every reachable point satisfies the two triangle inequalities
+\(|p| \le l_1 + l_2\) and \(|p| \ge |l_1 - l_2|\), since the three
+vectors \(l_1, l_2, p\) form a (possibly degenerate) triangle. Conversely,
+let \(p\) satisfy the inequalities and write
+\(r = |p|\). The angle \(\gamma\) between the two links in a triangle of
+sides \(l_1, l_2, r\) is determined by the law of cosines,
+\[
+\cos\gamma = \frac{l_1^2 + l_2^2 - r^2}{2 l_1 l_2},
+\]
+and lies in \([0, \pi]\) exactly when \(|l_1 - l_2| \le r \le l_1 +
+l_2\), which holds by assumption. The angle of the first link is the
+angle of \(p\) minus the angle of the first link in the triangle,
+determined by
+\[
+\cos\alpha = \frac{l_1^2 + r^2 - l_2^2}{2 l_1 r},
+\]
+so both joint angles exist and the forward kinematics reaches \(p\).
+\end{proof}
+
+\begin{proposition}
+\label{ch53-prop-cspace-torus}
+The configuration space of an \(n\)-link planar open chain is the
+\(n\)-torus \(\mathbb{T}^n = (\mathbb{R}/2\pi\mathbb{Z})^n\). The
+forward-kinematics map from \(\mathbb{T}^n\) to the workspace is
+generically \(2^k\)-to-one, where \(k\) is the number of elbows, and the
+endpoint map of the \(2R\) arm is two-to-one on the interior of its
+annulus workspace and one-to-one on the boundary.
+\end{proposition}
+
+\begin{proof}
+The configuration space is the product of \(n\) independent angles,
+hence the torus. For the \(2R\) arm, the two configurations
+\((\theta_1, \theta_2)\) and \((\theta_1 + 2\alpha, -\theta_2)\) (elbow
+up and elbow down) reach the same endpoint whenever the endpoint lies
+strictly inside the annulus, since the reflected triangle has the same
+side lengths. On the boundary circle the two configurations coincide
+and the map is one-to-one. The general chain statement follows by
+induction on the number of links.
+\end{proof}
+
+\section{Configuration Spaces and Obstacles}
+\label{ch53-cspace}
+
+\begin{definition}
+The \textbf{configuration space} \(\mathcal{C}\) of a moving body \(A\)
+is the space of all of its placements. Each placement is a point of
+\(\mathcal{C}\), and a \textbf{configuration-space obstacle} of a fixed
+obstacle \(B\) is the set of placements at which \(A\) intersects \(B\):
+\[
+\mathcal{C}\mathrm{obs}(B) = \{\, q \in \mathcal{C} : A(q) \cap B \neq
+\emptyset \,\}.
+\]
+The \textbf{free space} is the complement of the union of all
+configuration-space obstacles.
+\end{definition}
+
+For a body that is only \emph{translated} (no rotation), the placement
+space is \(\mathbb{R}^d\) and the configuration-space obstacle is a
+Minkowski sum.
+
+\begin{theorem}[Convexity of configuration-space obstacles]
+\label{ch53-thm-cobstacle}
+Let \(A\) and \(B\) be convex compact subsets of \(\mathbb{R}^d\), and
+let \(A\) move by translations \(t \in \mathbb{R}^d\). Then the
+configuration-space obstacle of \(B\) is the Minkowski sum
+\[
+\mathcal{C}\mathrm{obs}(B) = B \oplus (-A)
+= \{\, b - a : a \in A,\; b \in B \,\},
+\]
+which is convex.
+\end{theorem}
+
+\begin{proof}
+A placement \(t + A\) meets \(B\) iff there exist \(a \in A\) and
+\(b \in B\) with \(t + a = b\), i.e.\ iff \(t = b - a\) for some
+\(a \in A\), \(b \in B\). Hence the obstacle is exactly
+\(B \oplus (-A)\). It remains to note that the Minkowski sum of two
+convex sets is convex: given \(x_i = b_i - a_i\) and \(\lambda \in
+[0,1]\),
+\[
+(1-\lambda)x_1 + \lambda x_2
+= \big((1-\lambda)b_1 + \lambda b_2\big)
+- \big((1-\lambda)a_1 + \lambda a_2\big)
+\in B \oplus (-A)
+\]
+by convexity of \(A\) and \(B\).
+\end{proof}
+
+\begin{remark}
+When rotation is allowed the configuration-space obstacle is generally
+far from convex; the union of obstacles over all orientations is a
+two- (or three-) dimensional region in \(\mathcal{C} = SE(d)\). This is
+why exact motion planning among polyhedral obstacles is hard, and why
+the sampling-based planners of
+Chapter~\ref{chapter-50-motion-planning} treat the free space only
+through pointwise collision queries. The convex case above, however, is
+exact and is the basis of the convolution--grow method used in
+numerically controlled machining.
+\end{remark}
+
+\section{Kinetic Data Structures}
+\label{ch53-kds}
+
+\begin{definition}
+A \textbf{kinetic data structure} (KDS) maintains a geometric attribute
+of a set of moving objects under continuous motion. It stores a set of
+\textbf{certificates}---simple predicates whose joint truth guarantees
+the correctness of the maintained attribute---together with a
+\textbf{schedule}, a priority queue of predicted \textbf{failure
+events} at which some certificate becomes false. Between consecutive
+events the structure is static and correct; at an event the structure is
+updated locally and the affected certificates are rescheduled.
+\end{definition}
+
+\begin{proposition}[Certificate correctness]
+\label{ch53-prop-certificate}
+At every time at which all certificates of a kinetic data structure
+hold, the maintained attribute is correct.
+\end{proposition}
+
+\begin{proof}
+The certificates are designed so that the maintained attribute is
+constant on the region of configuration space in which all of them hold.
+The invariant is established at initialization and is re-established at
+every event, when the update occurs exactly at the moment a certificate
+fails. Between events no certificate changes truth value, so the
+attribute cannot change and remains correct throughout.
+\end{proof}
+
+The canonical example is \textbf{kinetic sorting}: maintaining the
+order of points moving on a line.
+
+\begin{theorem}[Kinetic sorting]
+\label{ch53-thm-kinetic-sort}
+Let \(n\) points move on the real line with positions
+\(p_i(t) = a_i + b_i t\). Maintain their order in a balanced list
+together with a priority queue holding, for each adjacent pair, the
+time at which the pair crosses. The list is correct at every time,
+each swap event is processed in \(O(\log n)\) time, and the total number
+of order events is at most \(\binom{n}{2}\).
+\end{theorem}
+
+\begin{proof}
+Two points \(i, j\) coincide at \(p_i(t) = p_j(t)\), which for
+\(b_i \neq b_j\) has exactly one solution and for \(b_i = b_j\) has none
+(they never swap). Hence each pair crosses at most once and the total
+number of pairwise crossings is at most \(\binom{n}{2}\). We claim the
+heap processes exactly these crossings. When the list is correctly
+ordered, consider the earliest future time at which any two points
+coincide. At that time the two points occupy the same position, so no
+other point lies strictly between them in the order; the pair is
+adjacent, and its crossing time is stored in the heap. The top of the
+heap is therefore the next event. Swapping the pair and rescheduling
+the crossing times of the two new adjacent pairs restores the
+invariant, at cost \(O(\log n)\). The number of swaps is the number of
+crossings, at most \(\binom{n}{2}\).
+\end{proof}
+
+\begin{remark}
+The theory generalizes well beyond sorting. Basch, Guibas, and
+Hershberger proved that under \emph{pseudo-algebraic} motions, in which
+any two objects can meet at most \(s\) times, a KDS based on local
+certificates processes a number of events polynomial in \(n\) and in
+the algebraic degree, and they built the first kinetic structures for
+the convex hull, the closest pair, and the Voronoi diagram. Event-based
+simulation driven by such structures is the model underlying the
+continuous collision detection of Chapter~\ref{chapter-39-collision-proximity}
+and the kinetic maintenance of proximity structures in
+Chapter~\ref{chapter-32-proximity-algorithms}.
+\end{remark}
+
+\section{Trajectories and the Frenet Frame}
+\label{ch53-frenet}
+
+\begin{definition}
+A \textbf{trajectory} (or \textbf{path}) is a smooth curve
+\(\gamma : [0, T] \to \mathbb{R}^3\), parametrized so that
+\(\gamma(t)\) is the position at time \(t\). Its \textbf{arc length}
+from time \(0\) is \(s(t) = \int_0^t \|\gamma'(\tau)\|\, d\tau\), and a
+trajectory is \textbf{arc-length parametrized} if \(\|\gamma'(s)\| =
+1\) for all \(s\). The \textbf{unit tangent}, \textbf{principal normal},
+and \textbf{binormal} are
+\[
+T(s) = \gamma'(s), \qquad
+N(s) = \frac{T'(s)}{\|T'(s)\|}, \qquad
+B(s) = T(s) \times N(s),
+\]
+and the \textbf{curvature} and \textbf{torsion} are defined by the
+Frenet--Serret equations
+\[
+T' = \kappa N, \qquad N' = -\kappa T + \tau B, \qquad B' = -\tau N .
+\]
+\end{definition}
+
+The Frenet frame \(\{T, N, B\}\) is an orthonormal basis traveling with
+the trajectory; \(\kappa \ge 0\) measures how fast the direction
+changes and \(\tau\) measures how fast the curve leaves its
+\emph{osculating plane} spanned by \(T\) and \(N\).
+
+\begin{theorem}[Fundamental theorem of space curves]
+\label{ch53-thm-frenet}
+Let \(\kappa, \tau : [0, L] \to \mathbb{R}\) be smooth functions with
+\(\kappa > 0\). There exists an arc-length-parametrized curve
+\(\gamma\) with curvature \(\kappa\) and torsion \(\tau\), and any two
+such curves differ by a rigid motion of \(\mathbb{R}^3\).
+\end{theorem}
+
+\begin{proof}
+(Existence.) The Frenet--Serret system is a first-order linear
+ordinary differential equation for the orthonormal frame matrix
+\(F = [T \; N \; B] \in \operatorname{SO}(3)\):
+\[
+F'(s) = F(s) \begin{bmatrix}
+0 & -\kappa & 0 \\
+\kappa & 0 & -\tau \\
+0 & \tau & 0
+\end{bmatrix}.
+\]
+By the standard existence theorem for linear ODEs there is a unique
+solution \(F\) with \(F(0) = I\), and since the coefficient matrix is
+skew-symmetric, \(F(s)\) is orthogonal for every \(s\). Setting
+\(\gamma(s) = \int_0^s T(u)\, du\) yields \(\gamma' = T\), and the
+Frenet equations then give the required curvature and torsion.
+
+(Uniqueness.) If \(\gamma, \tilde\gamma\) have the same curvature and
+torsion, their frame matrices \(F, \tilde F\) solve the same linear
+ODE, so \(\tilde F(s) = Q F(s)\) for a constant \(Q \in
+\operatorname{SO}(3)\); since \(\tilde\gamma - Q\gamma\) has zero
+derivative, the two curves differ by the rigid motion
+\(x \mapsto Qx + c\).
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.15]
+\draw[thick] (0,0) .. controls (1.3,1.0) and (2.6,0.3) .. (3.8,1.1)
+            .. controls (4.5,1.6) and (5.2,1.5) .. (5.8,1.0);
+\filldraw[black] (2.4,0.62) circle (1.5pt);
+\draw[->,thick] (2.4,0.62) -- (3.05,0.92) node[right,font=\scriptsize] {$T$};
+\draw[->,thick] (2.4,0.62) -- (1.95,1.30) node[above,font=\scriptsize] {$N$};
+\draw[->,thick] (2.4,0.62) -- (2.42,0.02) node[below,font=\scriptsize] {$B$};
+\draw[dashed] (1.6,0.35)--(3.4,1.05);
+\node[font=\scriptsize] at (4.9,1.85) {osculating plane};
+\node[below,font=\scriptsize] at (2.9,0.05) {$\gamma(s)$};
+\end{tikzpicture}
+\caption{A trajectory \(\gamma(s)\) with its Frenet frame \(\{T,N,B\}\) at
+a point. The tangent and normal span the osculating plane, in which the
+curve is instantaneously contained to second order; the binormal tracks
+the rate at which the plane twists.}
+\label{ch53-fig-frenet}
+\end{figure}
+
+For planar trajectories the torsion vanishes identically and the frame
+reduces to the signed curvature
+\(\kappa(s) = x'(s) y''(s) - y'(s) x''(s)\) of
+Chapter~\ref{chapter-31-shortest-paths-networks}, giving a direct
+connection between the geometry of a path and the turning cost used in
+shortest-path planning.
+
+\section{Interpolation of Poses}
+\label{ch53-interpolation}
+
+A key task of animation and robotics is to interpolate between two rigid
+poses \((R_0, t_0)\) and \((R_1, t_1)\). The translations interpolate
+linearly, but linear interpolation of rotation \emph{matrices} does not
+stay in \(\operatorname{SO}(3)\), and interpolation of Euler angles is
+pathological at singularities. The correct objects are quaternions.
+
+\begin{definition}
+Identify a unit quaternion \(q = q_0 + q_1 i + q_2 j + q_3 k\) with a
+point of the unit sphere \(S^3 \subset \mathbb{R}^4\). Rotation by
+angle \(\theta\) about the unit axis \(u \in \mathbb{R}^3\) corresponds
+to \(q = \cos(\theta/2) + \sin(\theta/2)\, u\), and \(q\) and \(-q\)
+represent the same rotation.
+\end{definition}
+
+\begin{theorem}[Spherical linear interpolation]
+\label{ch53-thm-slerp}
+Let \(q_1, q_2 \in S^3\) be unit quaternions. The shortest great-circle
+arc joining them, the \textbf{slerp}
+\[
+\operatorname{slerp}(q_1, q_2, \lambda)
+= \frac{\sin((1-\lambda)\Omega)\, q_1 + \sin(\lambda \Omega)\, q_2}
+{\sin \Omega},
+\qquad
+\Omega = \arccos(q_1 \cdot q_2),
+\]
+is the unique constant-speed (geodesic) path from \(q_1\) to \(q_2\)
+on the sphere, and \(\Omega\) is the geodesic distance between them.
+\end{theorem}
+
+\begin{proof}
+The great circle through \(q_1, q_2\) is the intersection of \(S^3\)
+with the plane spanned by the two vectors. Restricting the Euclidean
+norm to that two-dimensional plane, the parametrization above is the
+normalized convex combination of two unit vectors separated by angle
+\(\Omega\); it has unit norm, equals \(q_1\) at \(\lambda = 0\) and
+\(q_2\) at \(\lambda = 1\), and moves at constant angular speed
+\(\Omega\) because its velocity is perpendicular to its position with
+constant magnitude. Geodesics of the sphere with the round metric are
+exactly the great circles, parametrized at constant speed, so the claim
+follows.
+\end{proof}
+
+\begin{remark}
+Slerp interpolates on \(S^3\), the double cover of
+\(\operatorname{SO}(3)\), so the arc must be lifted to the correct
+sign: one replaces \(q_2\) by \(-q_2\) when \(q_1 \cdot q_2 < 0\) to
+ensure the interpolation takes the short way around. Piecewise slerp
+with \(C^1\) (and higher) joints is obtained by the quaternion analogue
+of the B-spline algorithms of Chapter~\ref{chapter-56-splines-modeling},
+yielding the \emph{squad} and quaternion B-spline constructions used in
+character animation. For full poses \((R, t) \in \operatorname{SE}(3)\)
+the exponential and logarithmic maps of the group give the canonical
+interpolant
+\[
+g(t) = g_0 \exp\big(t \log(g_0^{-1} g_1)\big),
+\]
+whose infinitesimal generator is the screw of
+Theorem~\ref{ch53-thm-chasles}; the translation part is obtained from
+the same exponential series, so the pose interpolant is a smooth screw
+motion between the two keyframes. The implementation of this section
+uses the equivalent translation-plus-slerp split, which is
+exponentially close to the true screw when the two poses are near.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch53-c23-implementation}
+
+The following program implements rigid transformations of the plane,
+forward kinematics and workspace sampling for the planar \(2R\) arm of
+Theorem~\ref{ch53-thm-workspace}, and slerp interpolation of unit
+quaternions, against the hypothetical \texttt{geom} headers of Part VII.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/matrix>
+#include <geom/random>
+#include <algorithm>
+#include <cmath>
+#include <print>
+#include <vector>
+
+namespace geom::motion {
+
+// Rigid motion of the plane: y = R(theta) x + t, homogeneous form.
+template <std::floating_point T>
+class rigid2 {
+    T c_, s_, tx_, ty_;
+public:
+    rigid2(T theta, T tx, T ty) : c_(std::cos(theta)), s_(std::sin(theta)),
+                                  tx_(tx), ty_(ty) {}
+
+    point<T, 2> apply(const point<T, 2>& p) const {
+        return { c_ * p.x() - s_ * p.y() + tx_,
+                 s_ * p.x() + c_ * p.y() + ty_ };
+    }
+
+    // Compose this after other: (this o other).
+    rigid2 after(const rigid2& o) const {
+        return rigid2(std::atan2(s_, c_) + std::atan2(o.s_, o.c_),
+                      tx_ + c_ * o.tx_ - s_ * o.ty_,
+                      ty_ + s_ * o.tx_ + c_ * o.ty_);
+    }
+};
+
+// Forward kinematics of a planar 2R arm; returns endpoint position.
+template <std::floating_point T>
+point<T, 2> forward_2r(T l1, T l2, T theta1, T theta2) {
+    T phi = theta1 + theta2;
+    return { l1 * std::cos(theta1) + l2 * std::cos(phi),
+             l1 * std::sin(theta1) + l2 * std::sin(phi) };
+}
+
+// Inverse kinematics for the 2R arm; returns false if unreachable.
+template <std::floating_point T>
+bool inverse_2r(T l1, T l2, const point<T, 2>& p,
+                T& theta1, T& theta2, bool elbow_up = true) {
+    T r2 = p.x() * p.x() + p.y() * p.y();
+    T lmin = std::abs(l1 - l2), lmax = l1 + l2;
+    if (r2 < lmin * lmin || r2 > lmax * lmax) return false;
+    T r = std::sqrt(r2);
+    T alpha = std::atan2(p.y(), p.x());
+    T cosg = (l1 * l1 + l2 * l2 - r2) / (T{2} * l1 * l2);
+    T gamma = std::acos(std::clamp(cosg, T{-1}, T{1}));
+    T cosa = (l1 * l1 + r2 - l2 * l2) / (T{2} * l1 * r);
+    T a = std::acos(std::clamp(cosa, T{-1}, T{1}));
+    theta1 = alpha - a;
+    theta2 = elbow_up ? (3.14159265358979323846 - gamma) : (gamma - 3.14159265358979323846);
+    return true;
+}
+
+// Uniformly sample the workspace annulus (Theorem ch53-thm-workspace).
+template <std::floating_point T>
+std::vector<point<T, 2>> sample_workspace(T l1, T l2, int n,
+                                          geom::rng& rng) {
+    std::vector<point<T, 2>> out;
+    out.reserve(static_cast<std::size_t>(n));
+    T rmin = std::abs(l1 - l2), rmax = l1 + l2;
+    for (int i = 0; i < n; ++i) {
+        T r = rmin + (rmax - rmin) * rng.uniform<T>();
+        T th = T{2} * 3.14159265358979323846 * rng.uniform<T>();
+        out.push_back({ r * std::cos(th), r * std::sin(th) });
+    }
+    return out;
+}
+
+// Slerp between unit quaternions (Theorem ch53-thm-slerp).
+template <std::floating_point T>
+std::array<T, 4> slerp(std::array<T, 4> q1, std::array<T, 4> q2, T t) {
+    T dot = std::clamp(q1[0]*q2[0] + q1[1]*q2[1] + q1[2]*q2[2] + q1[3]*q2[3],
+                       T{-1}, T{1});
+    if (dot < T{0}) {           // take the short way around
+        for (auto& v : q2) v = -v;
+        dot = -dot;
+    }
+    if (dot > T{0.9995}) {      // nearly parallel: linear fallback
+        std::array<T, 4> r{};
+        for (int i = 0; i < 4; ++i) r[i] = q1[i] + t * (q2[i] - q1[i]);
+        T n = std::sqrt(r[0]*r[0] + r[1]*r[1] + r[2]*r[2] + r[3]*r[3]);
+        for (auto& v : r) v /= n;
+        return r;
+    }
+    T omega = std::acos(dot);
+    T so = std::sin(omega);
+    T w1 = std::sin((T{1} - t) * omega) / so;
+    T w2 = std::sin(t * omega) / so;
+    std::array<T, 4> r{};
+    for (int i = 0; i < 4; ++i) r[i] = w1 * q1[i] + w2 * q2[i];
+    return r;
+}
+
+} // namespace geom::motion
+
+int main() {
+    using T = double;
+    namespace m = geom::motion;
+    using geom::point;
+
+    T l1 = 1.0, l2 = 0.7;
+    T t1 = 0.5, t2 = 1.1;
+    auto p = m::forward_2r(l1, l2, t1, t2);
+    std::println("endpoint = ({:.3f}, {:.3f})", p.x(), p.y());
+
+    T a1 = 0.0, a2 = 0.0;
+    bool ok = m::inverse_2r(l1, l2, p, a1, a2);
+    std::println("inverse ok = {}, theta = ({:.3f}, {:.3f})", ok, a1, a2);
+
+    geom::rng rng;
+    auto ws = m::sample_workspace<T>(l1, l2, 10000, rng);
+    std::println("sampled {} reachable points", ws.size());
+
+    std::array<T, 4> q0{1.0, 0.0, 0.0, 0.0};
+    std::array<T, 4> q1{0.7071, 0.7071, 0.0, 0.0};
+    auto qm = m::slerp(q0, q1, 0.5);
+    std::println("midpoint quaternion = ({:.4f}, {:.4f}, {:.4f}, {:.4f})",
+                 qm[0], qm[1], qm[2], qm[3]);
+}
+\end{lstlisting}
+
+\begin{remark}
+The inverse-kinematics routine exhibits the two elbow solutions of
+Proposition~\ref{ch53-prop-cspace-torus}: choosing the sign of the
+elbow angle selects the mirror configuration about the line through the
+base and the target. The sampling routine uses rejection-free uniform
+sampling of the annulus in polar coordinates; exact uniform sampling of
+more general configuration spaces is discussed in
+Chapter~\ref{chapter-44-randomization-derandomization}.
+\end{remark}
+
+\section{Applications}
+\label{ch53-applications}
+
+\begin{itemize}
+\item \textbf{Robot motion planning}: the configuration-space obstacles
+of Section~\ref{ch53-cspace} are the arena of the sampling-based
+planners of Chapter~\ref{chapter-50-motion-planning}, which probe the
+free space with the collision queries of
+Chapter~\ref{chapter-39-collision-proximity}.
+\item \textbf{Computer animation}: the screw motion of
+Theorem~\ref{ch53-thm-chasles} and the slerp of
+Theorem~\ref{ch53-thm-slerp} are the primitives out of which joint
+rigging and bone deformation are built.
+\item \textbf{Mechanism design}: the workspace analysis of
+Section~\ref{ch53-linkages} and the instant-center construction of
+Example~\ref{ch53-ex-instant} are standard tools in kinematic
+synthesis of linkages.
+\item \textbf{Character physics}: tracking a moving rigid body from
+motion-capture markers is the \emph{absolute orientation} problem, the
+least-squares fit of a rigid motion \(x \mapsto Rx + t\) to marker
+correspondences.
+\item \textbf{Event-based simulation}: kinetic data structures
+(Section~\ref{ch53-kds}) drive collision and proximity updates only at
+the instants they are needed, rather than on a fixed time grid.
+\item \textbf{Collision prediction}: predicting whether two moving
+convex bodies will meet reduces to the time-varying Minkowski sum of
+Theorem~\ref{ch53-thm-cobstacle} combined with the continuous collision
+detection of Chapter~\ref{chapter-39-collision-proximity}.
+\item \textbf{Geographic information systems}: map-matching and the
+dead-reckoning of moving vehicles fit rigid motions of
+\(\operatorname{SE}(2)\) to GPS traces; see
+Chapter~\ref{chapter-59-gis}.
+\end{itemize}
+
+\section{Exercises}
+\label{ch53-exercises}
+
+\begin{enumerate}
+\item Prove that the map \(\operatorname{SE}(d) \to \operatorname{SE}(d)\)
+given by \((R,t) \mapsto (R, Rt)\) is an involutive anti-automorphism,
+and interpret it geometrically (it negates the velocity of a moving
+frame).
+\item Show from the proof of Theorem~\ref{ch53-thm-euler} that a
+rotation in \(\operatorname{SO}(3)\) with trace \(-1\) is a rotation by
+\(180^\circ\), and that the trace formula
+\(\operatorname{tr} R = 1 + 2\cos\theta\) determines \(\theta\) up to
+sign.
+\item Compute the screw parameters (axis, angle, pitch) of the rigid
+motion \(x \mapsto Rx + t\) for
+\(R = R_z(\pi/2)\) and \(t = (1, 2, 0)\), using the construction in the
+proof of Theorem~\ref{ch53-thm-chasles}.
+\item Prove that the endpoint map of a planar \(2R\) arm is a
+homeomorphism onto its boundary circle, and is exactly two-to-one on
+the interior of the annulus of Theorem~\ref{ch53-thm-workspace}.
+\item Let \(A, B\) be convex polygons in the plane with \(n\) and \(m\)
+vertices. Show that \(B \oplus (-A)\) is a convex polygon with at most
+\(n + m\) vertices, and describe how to compute it in \(O(n+m)\) time
+by merging the edge-angle lists.
+\item Give a direct proof that slerp is the constant-speed path between
+two unit quaternions by verifying \(\| \operatorname{slerp}(q_1, q_2,
+\lambda)\| = 1\) and that its angular velocity is constant.
+\item Verify that \(q\) and \(-q\) represent the same rotation, and show
+that the composition of rotations corresponds to quaternion
+multiplication, so that the double cover \(S^3 \to
+\operatorname{SO}(3)\) is a group homomorphism.
+\item A car-like robot moves in \(\operatorname{SE}(2)\) with bounded
+steering angle. Argue that its reachable set from the origin after time
+\(T\) is contained in a region determined by the maximal curvature of
+its path, and compute the region for a car that cannot turn.
+\item (Project) Extend the program of Section~\ref{ch53-c23-implementation}
+to sample the endpoint distribution of the \(2R\) arm under uniform
+random joint angles and compare it with the uniform annulus sampling;
+explain the density mismatch near the boundary.
+\item (Project) Implement Chasles decomposition for random rigid motions
+of \(\mathbb{R}^3\) and verify numerically that composing the computed
+screw reproduces the input motion to within floating-point error.
+\item (Project) Implement the kinetic sorted list of
+Theorem~\ref{ch53-thm-kinetic-sort} and verify on random linear motions
+that the number of swaps never exceeds \(\binom{n}{2}\) and that the
+order is correct at every simulated time.
+\end{enumerate}
+
+\section{References}
+\label{ch53-references}
+
+\begin{enumerate}
+\item Murray, R. M., Li, Z., Sastry, S. S. \emph{A Mathematical
+Introduction to Robotic Manipulation}. CRC Press, 1994.
+\item Lynch, K. M., Park, F. C. \emph{Modern Robotics: Mechanics,
+Planning, and Control}. Cambridge University Press, 2017.
+\item LaValle, S. M. \emph{Planning Algorithms}. Cambridge University
+Press, 2006.
+\item Latombe, J.-C. \emph{Robot Motion Planning}. Kluwer, 1991.
+\item Lozano-P\'erez, T. ``Spatial planning: a configuration space
+approach.'' \emph{IEEE Trans. Computers} 32 (1983): 108--120.
+\item Bottema, O., Roth, B. \emph{Theoretical Kinematics}.
+Dover, 1990.
+\item Shoemake, K. ``Animating rotation with quaternion curves.''
+\emph{Computer Graphics} 19 (1985): 245--254.
+\item Kuipers, J. B. \emph{Quaternions and Rotation Sequences}.
+Princeton University Press, 1999.
+\item Alt, H., Guibas, L. J. ``Discrete geometric shapes: matching,
+interpolation, and approximation.'' In \emph{Handbook of Computational
+Geometry}, Elsevier, 2000, pp.\ 121--153.
+\item Horn, B. K. P. ``Closed-form solution of absolute orientation using
+unit quaternions.'' \emph{J. Opt. Soc. Amer. A} 4 (1987): 629--642.
+\item do Carmo, M. P. \emph{Differential Geometry of Curves and
+Surfaces}. Prentice Hall, 1976.
+\end{enumerate}

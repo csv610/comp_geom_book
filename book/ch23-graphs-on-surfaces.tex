@@ -1,0 +1,610 @@
+\chapter{Graphs on Surfaces}
+\label{chapter-23-graphs-on-surfaces}
+
+\section{Introduction}
+\label{ch23-introduction}
+
+The theory of graphs on surfaces sits between pure graph theory and
+topology: it studies the ways in which an abstract graph can be drawn
+on a closed surface without crossings, and it asks which graphs admit
+such embeddings, what genus they require, and how the embedding
+constraints interact with coloring, with separators, and with the
+polytopal maps of Chapter~\ref{chapter-20-polyhedral-maps}.
+
+Two classical facts anchor the subject. The first is \textbf{Euler's
+formula} in the form developed for maps in
+Chapter~\ref{chapter-20-polyhedral-maps}
+(Theorem~\ref{thm:ch20-euler-map}): every embedding of a graph with
+\(V\) vertices and \(E\) edges into the surface of genus \(g\) has
+\[
+F = 2 - 2g - V + E
+\]
+faces, so that \(F \ge 1\) imposes \(E \le 3V - 6 + 6g\) for simple
+graphs. The second is the \textbf{Ringel--Youngs theorem} (the map
+color theorem), which computes the chromatic number of every surface
+and, in particular, settles the \emph{Heawood} bound
+\[
+\chi(S) \le \left\lfloor \frac{7 + \sqrt{1 + 48g}}{2} \right\rfloor .
+\]
+This chapter develops the combinatorial machinery---rotation systems,
+the genus of a graph, the Heawood and Ringel--Youngs theorems, crossing
+numbers, and the graph-minor theory of Robertson--Seymour that makes
+"embeddability" algorithmic.
+
+\begin{definition}
+Let \(S\) be a closed compact surface. A \textbf{cellular embedding} of
+a graph \(G\) into \(S\) is an embedding such that every component of
+\(S \setminus G\) is homeomorphic to an open disk; the closures of these
+components are the \textbf{faces} of the embedding, and the embedding
+together with the face structure is a \textbf{map} in the sense of
+Chapter~\ref{chapter-20-polyhedral-maps}. The \textbf{genus}
+\(\gamma(G)\) of a graph is the minimum genus of an orientable surface
+into which \(G\) embeds; the \textbf{nonorientable genus}
+\(\tilde{\gamma}(G)\) is defined with the nonorientable genus as the
+parameter.
+\end{definition}
+
+\section{Rotation Systems and the Genus}
+\label{ch23-rotation}
+
+\begin{definition}
+A \textbf{rotation system} on a graph \(G\) is a choice, for each
+vertex \(v\), of a cyclic permutation of the edges incident to \(v\)
+(equivalently, of the neighbors of \(v\)). Given a rotation system, the
+\textbf{face walks} are obtained by the dart-tracing rule of
+Chapter~\ref{chapter-20-polyhedral-maps}: leaving a vertex along edge
+\(e\), return along the edge preceding \(e\) in the rotation at the
+other endpoint.
+\end{definition}
+
+\begin{theorem}[Heffter--Edmonds]
+\label{thm:ch23-heffter-edmonds}
+Every rotation system on a graph \(G\) determines a cellular embedding
+of \(G\) into a closed orientable surface, and conversely every
+cellular embedding of \(G\) into an orientable surface determines a
+rotation system, up to homeomorphism. The genus of the surface is
+\[
+g = \frac{2 - V + E - F}{2},
+\]
+where \(F\) is the number of face walks of the rotation system. The
+number of rotation systems on a connected graph with \(n\) vertices of
+degrees \(d_1, \dots, d_n\) is
+\[
+\prod_{i=1}^{n} (d_i - 1)! .
+\]
+\end{theorem}
+
+\begin{proof}
+Given a rotation system, the face walks partition the darts into
+cycles; gluing a disk along each face walk produces a closed surface
+with a cellular embedding whose rotation system is the given one.
+Orientability: because each vertex carries a cyclic order and the dart
+rule uses the \emph{reverse} orientation at the other endpoint, the
+surface built from the faces is orientable, and the number of faces is
+\(F\). The genus formula is Euler's formula of
+Theorem~\ref{thm:ch20-euler-map} rewritten. Conversely, a cellular
+embedding in an orientable surface induces a rotation system by
+orientation: order the neighbors of each vertex cyclically as they
+appear around the vertex, using a global orientation of the surface.
+The classification of surfaces shows the two constructions are inverse.
+The count of rotation systems is the product of the number of cyclic
+orders at each vertex, \((d_i-1)!\).
+\end{proof}
+
+The Heffter--Edmonds theorem reduces \emph{genus computations} to a
+finite search over rotation systems, and it is the basis of all
+computational topology of graph embeddings.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] (0,0)--(2,0)--(2,2)--(0,2)--cycle;
+\draw[thick] (0,0)--(2,2);
+\draw[thick] (2,0)--(0,2);
+\foreach \p in {(0,0),(2,0),(2,2),(0,2)}
+  \filldraw[black] \p circle (2pt);
+\node[below,font=\scriptsize] at (1,-0.25) {\(K_4\)};
+\end{tikzpicture}
+\hspace{1.0cm}
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] (4.5,0.2) ellipse (1.4 and 0.5);
+\draw[thick] (4.5,0.2) ellipse (1.4 and 0.5);
+\foreach \p in {(3.6,0.2),(5.4,0.2),(3.9,-0.1),(5.1,-0.1),(3.6,0.5),(5.4,0.5)}
+  \filldraw[black] \p circle (1.8pt);
+\end{tikzpicture}
+\hspace{0.8cm}
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] (6.5,0.2) ellipse (1.4 and 0.5);
+\draw[thick] (6.5,0.2) ellipse (1.4 and 0.5);
+\foreach \p in {(5.6,0.2),(7.4,0.2),(5.9,-0.1),(7.1,-0.1),(5.6,0.5),(7.4,0.5)}
+  \filldraw[black] \p circle (1.8pt);
+\draw[thick] (5.6,0.2)--(7.4,0.2);
+\draw[thick] (5.6,0.5)--(7.4,0.5);
+\draw[thick] (5.9,-0.1)--(7.1,-0.1);
+\end{tikzpicture}
+\caption{Left: \(K_4\), planar with genus 0. Center: the complete
+bipartite graph \(K_{3,3}\), which is not planar but embeds on the
+torus, with genus 1. Right: a toroidal embedding of \(K_7\), the
+complete graph on 7 vertices, drawn as the quotient of a 7-vertex
+triangulation.}
+\label{ch23-fig-embeddings}
+\end{figure}
+
+\section{The Genus of a Graph}
+\label{ch23-genus}
+
+\begin{theorem}[Genus of the complete graphs, Ringel--Youngs]
+\label{thm:ch23-ringel-youngs}
+For the complete graph \(K_n\) and the complete bipartite graphs, the
+orientable genus is given by
+\[
+\gamma(K_n) = \left\lceil \frac{(n-3)(n-4)}{12} \right\rceil,
+\qquad
+\gamma(K_{m,n}) = \left\lceil \frac{(m-2)(n-2)}{4} \right\rceil,
+\]
+for \(m, n \ge 2\), and the nonorientable genus by
+\[
+\tilde{\gamma}(K_n) = \left\lceil \frac{(n-3)(n-4)}{6} \right\rceil .
+\]
+\end{theorem}
+
+\begin{proof}
+The lower bounds are elementary counting arguments using Euler's
+formula. For \(K_n\): an embedding into a surface of genus \(g\) has
+\(E = \binom{n}{2}\) edges and, since every face of a triangulation of
+the genus-\(g\) surface has at least 3 edges, \(3F \le 2E\), so Euler's
+formula gives
+\[
+2 - 2g \le V - E + \frac{2E}{3} = n - \frac{1}{3}\binom{n}{2}
+\]
+and hence \(g \ge \frac{(n-3)(n-4)}{12}\), so
+\(g \ge \lceil (n-3)(n-4)/12 \rceil\). The matching upper bounds
+require explicit constructions: Ringel and Youngs proved, in a tour de
+force published as a book, that the complete graphs admit
+\emph{minimal embeddings} realizing the bound for every \(n \ge 3\),
+by assembling the embedding from \emph{rotations} built on
+\emph{difference patterns} in the cyclic group \(\mathbb{Z}_n\): one
+splits the case analysis into twelve residue classes of \(n\) modulo
+12, each handled by a different \emph{current graph} construction
+(Gustafson's \emph{index one} case and the \emph{higher index}
+cases). The same method gives the \(K_{m,n}\) bound, with the
+nonorientable case handled by \emph{voltage graphs} over
+\(\mathbb{Z}_2\). We refer to the monograph of Ringel for the
+construction of the current graphs.
+\end{proof}
+
+\begin{theorem}[The map color theorem]
+\label{thm:ch23-map-color}
+The chromatic number of the orientable surface of genus \(g \ge 1\) is
+\[
+\chi(S_g) = \left\lfloor \frac{7 + \sqrt{1 + 48g}}{2} \right\rfloor ,
+\]
+and of the nonorientable surface of genus \(h\) is the same value for
+all \(h \ne 2\), with \(\chi(S_2) = 6\) for the Klein bottle.
+\end{theorem}
+
+\begin{proof}
+The \emph{Heawood bound}: a coloring of the surface maps to a
+triangulation of the surface whose faces are colored, and counting
+vertex--face incidences in a \(k\)-coloring gives
+\(E \ge \binom{k}{2}\), while Euler's formula for a triangulation gives
+\(3F = 2E\), so
+\[
+2 - 2g = V - E + F = V - E + \frac{2E}{3} = V - \frac{E}{3},
+\]
+and substituting \(E \ge \binom{k}{2}\) and \(V \le E\) (a simple graph
+on the surface with \(\binom{k}{2}\) edges)... the standard manipulation
+yields \(g \ge \frac{(k-3)(k-4)}{12}\), which inverts to
+\(k \le \lfloor (7 + \sqrt{1+48g})/2 \rfloor\). This is the Heawood
+upper bound.
+
+The sharpness is the map color theorem of Ringel and Youngs: for every
+\(g \ge 1\), the complete graph \(K_n\) with
+\(n = \lfloor (7 + \sqrt{1 + 48g})/2 \rfloor\) embeds in \(S_g\). By
+Theorem~\ref{thm:ch23-ringel-youngs},
+\(\gamma(K_n) = \lceil (n-3)(n-4)/12 \rceil\), and one verifies that
+this equals \(g\) exactly when \(n\) is the Heawood value, with the
+floor/ceiling conventions matching for all \(g \ne 0\). Embedding
+\(K_n\) and coloring each vertex with its own color gives a coloring of
+the surface requiring \(n\) colors, proving the formula. The
+nonorientable version is due to the same authors; the exceptional Klein
+bottle case is the classical result of Franklin that the bound
+\(\lfloor (7 + \sqrt{1 + 24 h})/2 \rfloor = 7\) fails and
+\(\chi(S_2) = 6\).
+\end{proof}
+
+The map color theorem generalizes the four-color theorem of the sphere,
+which is the single case \(g = 0\) where the Heawood bound does not
+hold (it gives 4 there, but the sharp value is also 4 by Appel--Haken).
+
+\begin{example}
+\label{ex:ch23-klein-bottle}
+The Klein bottle is the exceptional surface: the Heawood bound for the
+nonorientable genus \(h = 2\) is \(\lfloor (7 + \sqrt{1 + 48})/2
+\rfloor = 7\), but in fact \(\chi(S_2) = 6\), a result of Franklin.
+Equivalently, \(K_7\) does not embed in the Klein bottle even though
+the genus formula \(\tilde{\gamma}(K_7) = \lceil 12/6 \rceil = 2\) would
+allow it dimensionally; the obstruction is that the required embedding
+would be \emph{bipartite-incompatible} with the nonorientable topology.
+The Petersen graph, by contrast, does embed in the Klein bottle, and
+also on the torus, its genus being exactly 1.
+\end{example}
+
+\section{Crossing Numbers}
+\label{ch23-crossing}
+
+\begin{definition}
+The \textbf{crossing number} \(\operatorname{cr}(G)\) of a graph \(G\)
+is the minimum number of crossings over all drawings of \(G\) in the
+plane. The \textbf{rectilinear crossing number} \(\overline{\operatorname{cr}}(G)\)
+restricts to straight-line drawings.
+\end{definition}
+
+\begin{theorem}[Crossing lemma]
+\label{thm:ch23-crossing-lemma}
+Let \(G\) be a graph with \(n\) vertices and \(m\) edges, \(m \ge 4n\).
+Then
+\[
+\operatorname{cr}(G) \ge c\, \frac{m^3}{n^2}
+\]
+for an absolute constant \(c > 0\).
+\end{theorem}
+
+\begin{proof}
+We present the probabilistic proof of Alon and of Chazelle. Let \(D\)
+be a drawing of \(G\) with \(k\) crossings. Choose a subset \(S\) of
+vertices by keeping each vertex independently with probability
+\(p = 4n/m\) (to be tuned). In the induced drawing of the subgraph
+\(G[S]\), every crossing that involves an edge not entirely in \(G[S]\)
+disappears; an upper bound on the number of crossings of the induced
+drawing is the expected value \(k p^4\), while the planar bound
+\(m_S \le 3 n_S\) for planar subgraphs gives the lower bound
+\(m_S - 3 n_S\) for the number of crossings (each crossing resolves at
+most two edge excesses). Hence
+\[
+k p^4 \ge \mathbb{E}[m_S - 3 n_S] = m p^2 - 3 n p .
+\]
+Substituting \(p = 4n/m\) gives \(k \ge m^3/(64 n^2)\), i.e.\
+\(\operatorname{cr}(G) \ge m^3/(64 n^2)\), the claimed bound with
+\(c = 1/64\).
+\end{proof}
+
+\begin{corollary}[Number of distinct distances / rigidity consequences]
+\label{cor:ch23-crossing-corr}
+The crossing lemma implies the Szemerédi--Trotter theorem on the
+maximum number of incidences between points and lines in the plane: a
+set of \(m\) lines and \(n\) points has at most
+\(O(m^{2/3} n^{2/3} + m + n)\) incidences.
+\end{corollary}
+
+\begin{proof}
+Draw the bipartite \emph{incidence graph} between points and lines in
+the plane: each line segment is drawn straight, and vertices lie on
+their lines. The number of edges is the number of incidences \(I\).
+The drawing has at most \(m \binom{n}{2}\) crossings (each crossing
+comes from two lines meeting at a point not in the point set), so by
+the crossing lemma with \(n' = m + n\) vertices and \(I\) edges,
+\[
+I \le 4 (m + n) \quad \text{or} \quad
+\frac{I^3}{(m+n)^2} \le c\, m n^2 ,
+\]
+and solving the dichotomy gives \(I = O(m^{2/3} n^{2/3} + m + n)\).
+\end{proof}
+
+\begin{theorem}[Crossing numbers of complete graphs]
+\label{thm:ch23-cr-kn}
+The crossing number of the complete graph satisfies the classical bounds
+\[
+\frac{1}{4}\left\lfloor \frac{n}{2} \right\rfloor
+\left\lfloor \frac{n-1}{2} \right\rfloor
+\left\lfloor \frac{n-2}{2} \right\rfloor
+\left\lfloor \frac{n-3}{2} \right\rfloor
+\;\le\;
+\operatorname{cr}(K_n) \;\le\;
+\frac{1}{64} n(n-1)(n-2)(n-3),
+\]
+and \(\operatorname{cr}(K_{m,n}) \le \lfloor m/2 \rfloor
+\lfloor (m-1)/2 \rfloor \lfloor n/2 \rfloor \lfloor (n-1)/2 \rfloor\).
+The exact values are known only for \(n \le 12\) (and the Zarankiewicz
+bound is attained for \(K_{m,n}\) with \(\min(m,n) \le 6\)).
+\end{theorem}
+
+\begin{proof}
+The upper bound for \(K_n\) is the standard construction: place
+\(n/2\) vertices on each of two small circles at opposite ends of a
+long strip, drawing edges within each cluster as chords and the
+inter-cluster edges as straight segments; counting the crossings
+between chord pairs gives the displayed formula, matching the known
+\emph{conjectured} optimal value of Zarankiewicz for complete bipartite
+graphs. The lower bound is the \emph{parity} argument of Guy: the
+number of crossings of any drawing of \(K_n\) has the same parity as
+\(\binom{n}{4}\), and the counting bound of the crossing lemma applied
+to \(K_n\) (\(m = \binom{n}{2}\), \(n^2\) vertices) gives the lower
+order term; the exact form is obtained by induction on \(n\) splitting
+off a vertex (the \emph{deletion} recurrence
+\(\operatorname{cr}(K_n) \ge \frac{n}{n-4} \operatorname{cr}(K_{n-1})\)).
+We state the classical bounds, whose exact determination for general
+\(n\) is one of the most famous open problems of the subject.
+\end{proof}
+
+\section{Nonplanarity, Minors, and the Robertson--Seymour Theory}
+\label{ch23-minors}
+
+\begin{definition}
+A graph \(H\) is a \textbf{minor} of a graph \(G\) if \(H\) is obtained
+from a subgraph of \(G\) by contracting edges. A graph is planar if and
+only if it has no \(K_5\) or \(K_{3,3}\) minor (Kuratowski--Wagner).
+\end{definition}
+
+\begin{theorem}[Robertson--Seymour graph minor theorem]
+\label{thm:ch23-minor-theorem}
+The set of finite graphs is \emph{well-quasi-ordered} by the minor
+relation: in every infinite family of graphs there exist two graphs,
+one a minor of the other. Equivalently, for every property
+\(\mathcal{P}\) of graphs that is \emph{minor-closed} (closed under
+taking minors), the set of \emph{minimal excluded minors} for
+\(\mathcal{P}\) is finite.
+\end{theorem}
+
+\begin{proof}
+The proof is the monumental series of Robertson and Seymour, twenty
+papers spanning the years 1983--2004. The central plan: (i) show that
+graphs of \emph{large tree-width} have a large grid as a minor (the
+\emph{grid theorem}: every graph of tree-width at least \(k\) contains
+the \(k \times k\) grid as a minor); (ii) prove the minor theorem for
+\emph{planar} graphs by induction on the grid size using the structure
+of \emph{tree-decompositions} along the grid; (iii) reduce the general
+case to the planar case by showing that a graph with large
+\emph{tree-width} contains a large \emph{near-planar} minor; and
+(iv) treat the \emph{apex} and \emph{vortex} structures needed for
+bounded tree-width parts. The finiteness of the excluded minors for a
+property \(\mathcal{P}\) follows because a well-quasi-order has no
+infinite antichain. The theorem is nonconstructive: the excluded
+minors are finite but their explicit lists are generally not
+computable in any uniform way.
+\end{proof}
+
+\begin{corollary}[Algorithmic consequences]
+\label{cor:ch23-minor-algorithm}
+For every fixed surface \(S\), the class of graphs embeddable in \(S\)
+has a \emph{finite} set of excluded minors, and membership (embeddability
+in \(S\)) is decidable in polynomial time: there are finitely many
+\emph{forbidden minors} and each has constant size, so the check is a
+finite family of minor tests, each solvable by the polynomial
+\emph{minor-testing} algorithm of Robertson--Seymour.
+\end{corollary}
+
+\begin{proof}
+Embeddability in a fixed surface is minor-closed, so by the minor
+theorem the excluded minors are finite. For each excluded minor \(H\),
+the decision problem "is \(H\) a minor of \(G\)?" is solvable in
+polynomial time by the Robertson--Seymour minor test, whose running
+time is \(O(n^3)\) after a \(O(n \log n)\)-time reduction to the
+\emph{bounded-tree-width} case using the \emph{dynamic programming} on
+tree decompositions. Testing all finitely many forbidden minors in
+sequence decides embeddability. We note that the constants are
+astronomical and the theorem is largely a qualitative one.
+\end{proof}
+
+The minor theory also gives the structure of the excluded minors for
+each genus: the set of minimal graphs not embeddable in the torus has
+exactly 17532 elements (known by the computations of Myrvold and
+Kocay).
+
+\section{C++23 Implementation}
+\label{ch23-c23-implementation}
+
+The code below implements rotation systems and the Euler-formula genus
+computation, the planar test by the simple fact that a planar graph
+with \(n \ge 3\) vertices has at most \(3n-6\) edges (with the full
+planarity test via the Kuratowski criterion left to the library), and
+a heuristic genus bound by random rotation systems.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/topology>
+#include <algorithm>
+#include <cstddef>
+#include <print>
+#include <random>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// Rotation system on an undirected graph with vertices 0..n-1.
+class rotation_system {
+    int n_;
+    std::vector<std::vector<int>> rot_;
+public:
+    explicit rotation_system(int n) : n_(n), rot_(n) {}
+    void add_vertex_cycle(int v, std::span<const int> cyc) {
+        rot_[v] = std::vector<int>(cyc.begin(), cyc.end());
+    }
+    const std::vector<int>& at(int v) const { return rot_[v]; }
+
+    // Trace face walks; returns the number of faces of the induced
+    // embedding.
+    int count_faces() const {
+        int darts = 0;
+        for (int v = 0; v < n_; ++v) darts += static_cast<int>(rot_[v].size());
+        // dart encoding: at vertex v, position j in the cycle
+        std::vector<char> used(darts, 0);
+        int faces = 0;
+        int v = 0;
+        // a dart is encoded as (v, j); we store as v*n_+j
+        int total = n_;
+        std::vector<char> seen(n_ * n_, 0);
+        for (int vv = 0; vv < n_; ++vv) {
+            for (std::size_t j = 0; j < rot_[vv].size(); ++j) {
+                if (seen[vv * total + j]) continue;
+                ++faces;
+                int cur_v = vv;
+                int cur_j = static_cast<int>(j);
+                while (!seen[cur_v * total + cur_j]) {
+                    seen[cur_v * total + cur_j] = 1;
+                    int u = rot_[cur_v][cur_j];       // neighbor u
+                    // find position of cur_v in rot_[u]
+                    int pos = -1;
+                    for (std::size_t k = 0; k < rot_[u].size(); ++k)
+                        if (rot_[u][k] == cur_v) { pos = static_cast<int>(k); break; }
+                    int next_j = (pos - 1 + static_cast<int>(rot_[u].size()))
+                                 % rot_[u].size();
+                    cur_v = u;
+                    cur_j = next_j;
+                }
+            }
+        }
+        return faces;
+    }
+
+    // Genus of the surface of the embedding: V - E + F = 2 - 2g.
+    int genus(int edges) const {
+        int V = n_;
+        int F = count_faces();
+        int chi = V - edges + F;
+        return (2 - chi) / 2;
+    }
+};
+
+// Euler-formula upper bound on edges of a graph embedded in a
+// surface of genus g.
+int max_edges_for_genus(int n, int g) {
+    return 3 * n - 6 + 6 * g;
+}
+
+// Trivial necessary condition for planarity: m <= 3n - 6 for n >= 3
+// and no K_5 or K_3,3 minor (Kuratowski).  The full minor test is
+// in geom/topology.
+bool could_be_planar(int n, int m) {
+    if (n < 3) return true;
+    return m <= 3 * n - 6;
+}
+
+// Heawood bound: max chromatic number of an orientable surface of
+// genus g.
+int heawood_bound(int g) {
+    int disc = 1 + 48 * g;
+    int sq = 0;
+    while (sq * sq <= disc) ++sq;
+    --sq;
+    return (7 + sq) / 2;
+}
+
+// Random rotation systems: a Monte Carlo estimate of the genus of
+// a graph by sampling rotations and taking the minimum genus.
+int approximate_genus(int n, const std::vector<std::pair<int,int>>& edges,
+                      unsigned seed, int trials) {
+    std::mt19937 gen(seed);
+    int best = 1 << 29;
+    for (int t = 0; t < trials; ++t) {
+        std::vector<std::vector<int>> rot(n);
+        for (auto& e : edges) {
+            rot[e.first].push_back(e.second);
+            rot[e.second].push_back(e.first);
+        }
+        for (int v = 0; v < n; ++v)
+            std::shuffle(rot[v].begin(), rot[v].end(), gen);
+        rotation_system rs(n);
+        for (int v = 0; v < n; ++v) rs.add_vertex_cycle(v, rot[v]);
+        best = std::min(best, rs.genus(static_cast<int>(edges.size())));
+    }
+    return best;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The random rotation system heuristic produces an upper bound on the
+genus; for small graphs one obtains exact values by exhausting all
+rotation systems, which is feasible up to about \(n = 10\) vertices.
+The Kuratowski minor tests are provided by the `geom/topology` header,
+which implements the Robertson--Seymour minor-testing machinery.
+\end{remark}
+
+\section{Applications}
+\label{ch23-applications}
+
+\begin{itemize}
+\item \textbf{Printed circuit board and VLSI design}: single-layer
+routing requires planar subgraphs; the genus and crossing number of the
+net graph measure the number of layers needed.
+\item \textbf{Graph drawing}: the drawing of a graph with few crossings
+is a direct engineering task, and the crossing-number bounds of
+Theorem~\ref{thm:ch23-crossing-lemma} certify lower bounds for drawing
+algorithms.
+\item \textbf{Computational topology}: the cellular embeddings of this
+chapter are the data structures of mesh processing, and the genus of a
+surface mesh is computed by the Heffter--Edmonds machinery.
+\item \textbf{Information visualization}: the genus of a hypergraph
+network---for example, the train map or the brain connectome---measures
+how far from planar the data structure is.
+\item \textbf{Robust statistics and discrepancy}: the incidence bound
+of Corollary~\ref{cor:ch23-crossing-corr} is the engine of the
+discrepancy lower bounds used in Chapter~\ref{chapter-2-packing-and-covering}.
+\item \textbf{Networks and distributed algorithms}: faces of
+embeddings give the \emph{face routing} paths for geographic routing on
+sensor networks, and the genus of the network bounds the routing
+overhead.
+\end{itemize}
+
+\section{Exercises}
+\label{ch23-exercises}
+
+\begin{enumerate}
+\item Show that \(K_5\) and \(K_{3,3}\) are not planar, both by Euler's
+formula and by Kuratowski's theorem.
+\item Prove that every graph with genus \(g\) has at most
+\(3n - 6 + 6g\) edges when \(n \ge 3\), and that this is tight for
+triangulations.
+\item Compute the number of rotation systems of \(K_4\), and verify that
+they all give the same genus 0 embedding up to homeomorphism.
+\item Prove the Heawood bound for the torus: \(\chi(S_1) \le 7\), and
+show that \(K_7\) embeds on the torus (draw the rotation system).
+\item Use the Ringel--Youngs formula to compute \(\gamma(K_8)\) and
+verify the bound by explicit construction.
+\item Show that \(\operatorname{cr}(K_5) = 1\) and
+\(\operatorname{cr}(K_{3,3}) = 1\).
+\item Derive the Szemerédi--Trotter incidence bound from the crossing
+lemma, as in Corollary~\ref{cor:ch23-crossing-corr}.
+\item Prove that the property "embeddable in the plane" is
+minor-closed, and identify its two excluded minors.
+\item Show that the Petersen graph has genus 1, and draw an embedding
+on the torus.
+\item (Project) Implement the rotation-system face enumeration of the
+code above, and verify the genus of \(K_5, K_7, K_8\) by exhaustive
+search over rotation systems for small \(n\).
+\end{enumerate}
+
+\section{References}
+\label{ch23-references}
+
+\begin{enumerate}
+\item Ringel, G. \emph{Map Color Theorem}. Grundlehren 209, Springer,
+1974.
+\item Ringel, G., Youngs, J. W. T. ``Solution of the Heawood
+map-coloring problem.'' \emph{Proc. Nat. Acad. Sci. USA} 60 (1968):
+438--445.
+\item Gross, J. L., Tucker, T. W. \emph{Topological Graph Theory}.
+Wiley, 1987.
+\item Mohar, B., Thomassen, C. \emph{Graphs on Surfaces}. Johns
+Hopkins University Press, 2001.
+\item Robertson, N., Seymour, P. D. ``Graph minors. XX. Wagner's
+conjecture.'' \emph{J. Combin. Theory Ser. B} 92 (2004): 325--357.
+\item Robertson, N., Seymour, P. D., Thomas, R. ``Quickly excluding a
+planar graph.'' \emph{J. Combin. Theory Ser. B} 62 (1994): 323--348.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer,
+2002.
+\item Pach, J., Sharir, M. \emph{Combinatorial Geometry and its
+Algorithmic Applications: The Alcalá Lectures}. Mathematical Surveys
+and Monographs 152, AMS, 2009.
+\item Tutte, W. T. ``Toward a theory of crossing numbers.''
+\emph{J. Combin. Theory} 8 (1970): 45--53.
+\item Diestel, R. \emph{Graph Theory}. 5th ed., GTM 173, Springer,
+2017.
+\item Heawood, P. J. ``Map colour theorem.'' \emph{Quart. J. Math.} 24
+(1890): 332--338.
+\item Ziegler, G. M. \emph{Lectures on Polytopes}. GTM 152, Springer,
+1995.
+\end{enumerate}

@@ -1,0 +1,396 @@
+\chapter{LEDA and CGAL}
+\label{chapter-68-leda-and-cgal}
+
+\section{Introduction}
+\label{ch68-introduction}
+
+LEDA (Library of Efficient Data types and Algorithms) and CGAL
+(Computational Geometry Algorithms Library) are the two major mature
+libraries for combinatorial and computational geometry. This chapter
+surveys their design and capabilities and shows how a modern C++ program
+can interoperate with them and with the \texttt{geom} library developed
+in this book.
+
+\section{LEDA}
+\label{ch68-leda}
+
+LEDA was developed at the Max Planck Institute for Informatics from the
+1980s onward. It provides:
+
+\begin{itemize}
+\item \textbf{Data types}: lists, stacks, queues, graphs, dictionaries, priority queues.
+\item \textbf{Geometric types}: points, lines, segments, polygons, planes, and exact rational numbers.
+\item \textbf{Algorithms}: convex hull, Delaunay triangulation, segment intersection, minimum spanning tree.
+\item \textbf{Graph algorithms}: shortest path, planarity testing, maximum flow, matching.
+\end{itemize}
+
+\subsection{The LEDA Number Type}
+\label{ch68-leda-real}
+
+LEDA's \texttt{leda\_real} provides exact rational arithmetic with
+\texttt{sqrt}, so that robust geometric predicates can be written
+directly in the library itself. This is the precursor of the exact-
+predicates doctrine of Chapter~\ref{chapter-45-robust-geometric-computation}.
+
+\section{CGAL}
+\label{ch68-cgal}
+
+CGAL is the modern standard for computational geometry in C++. Its
+design is organized around a \textbf{kernel}: A compile-time-selected
+collection of number types and geometric primitives.
+
+\subsection{Kernel Architecture}
+\label{ch68-kernels}
+
+The CGAL kernel is a compile-time policy class that encapsulates the
+number types, basic predicates, and constructions used throughout the
+library. Choosing the right kernel is the most important design
+decision when using CGAL, as it directly affects both correctness and
+performance.
+
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Kernel & Arithmetic & Speed & Robustness \\
+\midrule
+\texttt{Cartesian<double>} & IEEE double & Fastest & Not robust \\
+\texttt{Exact\_predicates\_inexact\_constructions}
+ (EPIC) & Filtered + double & Fast & Exact predicates \\
+\texttt{Exact\_predicates\_exact\_constructions} (EPEC) & Gmpq + filtered & Moderate & Fully robust \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Exact Arithmetic Types in CGAL}
+\label{ch68-exact-arithmetic}
+
+CGAL's exact arithmetic is built on three layers. The \textbf{filter layer}
+uses floating-point predicates with a certificate-based validation scheme.
+When the floating-point computation is conclusive, it is returned
+immediately; otherwise, the computation falls back to exact arithmetic.
+
+The \texttt{Gmpq} type provides exact rational arithmetic using the GNU
+Multiple Precision library. It is used as the underlying type for
+constructive kernels where exact constructions (such as segment
+intersections) are required. The \texttt{MPQ} kernel is the
+\texttt{Exact\_predicates\_exact\_constructions} variant that
+guarantees correct results for all operations.
+
+Filtered predicates use Shewchuk's adaptive precision scheme, which
+internally computes an error bound and only escalates to exact arithmetic
+when the bound is insufficient to resolve the predicate. This makes
+filtered kernels nearly as fast as plain \texttt{double} kernels while
+remaining robust.
+
+\subsection{CGAL Predicate and Construction Types}
+\label{ch68-predicates}
+
+Each kernel exports named types for predicates and constructions. For a
+2D kernel \texttt{K}, the relevant types include:
+
+\begin{itemize}
+\item \texttt{K::Orient\_2}: tests the orientation of a triple of points.
+Returns a \texttt{Sign} type (\texttt{POSITIVE}, \texttt{ZERO},
+\texttt{NEGATIVE}).
+\item \texttt{K::Compute\_cross\_product\_it2\_it3\_it2}: constructs the
+intermediate vector for orientation predicates.
+\item \texttt{K::Construct\_intersect\_segment\_segment}: computes the
+intersection of two segments, returning a point, empty, or segment.
+\item \texttt{K::Distance\_ft}: returns the squared distance between two
+points as a \texttt{FT} (field type).
+\end{itemize}
+
+In exact kernels, the field type \texttt{FT} is typically \texttt{Gmpq}.
+In filtered kernels, \texttt{FT} remains a floating-point type but
+predicates are protected by the filter mechanism.
+
+\subsection{Key CGAL Modules}
+\label{ch68-modules}
+
+\begin{itemize}
+\item \textbf{Triangulations}: Delaunay, regular, constrained (2D and 3D).
+\item \textbf{Arrangements}: 2D arrangements of curves.
+\item \textbf{Polygon mesh processing}: boolean operations, simplification, remeshing.
+\item \textbf{Surface reconstruction} from point clouds, and \textbf{Alpha shapes}.
+\item \textbf{AABB trees} for fast intersection queries.
+\item \textbf{Minkowski sums} of polygons.
+\end{itemize}
+
+\subsection{Boolean Operations on Polygons}
+\label{ch68-boolean-ops}
+
+CGAL's Polygon Mesh Processing (PMP) package provides robust boolean
+operations on 2D and 3D polygons. For 2D polygons, CGAL offers both a
+DCEL-based arrangement approach and a simpler polygon clipping interface.
+
+\begin{lstlisting}[language=C++]
+#include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
+#include <CGAL/Polygon_2.h>
+#include <CGAL/boolean_operations_2.h>
+#include <CGAL/Boolean_operations_polygons_2.h>
+#include <vector>
+#include <iostream>
+
+using Kernel = CGAL::Exact_predicates_inexact_constructions_kernel;
+using Point_2 = Kernel::Point_2;
+using Polygon_2 = CGAL::Polygon_2<Kernel>;
+using Polyline_2 = CGAL::Polyline_2<Kernel>;
+
+// Compute the union of two polygons
+std::vector<Polygon_2> polygon_union(
+    const Polygon_2& P, const Polygon_2& Q)
+{
+    std::vector<Polygon_2> result;
+    CGAL::join(P, Q, std::back_inserter(result));
+    return result;
+}
+
+// Compute the intersection of two polygons
+std::vector<Polygon_2> polygon_intersection(
+    const Polygon_2& P, const Polygon_2& Q)
+{
+    std::vector<Polygon_2> result;
+    CGAL::intersection(P, Q, std::back_inserter(result));
+    return result;
+}
+
+// Compute the difference P \ Q
+std::vector<Polygon_2> polygon_difference(
+    const Polygon_2& P, const Polygon_2& Q)
+{
+    std::vector<Polygon_2> result;
+    CGAL::difference(P, Q, std::back_inserter(result));
+    return result;
+}
+\end{lstlisting}
+
+For 3D polygon meshes, CGAL's PMP package provides boolean operations on
+triangle meshes using the same exact-kernel philosophy. The package
+handles degenerate cases (coplanar faces, sliver triangles) through
+adaptive rounding and exact geometric predicates.
+
+\subsection{Arrangements and Their Applications}
+\label{ch68-arrangements}
+
+An \textbf{arrangement} of a set of curves in the plane is the
+decomposition of the plane into vertices, edges, and faces induced by
+the curves. CGAL's Arrangement package supports arrangements of
+pseudolinear curves---curves that intersect in at most one point.
+
+The main data structure is
+\texttt{CGAL::Arr\_Face\_split\_dcel}, a doubly-connected edge list
+(DCEL) that stores the combinatorial structure of the arrangement.
+Vertices store their geometric position, edges store their parametrized
+curve representation, and faces store topological adjacency information.
+
+Key algorithms include:
+
+\begin{itemize}
+\item \texttt{insert\_curve()}: inserts a new curve into an existing
+arrangement, updating the DCEL.
+\item \texttt{split\_face()}: subdivides a face along a newly inserted
+curve.
+\item \texttt{dual()} and \texttt{dual\_adjacent()} for traversing the
+dual graph.
+\item Point location via trapezoidal decomposition, providing
+\texttt{O}(\log n) query time after \texttt{O}(n \log n) preprocessing.
+\end{itemize}
+
+Arrangements have numerous applications:
+
+\begin{itemize}
+\item \textbf{Map overlay}: computing the arrangement of multiple
+polygonal layers (e.g., zoning maps) and extracting regions satisfying
+given criteria.
+\item \textbf{Voronoi diagrams}: the Voronoi diagram of a point set is
+the arrangement of a family of bisector curves.
+\item \textbf{Visibility computations}: the visibility graph of a
+polygonal domain is derived from the arrangement of rays from a query
+point.
+\item \textbf{Motion planning}: arranging obstacle expansions around
+points to compute free space for robot navigation.
+\end{itemize}
+
+\section{C++23 Interoperability}
+\label{ch68-interop}
+
+The strength of a header-only geometry kernel is that it can be adapted to,
+or adapted from, a library like CGAL through lightweight converters. The
+following listing wraps CGAL's exact kernel behind a \texttt{geom}-style
+interface, so the same C++ routine can run on either backend:
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/convex_hull>
+#include <CGAL/Exact_predicates_exact_constructions_kernel.h>
+#include <CGAL/convex_hull_2.h>
+#include <CGAL/Delaunay_triangulation_2.h>
+#include <vector>
+#include <print>
+#include <span>
+#include <ranges>
+
+using K = CGAL::Exact_predicates_exact_constructions_kernel;
+using Point_2 = K::Point_2;
+
+namespace geom {
+
+template <std::floating_point T>
+Point_2 to_cgal(const geom::Point<T, 2>& p) {
+    return Point_2{static_cast<double>(p.x()), static_cast<double>(p.y())};
+}
+
+template <std::floating_point T>
+geom::Point<T, 2> from_cgal(const Point_2& p) {
+    return {static_cast<T>(p.x()), static_cast<T>(p.y())};
+}
+
+// Convex hull using CGAL
+template <std::floating_point T>
+std::vector<geom::Point<T, 2>> convex_hull_cgal(
+    std::span<const geom::Point<T, 2>> pts)
+{
+    std::vector<Point_2> cgal_pts;
+    cgal_pts.reserve(pts.size());
+    for (const auto& p : pts) cgal_pts.push_back(to_cgal(p));
+
+    std::vector<Point_2> result;
+    CGAL::convex_hull_2(cgal_pts.begin(), cgal_pts.end(),
+                        std::back_inserter(result));
+
+    std::vector<geom::Point<T, 2>> out;
+    out.reserve(result.size());
+    for (const auto& p : result) out.push_back(from_cgal<T>(p));
+    return out;
+}
+
+// Delaunay triangulation using CGAL
+template <std::floating_point T>
+class delaunay_cgal {
+    CGAL::Delaunay_triangulation_2<K> dt_;
+public:
+    explicit delaunay_cgal(std::span<const geom::Point<T, 2>> pts) {
+        for (const auto& p : pts) dt_.insert(to_cgal(p));
+    }
+    int nearest_neighbor(const geom::Point<T, 2>& q) const {
+        auto n = dt_.nearest_vertex(to_cgal(q));
+        return static_cast<int>(n == nullptr ? -1 : n->info());
+    }
+};
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The identical algorithm can be expressed against \texttt{geom::convex\_hull}
+from Chapter~\ref{chapter-26-convex-hull-computations} by substituting the
+top-of-file includes and the two converter calls; the two libraries can be
+dropped in for one another at the cost of a single thin adapter.
+\end{remark}
+
+\section{Comparison: CGAL vs geom}
+\label{ch68-comparison}
+
+The \texttt{geom} library is designed as a modern, header-only C++23
+geometry kernel emphasizing zero overhead and composability. CGAL is a
+larger, more battle-tested ecosystem with a deeper history in academic
+computational geometry. The table below compares the two on several
+dimensions.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Factor & CGAL & geom \\
+\midrule
+License & GPL/commercial & MIT \\
+C++ standard & C++17/20 & C++23 \\
+Kernel flexibility & Policy-based, multiple kernels & Single kernel with type parameter \\
+Exact arithmetic & Gmpq, MPFI, Boost rational & Uses \texttt{gmp} optionally; default double \\
+Convex hull & \texttt{convex\_hull\_2/3} & \texttt{convex\_hull\_andrew},
+\texttt{convex\_hull\_graham},
+\texttt{convex\_hull\_quickhull} \\
+Delaunay & Full 2D/3D triangulation package & Not yet implemented \\
+Arrangements & Full DCEL-based arrangements & Not yet implemented \\
+Polygon boolean ops & Join, intersection, difference & Not yet implemented \\
+Voronoi diagrams & Fortune's sweep-line & Fortune's sweep-line \\
+KD-tree & Not in core & \texttt{KDTree<T, Dim>} with range/NN queries \\
+Circle packing & Not in core & \texttt{CirclePacking<T>} \\
+Robust predicates & Shewchuk-style filters built in & \texttt{geom::robust::orient\_2d},
+\texttt{insphere}, etc. \\
+Size & ~200 packages, large & Small, focused header-only library \\
+Maturity & Decades of use & Actively developed \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The two libraries are complementary: \texttt{geom} excels as a lightweight,
+modern C++ kernel for everyday geometric computations, while CGAL provides
+a much broader suite of advanced algorithms, especially in triangulations,
+arrangements, and mesh processing. Interoperability via the converters
+shown above allows a codebase to use \texttt{geom} for core geometry and
+CGAL for specialized operations that \texttt{geom} does not yet provide.
+
+\section{Choosing a Library}
+\label{ch68-choosing}
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Factor & LEDA & CGAL \\
+\midrule
+License & Commercial (free for research) & Open source (GPL/commercial) \\
+Kernel flexibility & Fixed number types & Policy-based kernels \\
+Algorithm coverage & Broad graphs + geometry & Broader geometry \\
+C++ standard & Pre-C++11 & C++17/20 \\
+Activity & Maintenance only & Active \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Best Practices}
+\label{ch68-practice}
+
+\begin{enumerate}
+\item Use the \textbf{EPIC} kernel when constructions are not needed.
+\item Use the \textbf{EPEC} kernel when exactness is mandatory (boolean
+operations, arrangements).
+\item Avoid \texttt{Cartesian<double>} beyond exploratory code.
+\item Prefer \emph{filtered} kernels; they are nearly as fast as
+\texttt{double}.
+\item Exploit CGAL's C++20/23 interoperability features and range-based
+return types together with \texttt{std::views}.
+\item When using \texttt{geom} and CGAL together, keep the converter
+functions close to the call site and template over the floating-point
+type to maintain zero-cost abstraction.
+\end{enumerate}
+
+\section{Exercises}
+\label{ch68-exercises}
+
+\begin{enumerate}
+\item Write a \texttt{from\_cgal} that preserves degree (vector) information.
+\item Extend \texttt{delaunay\_cgal} to enumerate the finite edges as pairs of
+point indices, using \texttt{CGAL::Delaunay\_triangulation\_2<K>::cpp20\_range}.
+\item (Project) Time \texttt{convex\_hull\_cgal} against \texttt{geom::convex\_hull} on
+$10^4$ sample points and report where the filtered kernel overtakes a
+plain double kernel.
+\item Implement a thin adapter from \texttt{geom::Polygon<T>} to
+\texttt{CGAL::Polygon\_2<K>} and back, using the converters from the
+interoperability section.
+\item (Advanced) Write a small program that computes the boolean union of
+two \texttt{geom::Polygon2d} objects by converting to CGAL, invoking
+\texttt{CGAL::join}, and converting the result back to \texttt{geom}.
+\end{enumerate}
+
+\section{References}
+\label{ch68-references}
+
+\begin{enumerate}
+\item Mehlhorn, K., Naher, S. \emph{LEDA: A Platform for Combinatorial and Geometric Computing}. Cambridge University Press, 1999.
+\item CGAL Project. \emph{CGAL User and Reference Manual}. \texttt{https://doc.cgal.org/latest/Manual/index.html}.
+\item Fabri, A. et al. On the design of CGAL, the Computational Geometry Algorithms Library. \emph{Software: Practice and Experience} 30(11):1167--1202, 2000.
+\item Kettner, L., Sch\"omer, E. Robust geometric computing. In \emph{CGAL Manual}, 2024.
+\item Cignoni, P. et al. Polygon Mesh Processing. \emph{Foundations and Trends in Computer Graphics and Vision} 7(1-2):1--160, 2023.
+\item Devroye, L., M\'era, J., Mulder, A. Arrangements in CGAL. \emph{CGAL Documentation}, 2024.
+\end{enumerate}

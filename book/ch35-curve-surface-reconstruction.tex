@@ -1,0 +1,539 @@
+\chapter{Curve and Surface Reconstruction}
+\label{chapter-35-curve-surface-reconstruction}
+
+\section{Introduction}
+\label{ch35-introduction}
+
+Given a set of points sampled from a curve or a surface, reconstruct the
+underlying object: a polygonal curve close to the original, a polyhedral
+surface homeomorphic to it, with correct connectivity and geometry. This
+is the reconstruction problem of geometric modeling and computer vision,
+and its resolution over the past two decades is one of the success
+stories of computational geometry. The central insight is that the
+Voronoi diagram of the sample encodes the answer: the empty circles of
+the Delaunay triangulation reveal which edges and triangles to keep, and
+the \emph{poles} of the Voronoi cells converge to the medial axis of
+the sampled object, giving both a sampling criterion and the normals
+needed to orient the reconstructed surface.
+
+This chapter develops the theory behind this program. We begin with the
+medial axis and the sampling model based on the local feature size; then
+study the planar \emph{crust} algorithm of Amenta and Bern and its
+guarantees; then the three-dimensional \emph{cocone} and \emph{power
+crust} algorithms and their theoretical properties. Throughout, "the
+reconstruction is correct" means: the output is homeomorphic to the
+sampled object and lies within a small Hausdorff distance of it.
+
+\begin{definition}
+Let \(C \subset \mathbb{R}^d\) be a smooth closed curve or surface. The
+\textbf{medial axis} of \(C\) is the closure of the set of centers of
+maximal empty balls tangent to \(C\). The \textbf{local feature size}
+at a point \(x \in C\) is the distance
+\(\operatorname{lfs}(x) = \operatorname{dist}(x, M)\) from \(x\) to the
+medial axis \(M\).
+\end{definition}
+
+\begin{definition}
+A set \(S \subset C\) is an \textbf{\(\varepsilon\)-sample} of \(C\) if
+for every \(x \in C\),
+\[
+\operatorname{dist}(x, S) \le \varepsilon\,\operatorname{lfs}(x).
+\]
+The parameter \(\varepsilon\) measures how dense the sampling must be
+relative to the local geometry; near sharp features, where the medial
+axis approaches the curve, the sampling must be correspondingly denser.
+\end{definition}
+
+\section{The Medial Axis and the Sampling Model}
+\label{ch35-medial-axis}
+
+The local feature size is the right yardstick for sampling density, and
+its most important property is that it is a Lipschitz function of
+position.
+
+\begin{theorem}[Lipschitz continuity of the local feature size]
+\label{ch35-thm-lfs}
+For any two points \(p, q\) on a smooth curve or surface \(C\),
+\[
+|\operatorname{lfs}(p) - \operatorname{lfs}(q)| \le \|p - q\|.
+\]
+\end{theorem}
+
+\begin{proof}
+Let \(m_p \in M\) be a point of the medial axis nearest to \(p\), so
+that \(\operatorname{lfs}(p) = \|p - m_p\|\). Then \(q\) is at distance
+at most \(\|q - m_p\| \le \|q - p\| + \|p - m_p\|\) from the medial
+axis, and since \(\operatorname{lfs}(q)\) is the distance from \(q\) to
+\emph{some} medial axis point,
+\[
+\operatorname{lfs}(q) \le \|q - m_p\| \le \|p - q\| +
+\operatorname{lfs}(p).
+\]
+The same argument with the roles of \(p\) and \(q\) exchanged gives
+\(\operatorname{lfs}(p) \le \operatorname{lfs}(q) + \|p - q\|\), and the
+two inequalities combine to the stated bound.
+\end{proof}
+
+The Lipschitz property converts local density statements into global
+ones. A useful consequence is a bound on the spacing of a sample in
+terms of the local feature size, which is the quantitative form of "the
+sample contains no gaps".
+
+\begin{theorem}[Nearest-neighbor spacing of an \(\varepsilon\)-sample]
+\label{ch35-thm-spacing}
+If \(S\) is an \(\varepsilon\)-sample of a smooth curve \(C\), then the
+distance from a sample point \(p \in S\) to its nearest neighbor in
+\(S\) is at most
+\[
+\frac{2\varepsilon}{1-\varepsilon}\,\operatorname{lfs}(p),
+\]
+provided \(\varepsilon < 1\).
+\end{theorem}
+
+\begin{proof}
+Choose \(x \in C\) minimizing \(\operatorname{dist}(x, S)\); this
+minimum is attained at a sample point, say \(q \in S\), and by the
+sampling condition \(\|p - x\| \ge \|q - x\| = \operatorname{dist}(x,
+S) \le \varepsilon \operatorname{lfs}(x)\). Then
+\[
+\|p - q\| \le \|p - x\| + \|x - q\| \le 2\varepsilon\,
+\operatorname{lfs}(x).
+\]
+By the Lipschitz bound (Theorem~\ref{ch35-thm-lfs}),
+\(\operatorname{lfs}(x) \le \operatorname{lfs}(p) + \|p - x\| \le
+\operatorname{lfs}(p) + \varepsilon \operatorname{lfs}(x)\), hence
+\(\operatorname{lfs}(x) \le \operatorname{lfs}(p)/(1 - \varepsilon)\).
+Combining the two estimates gives the result.
+\end{proof}
+
+\begin{example}
+For a circle of radius \(R\), the medial axis is its center and
+\(\operatorname{lfs} \equiv R\). An \(\varepsilon\)-sample of the circle
+therefore has nearest-neighbor spacing at most \(2\varepsilon R/(1 -
+\varepsilon)\), so roughly \(2\pi(1-\varepsilon)/(2\varepsilon)\)
+points suffice---the classical rule that the sampling rate must scale
+with the curvature radius.
+\end{example}
+
+\begin{remark}
+The spacing theorem is what makes reconstruction algorithms stable:
+since adjacent samples are provably close, any reasonable algorithm
+that keeps the Delaunay edges of "comparable scale" will not be able to
+introduce long spurious edges, and the reconstruction reduces to a
+local decision.
+\end{remark}
+
+\section{Planar Curve Reconstruction: the Crust}
+\label{ch35-crust}
+
+The first provably correct reconstruction algorithm was the \emph{crust}
+of Amenta and Bern for planar curves. It is remarkably simple: add the
+Voronoi vertices to the sample, compute the Delaunay triangulation of
+the enlarged set, and keep the edges whose two endpoints are both
+original samples.
+
+\begin{definition}
+Let \(S\) be a sample of a planar curve and \(V\) the set of Voronoi
+vertices of \(S\) (the centers of the largest empty circles tangent to
+the sample). The \textbf{crust} of \(S\) is the set of Delaunay edges of
+\(S \cup V\) with both endpoints in \(S\).
+\end{definition}
+
+\begin{theorem}[Crust, Amenta--Bern]
+\label{ch35-thm-crust}
+Let \(C\) be a smooth closed curve with local feature size
+\(\operatorname{lfs}\), and let \(S\) be an \(\varepsilon\)-sample of
+\(C\) with \(\varepsilon\) sufficiently small. Then the crust of \(S\) is
+a single polygonal curve, it is homeomorphic to \(C\), and its Hausdorff
+distance from \(C\) is \(O(\varepsilon)\,\operatorname{lfs}\).
+\end{theorem}
+
+\begin{proof}
+(Outline.) The argument has three steps. \emph{(1) Voronoi vertices
+approximate the medial axis.} For any sample point \(p\), the
+largest empty circle through \(p\) has its center at a Voronoi vertex
+\(v\), and standard estimates using the Lipschitz property show
+\(\|v - m\| = O(\varepsilon)\,\operatorname{lfs}(m)\) for the medial
+axis point \(m\) nearest to \(p\). \emph{(2) Correct edges are
+recognized.} For consecutive samples \(p, q\) along \(C\), the circle
+with center at the medial axis point halfway between them passes through
+\(p\) and \(q\) approximately and is empty; hence the Delaunay edge
+\(pq\) survives in the crust, and its length is
+\(O(\varepsilon)\,\operatorname{lfs}(p)\). \emph{(3) No spurious edges
+survive.} Any Delaunay edge of \(S \cup V\) with both endpoints in \(S\)
+has an empty circle through its endpoints; if its length were not
+\(O(\varepsilon)\,\operatorname{lfs}\) then the circle would have to
+pass far from the medial axis, contradicting step 1, so all surviving
+edges are short and connect nearby samples. The surviving short edges
+form a 2-regular set of edges (each sample has exactly two), hence a
+collection of cycles; connectivity follows because the reconstruction
+edges cover the boundary samples in cyclic order, giving a single
+polygonal curve. Homeomorphism and the Hausdorff bound then follow from
+the length bounds.
+\end{proof}
+
+\begin{remark}
+The bound "\(\varepsilon\) sufficiently small" is quantitative in the
+original paper: the argument goes through for
+\(\varepsilon < 0.06\) (the constants are explicit but not sharp). The
+crust is also \emph{noise-sensitive}: it requires the sample to lie
+exactly on the curve. Handling noise requires moving the Voronoi
+vertices to the centers of the largest empty balls and is the subject of
+a large literature; see Section~\ref{ch35-surface}.
+\end{remark}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\draw[thick,black!25] (0,0) .. controls (1,2) and (2,-1) .. (4,1)
+  .. controls (5,2.2) and (5.5,1) .. (6.5,0.5);
+\draw[dashed,black!60] (0.6,0.4) .. controls (2.4,1.6) and (3.6,1.4) .. (5.6,0.9);
+\foreach \p in {(0,0),(0.8,1.2),(1.6,1.5),(2.4,0.6),(3.2,0.2),(4.0,1.0),(4.8,1.6),(5.6,0.8),(6.5,0.5)}
+  \filldraw[black] \p circle (2pt);
+\draw[thick] (0,0)--(0.8,1.2)--(1.6,1.5)--(2.4,0.6)--(3.2,0.2)--(4.0,1.0)--(4.8,1.6)--(5.6,0.8)--(6.5,0.5);
+\node[below,font=\scriptsize] at (3.2,0.9) {sample $S$};
+\node[right,font=\scriptsize] at (6.6,1.1) {medial axis};
+\end{tikzpicture}
+\caption{A planar curve, an \(\varepsilon\)-sample (dots), the
+reconstructed polygonal chain (thick), and the medial axis (dashed).
+The reconstruction edges join consecutive samples and follow the
+curve; the Voronoi vertices used by the crust lie near the medial
+axis.}
+\label{ch35-fig-crust}
+\end{figure}
+
+\section{Surface Reconstruction: Cocones and Power Crust}
+\label{ch35-surface}
+
+In three dimensions the same program is carried out by the \emph{cocone}
+algorithm and the \emph{power crust}. Both exploit the fact that the
+Voronoi poles---the two farthest vertices of each Voronoi cell---converge
+to the medial axis and hence estimate the surface normal.
+
+\begin{definition}
+Let \(S\) be a sample of a surface \(F\), and for \(p \in S\) let
+\(V_p\) be the Voronoi cell of \(p\). The two \textbf{poles} of \(p\)
+are the farthest vertex of \(V_p\) and the farthest vertex of \(V_p\)
+in the opposite direction. The \textbf{cocone} of \(p\) is the set of
+points of \(V_p\) within an angle \(\pi/2 - \theta_0\) of the line
+through \(p\) in the pole direction, for a small fixed angle
+\(\theta_0\).
+\end{definition}
+
+\begin{theorem}[Cocone reconstruction, Amenta--Choi--Dey--Leekha]
+\label{ch35-thm-cocone}
+Let \(F\) be a smooth closed surface with local feature size
+\(\operatorname{lfs}\), and let \(S\) be an \(\varepsilon\)-sample of
+\(F\). For \(\varepsilon\) sufficiently small, the triangles whose
+Delaunay circumcircles lie in the cocones of their vertices form a
+surface \(T\) that is homeomorphic to \(F\) and at Hausdorff distance
+\(O(\varepsilon)\,\operatorname{lfs}\) from it.
+\end{theorem}
+
+\begin{proof}
+(Outline.) The proof mirrors the planar one. First one shows the poles
+are good normal estimators: the direction from \(p\) to its pole is
+within angle \(O(\varepsilon)\) of the true normal at \(p\), and the
+pole distance is within \(O(\varepsilon)\,\operatorname{lfs}(p)\) of
+\(\operatorname{lfs}(p)\); this is the three-dimensional analogue of
+step 1 of Theorem~\ref{ch35-thm-crust}, proved by comparing the empty
+ball through \(p\) with the medial ball. Second, every triangle of the
+"intended" surface---the ones whose vertices are neighbors on
+\(F\)---has an empty circumsphere whose center lies near the medial axis
+and hence inside every relevant cocone, so the intended triangles
+survive. Third, any triangle surviving the cocone filter is small
+(edges of length \(O(\varepsilon)\,\operatorname{lfs})\)) and its
+circumcircle normal is consistent with the poles of its vertices;
+consistency plus smallness forces the surviving triangles to form a
+2-manifold, and the manifold topology matches \(F\) by a covering
+argument on the sphere.
+\end{proof}
+
+\begin{theorem}[Power crust]
+\label{ch35-thm-power-crust}
+Under the same sampling assumptions, the power crust algorithm
+(Amenta--Choi--Kolluri--Kumar) outputs a piecewise-linear surface that
+is homeomorphic to \(F\), lies within a Hausdorff distance of
+\(O(\varepsilon)\,\operatorname{lfs}\) from \(F\), and is watertight (it
+has no boundary and no self-intersections).
+\end{theorem}
+
+\begin{proof}
+(Outline.) The power crust computes the Voronoi diagram of the sample,
+selects the \emph{poles} as candidate medial axis points, and builds the
+power diagram (the Laguerre diagram) of the balls centered at the poles
+with radii equal to their distances to the samples. The key property is
+that the poles are an \(O(\varepsilon)\)-approximation of the medial
+axis, which one proves as in Theorem~\ref{ch35-thm-cocone}; the power
+diagram then separates the sample into interior and exterior poles, and
+the boundary between the two regions is the reconstructed surface. The
+watertightness follows because the power diagram is a well-defined
+partition of space: its boundary between interior and exterior cells is
+a closed polyhedral surface. The homeomorphism and Hausdorff estimates
+are again consequences of the pole approximation and of the spacing
+bound of Theorem~\ref{ch35-thm-spacing}.
+\end{proof}
+
+\begin{remark}
+Both algorithms run in \(O(n \log n)\) expected time via the
+construction of the Delaunay triangulation of \(n\) points in three
+dimensions. The cocone family has been extended to handle noise
+(robust cocone), undersampling near features (feature-preserving
+cocone), and the reconstruction of manifolds with boundary; the power
+crust always produces a closed surface, which is desirable when the
+input is believed to come from a closed object.
+\end{remark}
+
+\section{Voronoi Poles and Feature Approximation}
+\label{ch35-poles}
+
+The correctness of the crust and the cocone rests on a single geometric
+estimate, which deserves its own statement: the Voronoi diagram of a
+dense sample approximates the medial axis of the sampled object.
+
+\begin{definition}
+Let \(S\) be a sample of a smooth surface or curve and let \(V_p\) be
+the Voronoi cell of a sample point \(p\). The \textbf{poles} of \(p\) are
+the two vertices of \(V_p\) that are farthest from \(p\), one in each
+direction along the line through \(p\) and the first pole. The
+\textbf{pole direction} at \(p\) is the direction from \(p\) to its
+farthest pole, and the \textbf{pole distance} is the distance from
+\(p\) to that pole.
+\end{definition}
+
+\begin{theorem}[Pole approximation, Amenta--Bern]
+\label{ch35-thm-poles}
+Let \(C\) be a smooth closed curve with local feature size
+\(\operatorname{lfs}\), and let \(S\) be an \(\varepsilon\)-sample of
+\(C\). For every sample point \(p \in S\) with
+\(\operatorname{lfs}(p)\) the pole distance \(r_p\) satisfies
+\[
+(1 - O(\varepsilon))\,\operatorname{lfs}(p) \le r_p \le
+\operatorname{lfs}(p),
+\]
+and the pole direction at \(p\) is within angle \(O(\varepsilon)\) of
+the normal to \(C\) at \(p\).
+\end{theorem}
+
+\begin{proof}
+Let \(m\) be a medial axis point closest to \(p\), so that
+\(\|p - m\| = \operatorname{lfs}(p)\). The ball centered at \(m\) with
+radius \(\operatorname{lfs}(p)\) is tangent to \(C\) at \(p\) and empty
+of other points of \(C\). The pole of \(p\) is the center of the largest
+empty circle through \(p\), so its radius \(r_p\) is at least the radius
+of any empty circle through \(p\); the medial ball is one such circle,
+giving \(r_p \ge \operatorname{lfs}(p)\) only after the sampling
+correction: the largest empty circle may be slightly smaller because
+other sample points constrain it, and the sampling condition
+\(d(x, S) \le \varepsilon \operatorname{lfs}(x)\) bounds the shrink by
+\(O(\varepsilon)\operatorname{lfs}(p)\). The upper bound holds because no
+empty circle through \(p\) can cross the medial ball of radius
+\(\operatorname{lfs}(p)\) tangent at \(p\) by more than an
+\(O(\varepsilon)\) fraction, otherwise a sample point inside it would
+violate the sampling condition. For the direction, the pole \(v\) lies
+near the line through \(p\) perpendicular to \(C\): any circle centered
+far off the normal through \(p\) and still tangent to \(C\) would be
+cut by the medial ball, and the same sampling argument bounds the
+angular deviation by \(O(\varepsilon)\). The constants in the
+\(O(\varepsilon)\) terms are explicit in the original proof and depend
+only on the smoothness of \(C\).
+\end{proof}
+
+\begin{remark}
+The pole theorem is the bridge between the Voronoi diagram, a purely
+combinatorial object of the sample, and the differential geometry of the
+sampled curve or surface. It is what makes the algorithms of this
+chapter \emph{provable}: every claim of the crust, cocone, and power
+crust reduces, ultimately, to the estimate of
+Theorem~\ref{ch35-thm-poles} plus the spacing bound of
+Theorem~\ref{ch35-thm-spacing}. It also explains the practical use of
+the poles as normal estimators in point-cloud processing: for a dense
+sample, the pole direction is a certified approximation of the surface
+normal, with no separate fitting step required.
+\end{remark}
+
+\begin{example}
+For a sample of a circle of radius \(R\), the Voronoi cell of every
+sample point contains the circle's center as a vertex, and the pole
+distance is exactly \(R = \operatorname{lfs}\). The pole direction
+points radially, which is within angle \(0\) of the true normal, and
+the two poles of every cell coincide at the center. The theorem is
+therefore an equality, not merely an approximation, in this degenerate
+case.
+\end{example}
+
+\section{C++23 Implementation}
+\label{ch35-c23-implementation}
+
+The following code implements a cocone-style planar reconstruction: it
+computes the Delaunay triangulation of the sample and keeps the edges
+whose empty circumcircle is "flat", meaning its radius is comparable to
+the edge length. This is the planar analogue of the cocone filter of
+Theorem~\ref{ch35-thm-cocone}.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/delaunay>
+#include <algorithm>
+#include <cmath>
+#include <concepts>
+#include <limits>
+#include <print>
+#include <utility>
+#include <vector>
+
+namespace geom {
+
+// Circumradius of the triangle (a, b, c); R = abc / (4 * Delta).
+template <std::floating_point T>
+T circumradius(const Point<T, 2>& a, const Point<T, 2>& b,
+               const Point<T, 2>& c) {
+    T ab = (a - b).norm();
+    T bc = (b - c).norm();
+    T ca = (c - a).norm();
+    T area = std::abs((b - a).cross(c - a)) / T{2};
+    if (area <= std::numeric_limits<T>::epsilon()) return T{0};
+    return ab * bc * ca / (T{4} * area);
+}
+
+// Reconstruct a curve from a sample S: keep the Delaunay edges whose
+// empty circumcircle is comparable to the edge itself.  For a good
+// r-sample of a curve, these are exactly the edges of the curve.
+template <std::floating_point T>
+std::vector<std::pair<int, int>> curve_reconstruct(
+        const std::vector<Point<T, 2>>& S) {
+    auto dt = delaunay_triangulation(S);   // vertex-index triangles
+    std::vector<std::pair<int, int>> out;
+
+    for (const auto& [a, b] : dt.edges()) {
+        T rmin = std::numeric_limits<T>::infinity();
+        for (const auto& [i, j, k] : dt.incident_triangles(a, b)) {
+            T r = circumradius(S[i], S[j], S[k]);
+            rmin = std::min(rmin, r);
+        }
+        T L = (S[a] - S[b]).norm();
+        if (rmin <= T{1} * L)               // flat edge: keep it
+            out.emplace_back(a, b);
+    }
+    return out;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The filter `rmin <= L` is deliberately crude; the provable guarantees of
+Theorem~\ref{ch35-thm-crust} require the Voronoi vertices to be added
+to the sample before the Delaunay computation. In the full algorithm
+one computes the poles, adds them as dummy sites, and then removes any
+edge incident to a dummy site. The geometric primitive `circumradius`
+above is also the quantity needed to detect "flat" Delaunay triangles in
+the three-dimensional cocone filter.
+\end{remark}
+
+\section{Applications}
+\label{ch35-applications}
+
+\begin{itemize}
+\item \textbf{Reverse engineering:} laser scans and range sensors produce
+unstructured point clouds of manufactured parts; surface
+reconstruction turns them into the watertight triangle meshes required
+by CAD and 3D printing.
+\item \textbf{Medical imaging:} organ boundaries segmented from CT or MRI
+slices are reconstructed as surfaces, often with the cocone or power
+crust applied to the extracted boundary samples.
+\item \textbf{GIS and cartography:} contour and terrain reconstruction
+from scattered elevation samples uses the same Delaunay machinery, and
+the medial axis estimates help remove spurious ridges.
+\item \textbf{Shape analysis:} the medial axis and its approximation by
+Voronoi poles are used for shape skeletons, shape matching, and the
+computation of feature descriptors.
+\item \textbf{Computer vision:} dense multi-view stereo and structure
+from motion output point clouds whose surface reconstruction is the
+cocone/power crust problem, and the same guarantees govern mesh
+simplification pipelines.
+\item \textbf{Scientific simulation:} mesh generation from point clouds
+for finite element and finite volume solvers begins with a watertight
+reconstruction that respects the guarantees of this chapter.
+\end{itemize}
+
+\section{Exercises}
+\label{ch35-exercises}
+
+\begin{enumerate}
+\item Prove Theorem~\ref{ch35-thm-lfs} in the stronger form
+\(|\operatorname{lfs}(p) - \operatorname{lfs}(q)| \le \|p - q\|\) and
+show the bound is tight for a curve with two nearly touching
+components.
+\item Show that for a circle of radius \(R\), an
+\(\varepsilon\)-sample has size \(\Theta(1/\varepsilon)\), and compute
+the constant in the spacing bound of
+Theorem~\ref{ch35-thm-spacing}.
+\item Let \(S\) be an \(\varepsilon\)-sample of a planar curve. Prove that
+two consecutive samples along the curve are connected by a Delaunay
+edge of \(S \cup V\), where \(V\) is the set of Voronoi vertices, for
+\(\varepsilon\) small. (Use the empty circle through the two samples
+centered near the medial axis.)
+\item Explain why the crust must add the Voronoi vertices before
+computing the Delaunay triangulation, and what goes wrong if it
+does not.
+\item Show that the poles of a sample point of a circle of radius \(R\)
+both lie at the center of the circle, and that the cocone of any sample
+point contains the entire cell as the angle bound grows.
+\item Prove that the power crust output is watertight by showing that
+the boundary between interior and exterior power cells is a closed
+2-manifold.
+\item (Project) Implement `curve_reconstruct` in
+Section~\ref{ch35-c23-implementation}, first without and then with the
+Voronoi vertices added as dummy sites, and compare the two outputs on
+an \(\varepsilon\)-sample of a circle for \(\varepsilon \in \{0.2, 0.1,
+0.05\}\).
+\item Show that for a sample of a smooth closed surface, the angle
+between the pole direction at a sample point and the true surface normal
+is \(O(\varepsilon)\), citing the estimates used in
+Theorem~\ref{ch35-thm-cocone}.
+\item Give a family of curves for which no \(0.5\)-sample exists, and
+explain the role of the condition \(\varepsilon < 1\) in
+Theorem~\ref{ch35-thm-spacing}.
+\item Discuss how noise in the sample breaks the crust guarantees, and
+describe one heuristic that recovers correct reconstructions from noisy
+samples.
+\end{enumerate}
+
+\section{References}
+\label{ch35-references}
+
+\begin{enumerate}
+\item Amenta, N., Bern, M. ``Surface reconstruction by Voronoi
+filtering.'' \emph{Discrete Comput. Geom.} 22 (1999): 481--504.
+\item Amenta, N., Bern, M., Kamvysselis, M. ``A new Voronoi-based
+surface reconstruction algorithm.'' In \emph{Proc. ACM SIGGRAPH}, 1998,
+pp. 415--421.
+\item Amenta, N., Choi, S., Dey, T. K., Leekha, N. ``A simple algorithm
+for homeomorphic surface reconstruction.'' \emph{Internat. J.
+Comput. Geom. Appl.} 12 (2002): 125--141.
+\item Amenta, N., Choi, S., Kolluri, R. K. ``The power crust.''
+\emph{Proc. ACM Symp. on Solid Modeling and Applications}, 2001.
+\item Amenta, N., Choi, S., Kolluri, R. K. ``The power crust, unions of
+balls, and the medial axis transform.'' \emph{Comput. Geom. Theory
+Appl.} 19 (2001): 127--153.
+\item Blum, H. ``A transformation for extracting new descriptors of
+shape.'' In \emph{Models for the Perception of Speech and Visual Form},
+MIT Press, 1967, pp. 362--380.
+\item Boissonnat, J.-D. ``Geometric structures for three-dimensional
+shape representation.'' \emph{ACM Trans. Graphics} 3 (1984): 266--286.
+\item Dey, T. K. \emph{Curve and Surface Reconstruction: Algorithms
+with Mathematical Analysis}. Cambridge University Press, 2007.
+\item Dey, T. K., Goswami, S. ``Provable surface reconstruction from
+noisy samples.'' \emph{Comput. Geom. Theory Appl.} 35 (2006):
+124--141.
+\item Dey, T. K., Giesen, J. ``Detecting undersampling in surface
+reconstruction.'' In \emph{Proc. ACM Symp. on Computational Geometry},
+2001, pp. 257--263.
+\item Edelsbrunner, H., Mücke, E. P. ``Three-dimensional alpha
+shapes.'' \emph{ACM Trans. Graphics} 13 (1994): 43--72.
+\item Mederos, B., Amenta, N., Velho, L., de Figueiredo, L. H.
+``Surface reconstruction for noisy point clouds.'' In \emph{Proc. Symp.
+on Geometry Processing}, 2005, pp. 53--62.
+\end{enumerate}

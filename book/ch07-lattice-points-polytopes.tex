@@ -1,0 +1,366 @@
+\chapter{Lattice Points and
+Polytopes}\label{chapter-7-lattice-points-and-polytopes}
+
+\section{Introduction}\label{ch7-introduction}
+
+A \textbf{lattice polytope} is the convex hull of finitely many integer
+lattice points in \(\mathbb{Z}^d\). The study of lattice points inside
+polytopes connects geometry, number theory, and combinatorics. The
+central problem is understanding the \textbf{Ehrhart polynomial}
+\(L_P(t) = |tP \cap \mathbb{Z}^d|\), which counts lattice points in
+dilations of \(P\).
+
+\section{Ehrhart Theory}\label{ehrhart-theory}
+
+\textbf{Ehrhart's theorem} states that for a \(d\)-dimensional lattice
+polytope \(P\), the function \(L_P(t)\) is a polynomial of degree \(d\)
+in \(t\):
+
+\[
+  L_P(t) = \operatorname{vol}(P)\, t^d +
+  \frac{\operatorname{vol}(\partial P)}{2}\, t^{d-1} + \dots + \chi(P)
+\]
+
+where \(\chi(P) = 1\) is the Euler characteristic.
+
+\subsubsection{7.2.1 Pick's Theorem}\label{picks-theorem}
+
+In dimension 2, Pick's theorem gives a closed form. For a lattice
+polygon \(P\) with \(I\) interior lattice points and \(B\) boundary
+lattice points:
+
+\[
+  \operatorname{area}(P) = I + \frac{B}{2} - 1
+\]
+
+Pick's theorem can be proven by induction on the number of interior
+points, or via a decomposition into unimodular triangles. A
+\textbf{unimodular triangle} is a lattice triangle of area \(1/2\).
+Every lattice polygon can be triangulated into unimodular triangles via
+stellar subdivisions.
+
+\subsubsection{7.2.2 Pick's Theorem Generalizations}\label{picks-generalizations}
+
+Pick's theorem has several important generalizations:
+
+\paragraph{Higher dimensions.} In dimension \(d \geq 3\), no simple
+formula involving only interior and boundary lattice points exists.
+However, the \textbf{Ehrhart polynomial} provides a generalization:
+\[
+  L_P(t) = \operatorname{vol}(P)\, t^d + \tfrac{1}{2}\operatorname{vol}_{d-1}(\partial P)\, t^{d-1} + \dots + 1
+\]
+The coefficients encode geometric information about \(P\).
+
+\paragraph{Lattice polygons with holes.} For a lattice polygon \(P\)
+with \(h\) interior lattice points removed (holes), the generalized
+Pick formula is:
+\[
+  \operatorname{area}(P) = I + \frac{B}{2} - 1 + \sum_{i=1}^{h} \operatorname{area}(H_i)
+\]
+where \(H_i\) are the removed lattice polygons.
+
+\paragraph{Weighted Pick formulas.} For a rational polytope \(P\) with
+denominator \(q\), the \textbf{weight function} \(w_P\) satisfies:
+\[
+  \sum_{v \in P \cap \mathbb{Z}^d} w_P(v) = \operatorname{vol}(P)
+\]
+This connects to the \textbf{Euler--Maclaurin formula} for lattice
+point enumeration.
+
+\paragraph{Redei's theorem.} For a convex lattice polygon \(P\), the
+\textbf{h-vector} \((h_0, h_1, h_2)\) satisfies \(h_0 = 1\),
+\(h_1 = I - 1\), and \(h_2 = B - 2I + 1\). The genus formula relates
+these to the topological genus of the associated toric variety.
+
+\paragraph{Brion's theorem.} For a rational polytope \(P\), the
+generating function of lattice points decomposes as a sum over
+vertices:
+\[
+  \sum_{v \in tP \cap \mathbb{Z}^d} x^v = \sum_{\text{vertices } V} \sum_{w \in C_V \cap \mathbb{Z}^d} x^w
+\]
+where \(C_V\) is the normal cone at vertex \(V\). This is a powerful
+tool for computing Ehrhart polynomials.
+
+\section{Minkowski's Theorem}\label{minkowskis-theorem}
+
+\textbf{Minkowski's first theorem} states that a centrally symmetric
+convex body \(K\) with \(\operatorname{vol}(K) > 2^d\) contains a
+non-zero integer lattice point. \textbf{Minkowski's second theorem}
+refines this using successive minima.
+
+\subsection{Successive Minima}\label{successive-minima}
+
+Given a centrally symmetric convex body \(K \subset \mathbb{R}^d\) and
+the integer lattice \(\mathbb{Z}^d\), the \(i\)-th \textbf{successive
+minimum} \(\lambda_i(K)\) is defined as:
+\[
+  \lambda_i(K) = \inf\{\lambda > 0 : \dim(\operatorname{span}(\lambda K \cap \mathbb{Z}^d)) \geq i\}
+\]
+with \(0 < \lambda_1 \leq \lambda_2 \leq \dots \leq \lambda_d\).
+
+Minkowski's second theorem relates these minima to the volume:
+\[
+  \frac{2^d}{d!} \prod_{i=1}^{d} \lambda_i \leq \operatorname{vol}(K) \leq 2^d \prod_{i=1}^{d} \lambda_i
+\]
+
+For the Euclidean ball \(B_2^d\), this yields bounds on the density of
+sphere packings. The critical determinant \(\Delta(K)\) of a convex
+body is the infimum of determinants of lattices for which \(K\) contains
+no non-zero lattice points.
+
+\section{Brunn--Minkowski Inequality}\label{brunn-minkowski}
+
+The \textbf{Brunn--Minkowski inequality} is a fundamental result in
+convex geometry with far-reaching consequences. For non-empty compact
+sets \(A, B \subset \mathbb{R}^d\):
+
+\[
+  \operatorname{vol}(A + B)^{1/d} \geq \operatorname{vol}(A)^{1/d} + \operatorname{vol}(B)^{1/d}
+\]
+
+where \(A + B = \{a + b : a \in A, b \in B\}\) is the Minkowski sum.
+
+\subsection{Applications}\label{bm-applications}
+
+The Brunn--Minkowski inequality implies several classical results:
+
+\begin{enumerate}
+\item \textbf{Isoperimetric inequality:} For a convex body \(K\),
+\[
+  \operatorname{vol}(\partial K)^d \geq d^d \cdot \operatorname{vol}(K)^{d-1} \cdot \operatorname{vol}(B_2^d)
+\]
+equality holds for balls.
+
+\item \textbf{Borell's inequality:} For log-concave measures, the
+Brunn--Minkowski inequality extends to probabilities.
+
+\item \textbf{Prékopa--Leindler inequality:} A functional form of
+Brunn--Minkowski that implies the inequality via integration.
+
+\item \textbf{Lattice point bounds:} For a lattice polytope \(P\),
+\[
+  L_P(1) \geq \operatorname{vol}(P) + \tfrac{1}{2}\operatorname{vol}_{d-1}(\partial P) + 1
+\]
+This gives lower bounds on the number of lattice points.
+\end{enumerate}
+
+\subsection{Discrete Brunn--Minkowski}\label{discrete-bm}
+
+For lattice polytopes, a discrete version holds. If \(P\) and \(Q\) are
+lattice polytopes in \(\mathbb{R}^d\), then:
+\[
+  L_{P+Q}(1)^{1/d} \geq L_P(1)^{1/d} + L_Q(1)^{1/d}
+\]
+This discrete Brunn--Minkowski inequality is still open in general
+dimensions but is known for certain classes of polytopes.
+
+\section{Lattice Reduction and the LLL Algorithm}\label{lattice-reduction}
+
+The \textbf{geometry of numbers}, founded by Minkowski, studies the
+relationship between lattice structure and convex bodies. A central
+problem is finding short vectors in a lattice, which is NP-hard in
+general. The \textbf{LLL algorithm} (Lenstra--Lenstra--Lovász, 1982)
+provides a polynomial-time approximation.
+
+\subsection{LLL Algorithm Overview}\label{lll-overview}
+
+Given a lattice basis \(B = \{b_1, \dots, b_n\}\), the LLL algorithm
+returns a \((2^{(n-1)/2})\)-approximation to the shortest non-zero
+vector. The algorithm maintains the \textbf{LLL-reduced} condition:
+
+\begin{enumerate}
+\item \textbf{Size reduction:} \(|\mu_{i,j}| \leq 1/2\) for all \(i > j\),
+where \(\mu_{i,j}\) are Gram--Schmidt coefficients.
+
+\item \textbf{Lovász condition:} \(\delta \|b_i^*\|^2 \leq \|b_{i+1}^* + \mu_{i+1,i} b_i^*\|^2\)
+with \(3/4 < \delta \leq 1\).
+\end{enumerate}
+
+The algorithm performs swaps and size reductions until both conditions
+are satisfied. The running time is \(O(n^5 d \log^3 B)\), where \(d\) is
+the dimension and \(B\) bounds the input coordinates.
+
+\subsection{Applications of LLL}\label{lll-applications}
+
+\begin{itemize}
+\item \textbf{Integer relation detection:} Given real numbers
+\(\alpha_1, \dots, \alpha_n\), find integers \(m_i\) such that
+\(\sum m_i \alpha_i = 0\).
+
+\item \textbf{Factoring polynomials:} LLL can factor polynomials with
+integer coefficients in polynomial time.
+
+\item \textbf{Cryptography:} LLL breaks certain lattice-based
+cryptosystems and is used in cryptanalysis of RSA variants.
+
+\item \textbf{Knapsack problems:} LLL can solve certain instances of
+the subset sum problem efficiently.
+\end{itemize}
+
+\section{Barvinok's Algorithm}\label{barvinoks-algorithm}
+
+Barvinok's algorithm computes \(L_P(t)\) in polynomial time for fixed
+dimension via signed decomposition into unimodular cones. The key idea
+is to decompose the polytope into simplicial cones and use generating
+functions. For a rational polytope \(P\):
+
+\[
+  \sum_{v \in P \cap \mathbb{Z}^d} z^v = \sum_{C} \sigma(C) \frac{z^{v_C}}{\prod_{i=1}^d (1 - z^{b_i})}
+\]
+
+where the sum is over simplices \(C\) in a triangulation, \(\sigma(C) \in
+\{-1, 0, 1\}\) is a sign, and \(b_i\) are edge directions.
+
+\section{C++23 Implementation}\label{ch7-c23-implementation}
+
+\begin{lstlisting}[language={C++}]
+#include <geom/core/point.h>
+#include <geom/core/matrix.h>
+#include <geom/core/bbox.h>
+#include <geom/core/polygon.h>
+#include <geom/core/vector.h>
+#include <geom/convex_hull/quickhull.h>
+#include <concepts>
+#include <vector>
+#include <array>
+#include <optional>
+#include <print>
+
+namespace geom {
+
+// Lattice points in Z^d are represented as Point<int, D>
+using LatticePoint2 = Point<int, 2>;
+using LatticePoint3 = Point<int, 3>;
+
+// Compute the convex hull of 3D lattice points
+auto lattice_hull_3d(const std::vector<LatticePoint3>& points) {
+    std::vector<Point<double, 3>> fp;
+    for (const auto& p : points) {
+        fp.emplace_back(static_cast<double>(p[0]),
+                        static_cast<double>(p[1]),
+                        static_cast<double>(p[2]));
+    }
+    return convex_hull_quickhull_3d(std::span<const Point<double, 3>>{fp});
+}
+
+// Lattice polygon (2D convex hull of integer points)
+auto lattice_hull_2d(const std::vector<LatticePoint2>& points) {
+    std::vector<Point<double, 2>> fp;
+    for (const auto& p : points) {
+        fp.emplace_back(static_cast<double>(p[0]),
+                        static_cast<double>(p[1]));
+    }
+    return convex_hull_quickhull_2d(std::span<const Point<double, 2>>{fp});
+}
+
+// Compute the Minkowski sum of two polygons
+template <std::floating_point T>
+Polygon<T> minkowski_sum(const Polygon<T>& P, const Polygon<T>& Q) {
+    std::vector<Point<T, 2>> sum_pts;
+    for (const auto& p : P.vertices())
+        for (const auto& q : Q.vertices())
+            sum_pts.push_back(p + q);
+    return convex_hull_quickhull_2d(std::span<const Point<T, 2>>{sum_pts});
+}
+
+// Compute bounding box of lattice points
+BBox<int, 2> lattice_bounding_box(const std::vector<LatticePoint2>& pts) {
+    return BBox<int, 2>(pts);
+}
+
+// Count lattice points in a dilated polygon (Ehrhart function, 2D)
+int ehrhart_count(const Polygon2d& poly, int t) {
+    BBox2d bbox = poly.bbox();
+    int count = 0;
+    for (int x = static_cast<int>(std::floor(bbox.min()[0] * t));
+         x <= static_cast<int>(std::ceil(bbox.max()[0] * t)); ++x)
+        for (int y = static_cast<int>(std::floor(bbox.min()[1] * t));
+             y <= static_cast<int>(std::ceil(bbox.max()[1] * t)); ++y) {
+            Point<double, 2> p(static_cast<double>(x) / t,
+                               static_cast<double>(y) / t);
+            if (poly.contains(p)) ++count;
+        }
+    return count;
+}
+
+// LLL-style size reduction step
+template <std::floating_point T, size_t N>
+Matrix<T, N, N> lll_size_reduce(Matrix<T, N, N> B) {
+    for (size_t i = 1; i < N; ++i)
+        for (size_t j = 0; j < i; ++j) {
+            T mu = B(i, j) / B(j, j);
+            if (std::abs(mu) > T{0.5}) {
+                T round_mu = std::round(mu);
+                for (size_t k = 0; k < N; ++k)
+                    B(i, k) -= round_mu * B(j, k);
+            }
+        }
+    return B;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\section{Applications}\label{ch7-applications}
+
+\begin{itemize}
+\item
+  \textbf{Integer programming} --- lattice points encode feasible
+  integer solutions
+\item
+  \textbf{Coding theory} --- lattice points as codewords (e.g., Leech
+  lattice)
+\item
+  \textbf{Cryptography} --- lattice-based crypto (LWE, NTRU)
+\item
+  \textbf{Algebraic geometry} --- toric varieties from lattice polytopes
+\item
+  \textbf{Optimization} --- branch-and-cut methods using lattice reduction
+\item
+  \textbf{Crystallography} --- Bravais lattices and unit cell enumeration
+\end{itemize}
+
+\section{Computational Considerations}\label{ch7-computational}
+
+Computing lattice points in polytopes presents several algorithmic
+challenges:
+
+\begin{itemize}
+\item \textbf{Exact arithmetic:} Ehrhart polynomial coefficients require
+exact rational arithmetic to avoid floating-point errors in counting.
+\item \textbf{High dimensions:} Barvinok's algorithm is polynomial in
+fixed dimension but the constants grow rapidly with \(d\).
+\item \textbf{Lattice reduction:} For applications in optimization and
+cryptography, computing short lattice vectors via LLL or BKZ is
+essential.
+\item \textbf{Geometric predicates:} Robust orientation tests using
+adaptive precision (see Chapter~\ref{chapter-45-robust-geometric-computation})
+are crucial for correct convex hull computations on lattice point sets.
+\end{itemize}
+
+\section{References}\label{ch7-references}
+
+\begin{enumerate}
+\item
+  Barvinok, A. \emph{Integer Points in Polyhedra}. EMS, 2008.
+\item
+  Beck, M., Robins, S. \emph{Computing the Continuous Discretely}. 2nd
+  ed., Springer, 2015.
+\item
+  Ehrhart, E. ``Sur les poly\`{e}dres rationnels homoth\'{e}tiques \`{a}
+  \(n\) dimensions.'' \emph{C. R. Acad. Sci. Paris} 254 (1962): 616--618.
+\item
+  Gruber, P. M., Lekkerkerker, C. G. \emph{Geometry of Numbers}. 2nd
+  ed., North-Holland, 1987.
+\item
+  Aho, A. V., Hopcroft, J. E., Ullman, J. D. \emph{The Design and
+  Analysis of Computer Algorithms}. Addison-Wesley, 1974.
+\item
+  Lenstra, A. K., Lenstra, H. W., Lovász, L. ``Factoring polynomials
+  with rational coefficients.'' \emph{Math. Ann.} 261 (1982): 515--534.
+\item
+  Betke, U., Henk, M. ``Lattice points in lattice polytopes.''
+  \emph{Math. Ann.} 313 (1999): 33--43.
+\item
+  Minkowski, H. \emph{Geometrie der Zahlen}. Teubner, 1910.
+\end{enumerate}

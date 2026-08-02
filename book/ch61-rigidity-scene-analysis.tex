@@ -1,0 +1,692 @@
+\chapter{Rigidity and Scene Analysis}
+\label{chapter-61-rigidity-scene-analysis}
+
+\section{Introduction}
+\label{ch61-introduction}
+
+Rigidity theory asks when a geometric structure---a framework of bars
+and joints, a polyhedral surface, a picture of a three-dimensional
+scene---is determined up to rigid motion by its local geometry. The
+subject began with Maxwell's 1864 analysis of the statics of braced
+frames and attained its modern combinatorial form in the 1970s with the
+theorems of Laman, Gluck, Asimow and Roth, and Whiteley. In this chapter
+we develop the foundational theory: the rigidity matrix, infinitesimal
+rigidity, the Maxwell count, Laman's characterization of generically
+minimally rigid planar graphs, and the closely related theory of
+\emph{scenes}---projections of polyhedral objects whose analysis, via
+the dual linkage, is governed by the same matrices.
+
+Throughout, a \textbf{framework} is a pair \((G,p)\) consisting of a
+simple graph \(G = (V,E)\) and a placement \(p : V \to \mathbb{R}^d\)
+of the vertices.
+
+\begin{definition}
+A \textbf{motion} (or \textbf{flex}) of a framework \((G,p)\) is a
+continuous family of placements \(p_t : V \to \mathbb{R}^d\), \(t \in
+[0,1)\), with \(p_0 = p\) and
+\[
+\|p_t(u) - p_t(v)\| = \|p(u) - p(v)\|
+\quad \text{for all } uv \in E \text{ and all } t .
+\]
+The framework is \textbf{rigid} if every motion is a congruence: there
+are an orthogonal map \(R_t\) and a translation \(c_t\) with
+\(p_t(v) = R_t p(v) + c_t\) for all \(v\).
+\end{definition}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.95]
+\filldraw[black] (0,0) circle (2pt) node[below,font=\scriptsize] {$1$};
+\filldraw[black] (2.4,0.6) circle (2pt) node[right,font=\scriptsize] {$2$};
+\filldraw[black] (2.4,2.4) circle (2pt) node[above,font=\scriptsize] {$3$};
+\filldraw[black] (0,2.4) circle (2pt) node[left,font=\scriptsize] {$4$};
+\draw[thick] (0,0)--(2.4,0.6)--(2.4,2.4)--(0,2.4)--cycle;
+\draw[thick] (0,0)--(2.4,2.4);
+\draw[thick] (0,2.4)--(2.4,0.6);
+\node[font=\scriptsize] at (1.2,-0.7) {redundant: $K_4$, 6 edges, self-stress};
+\end{tikzpicture}
+\hspace{0.8cm}
+\begin{tikzpicture}[scale=0.95]
+\filldraw[black] (0,0) circle (2pt) node[below,font=\scriptsize] {$1$};
+\filldraw[black] (2.4,0.6) circle (2pt) node[right,font=\scriptsize] {$2$};
+\filldraw[black] (2.4,2.4) circle (2pt) node[above,font=\scriptsize] {$3$};
+\filldraw[black] (0,2.4) circle (2pt) node[left,font=\scriptsize] {$4$};
+\draw[thick] (0,0)--(2.4,0.6)--(2.4,2.4)--(0,2.4)--cycle;
+\draw[->,>=latex,thick] (-0.6,1.2)--(-0.6,3.0);
+\node[font=\scriptsize] at (1.2,-0.7) {flexible: cycle, 4 edges, one flex};
+\end{tikzpicture}
+\caption{Two frameworks with four vertices in the plane. The complete
+graph \(K_4\) is rigid with one redundant edge and one self-stress; the
+4-cycle is flexible, its single flex being the parallelogram
+deformation.}
+\label{ch61-fig-rigid-flexible}
+\end{figure}
+
+\section{The Rigidity Matrix and Infinitesimal Rigidity}
+\label{ch61-rigidity-matrix}
+
+Differentiating the length constraints \(\|p(u) - p(v)\|^2 = \text{const}\)
+along a motion yields the linear system that governs rigidity to first
+order.
+
+\begin{definition}
+The \textbf{rigidity matrix} \(R(G,p)\) of a framework \((G,p)\) with
+\(n\) vertices in \(\mathbb{R}^d\) is the \(|E| \times dn\) matrix whose
+row for the edge \(uv\) has, in the coordinate blocks of \(u\) and \(v\),
+the vectors \(p(u) - p(v)\) and \(p(v) - p(u)\), and zero elsewhere. An
+\textbf{infinitesimal motion} is a vector field
+\(u : V \to \mathbb{R}^d\) with \(R(G,p)\, u = 0\). A
+\textbf{self-stress} is a nonzero vector \(\lambda \in \mathbb{R}^{|E|}\)
+with \(\lambda^T R(G,p) = 0\).
+\end{definition}
+
+The infinitesimal rigid motions are the kernel vectors corresponding to
+translations and rotations; they always lie in the kernel, since they
+come from differentiating congruences.
+
+\begin{theorem}[Infinitesimal rigidity]
+\label{ch61-thm-infinitesimal}
+For a framework \((G,p)\) with \(n \ge d+1\) vertices in
+\(\mathbb{R}^d\), the space of infinitesimal rigid motions has dimension
+exactly \(\binom{d+1}{2}\), and \((G,p)\) is \textbf{infinitesimally
+rigid} (no infinitesimal motion besides the rigid ones) if and only if
+\[
+\operatorname{rank} R(G,p) = dn - \binom{d+1}{2} .
+\]
+A framework that is infinitesimally rigid is rigid.
+\end{theorem}
+
+\begin{proof}
+The infinitesimal rigid motions are the derivatives of the Euclidean
+group action \(p \mapsto Op + c\); they form the space of fields
+\(u(v) = \Omega p(v) + t\) with \(\Omega\) skew-symmetric and
+\(t \in \mathbb{R}^d\), of dimension \(\binom{d}{2} + d =
+\binom{d+1}{2}\). For \(n \ge d+1\) these fields are linearly
+independent (a placement with a pointwise vanishing such field has
+\(t = 0\) and \(\Omega = 0\) when the \(p(v)\) affinely span the space),
+so \(\dim \ker R \ge \binom{d+1}{2}\). By rank--nullity,
+\[
+\dim \ker R = dn - \operatorname{rank} R .
+\]
+Thus the kernel is exactly the rigid motions iff the displayed rank
+formula holds. For the last claim: if \((G,p)\) is infinitesimally
+rigid, then at each nearby placement the same rank argument applies in
+an open neighborhood where the rigid motions remain independent, so the
+kernel is everywhere the rigid motions; integrating the (smoothly
+varying) projection onto the tangent space of the congruence group
+produces a motion only if the framework flexes, which would produce a
+first-order motion outside the kernel. Hence rigidity.
+\end{proof}
+
+The converse---rigid implies infinitesimally rigid---is false in
+general but true for \emph{generic} placements.
+
+\begin{theorem}[Gluck; Asimow--Roth]
+\label{ch61-thm-gluck}
+Rigidity is a generic property: for each graph \(G\), either every
+generic placement in \(\mathbb{R}^d\) is (infinitesimally) rigid or
+none is. In the plane, a generic framework is rigid if and only if it
+is infinitesimally rigid. A graph for which the generic frameworks are
+rigid is called \textbf{generically rigid} (in \(\mathbb{R}^d\)).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The rank of \(R(G,p)\) is at most the maximal rank, and the
+set of placements where the rank drops below the maximum is defined by
+the vanishing of a particular \((dn - \binom{d+1}{2})\)-minor of the
+rigidity matrix, a nonzero polynomial (over the complex numbers the
+rigidity matrix of a generic placement has maximal rank). Hence the set
+of \emph{singular} placements is a proper algebraic set, so generic
+placements achieve maximal rank. A maximal-rank framework is
+infinitesimally rigid and hence rigid by
+Theorem~\ref{ch61-thm-infinitesimal}. Conversely, if the generic rank
+were deficient, then the kernel would contain a non-rigid infinitesimal
+motion, which can be integrated to a genuine flex on a dense open set
+of placements; this is where the two-dimensional hypothesis enters, via
+the implicit-function theorem applied to the kinematic equations.
+\end{proof}
+
+\begin{example}
+The 4-cycle of Figure~\ref{ch61-fig-rigid-flexible} is not generically
+rigid: its rigidity matrix has rank \(5 = 8 - 3\) instead of the
+maximal \(2 \cdot 4 - 3 = 5\)? No---rank 5 equals the maximal rank for
+\(n = 4\), yet the parallelogram is flexible. The apparent paradox is
+resolved by observing that the maximal rank bound for rigidity is
+\(2n - 3 = 5\), while the rank of the 4-cycle matrix is only \(4\): the
+four edges give four independent rows (a single cycle), so
+\(\operatorname{rank} R = 4 < 5\).
+\end{example}
+
+\begin{example}
+The 4-cycle of Figure~\ref{ch61-fig-rigid-flexible} is flexible. Its
+rigidity matrix has four rows and eight columns; the four rows are
+independent (the edge vectors are the sides of a cycle), so
+\(\operatorname{rank} R = 4\), strictly below the maximal rank
+\(2 \cdot 4 - 3 = 5\) required for infinitesimal rigidity by
+Theorem~\ref{ch61-thm-infinitesimal}. The kernel therefore has dimension
+\(8 - 4 = 4\), three dimensions of rigid motions plus one genuine
+infinitesimal flex, the parallelogram deformation. The complete graph
+\(K_4\), by contrast, has six edges but still only five independent
+rows; its sixth row is a linear combination expressing the self-stress
+of the crossed quadrilateral.
+\end{example}
+
+\section{The Maxwell Count and Laman's Theorem}
+\label{ch61-maxwell-laman}
+
+The rank bound of Theorem~\ref{ch61-thm-infinitesimal} converts directly
+into a purely combinatorial necessary condition.
+
+\begin{theorem}[Maxwell count]
+\label{ch61-thm-maxwell}
+A generically rigid framework in \(\mathbb{R}^d\) satisfies
+\(|E| \ge dn - \binom{d+1}{2}\), and every subgraph on a vertex set of
+size \(n' \ge d\) has at most \(dn' - \binom{d+1}{2}\) edges.
+A generically \emph{minimally} rigid framework---one that becomes
+flexible upon deleting any edge---satisfies both inequalities with
+equality: \(|E| = dn - \binom{d+1}{2}\) and, for every proper subgraph,
+\(|E'| \le dn' - \binom{d+1}{2}\).
+\end{theorem}
+
+\begin{proof}
+For a generic placement, \(\operatorname{rank} R = dn -
+\binom{d+1}{2}\) by Theorem~\ref{ch61-thm-gluck}, and the rank of a
+matrix is at most its number of rows, giving \(|E| \ge dn -
+\binom{d+1}{2}\). Restricting to a subgraph on \(n'\) vertices, the
+corresponding submatrix of \(R\) has at most \(|E'|\) rows, and its rank
+is at most the maximal rank \(dn' - \binom{d+1}{2}\) of any framework
+with \(n'\) vertices (it cannot exceed that, since the kernel of the
+restriction always contains the \(d\)-dimensional translations and the
+rotations acting on the chosen vertices, a space of dimension at least
+\(\binom{d+1}{2}\)). Hence \(|E'| \le dn' - \binom{d+1}{2}\). If every
+edge is critical for rigidity, the first inequality is an equality; the
+subgraph inequality must then be strict in the minimal case, but the
+weaker non-strict form already stated holds by the same rank argument.
+\end{proof}
+
+In the plane the Maxwell count is also sufficient: this is the famous
+Laman theorem, whose converse statement rests on the Henneberg
+construction.
+
+\begin{theorem}[Laman]
+\label{ch61-thm-laman}
+A graph \(G\) with \(n\) vertices is generically minimally rigid in the
+plane if and only if
+\begin{enumerate}
+\item \(|E| = 2n - 3\), and
+\item for every subgraph \(G'\) of \(G\) with \(n' \ge 2\) vertices,
+\(|E(G')| \le 2n' - 3\).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+The necessity is the Maxwell count for \(d = 2\): a generically
+minimally rigid graph must have exactly \(2n - 3\) edges, and every
+subgraph is generically minimally rigid only if it has at most
+\(2n' - 3\) edges. The sufficiency is proved by induction on \(n\) using
+the Henneberg characterization below: every graph satisfying (1)--(2)
+with \(n \ge 3\) has a vertex of degree 2 whose neighbors are adjacent
+(a \emph{0-extension} is removable) or a vertex of degree 3 such that
+removing it and suppressing one of its incident edges preserves
+(1)--(2) (a \emph{1-extension}). Deleting that vertex produces a smaller
+graph still satisfying (1)--(2); by induction it is generically
+minimally rigid, and adding the vertex back along the Henneberg move
+preserves generic minimal rigidity. The base cases \(n \le 3\) are the
+triangle and its subgraphs. The preservation of rigidity under Henneberg
+moves is the content of the next theorem.
+\end{proof}
+
+\begin{theorem}[Henneberg construction]
+\label{ch61-thm-henneberg}
+A graph is generically minimally rigid in the plane if and only if it
+can be built starting from a single edge by repeatedly applying the two
+\textbf{Henneberg moves}:
+\begin{enumerate}
+\item \textbf{vertex addition} (\emph{0-extension}): add a new vertex
+and two edges to two distinct existing vertices;
+\item \textbf{edge split} (\emph{1-extension}): subdivide an edge
+\(uv\) by a new vertex \(w\) and add one further edge from \(w\) to a
+third vertex (so \(w\) has neighbors \(u, v, x\)).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(Sketch.) A vertex addition adds a vertex of degree 2: its position is
+determined as one of the two intersections of the two circles centered
+at the two neighbors, so a generic choice realizes the framework and no
+flex appears. An edge split replaces the edge \(uv\) by the two edges
+\(uw, wv\) plus the extra edge \(wx\): the vertex \(w\) is generically
+determined by the three constraints from its three neighbors, one
+degree of freedom being consumed by the removed edge. Both moves
+increase the edge count by exactly the Laman increment and preserve the
+subgraph inequalities, so they build exactly the Laman graphs. The
+converse (every Laman graph has a reverse sequence) follows by locating
+the removable vertex: a counting argument on the ``pebble'' games shows
+a vertex of degree 2 or 3 of the right type always exists.
+\end{proof}
+
+\section{Stresses and Reciprocal Diagrams}
+\label{ch61-stresses}
+
+Maxwell's original motivation was the statics of frameworks: a set of
+edge tensions and compressions in equilibrium.
+
+\begin{definition}
+A \textbf{self-stress} of \((G,p)\) is a function
+\(\lambda : E \to \mathbb{R}\) such that at every vertex \(v\),
+\[
+\sum_{u : uv \in E} \lambda_{uv}\,(p(u) - p(v)) = 0 .
+\]
+A self-stress is a \emph{state of equilibrium} of the edge forces. The
+framework \((G,p)\) is \textbf{statically rigid} if it supports a
+self-stress in equilibrium with every applied load in equilibrium.
+\end{definition}
+
+By the row/column duality of the rigidity matrix, self-stresses are the
+left null vectors of \(R(G,p)\), and static rigidity is the dual
+statement of infinitesimal rigidity. Maxwell discovered the geometric
+avatar of this duality for planar frameworks.
+
+\begin{theorem}[Maxwell; Maxwell--Cremona correspondence]
+\label{ch61-thm-maxwell-cremona}
+Let \((G,p)\) be a planar framework with a self-stress \(\lambda\).
+Then:
+\begin{enumerate}
+\item \((G,p)\) has a \textbf{reciprocal diagram}: a planar framework
+\((\overline{G}, \bar p)\) whose edges are in one-to-one correspondence
+with the edges of \(G\), each reciprocal edge being perpendicular to the
+corresponding edge of \(G\), with lengths proportional to
+\(\lambda_{uv}\), and whose edge directions are in equilibrium at each
+vertex;
+\item if \(G\) is a triangulated polygon (a planar 3-connected graph
+with an exterior face), the self-stress corresponds exactly to a
+\emph{lift} of the planar graph to a polyhedral surface in
+\(\mathbb{R}^3\) over the plane: a height assignment \(h\) on the
+vertices with piecewise-linear interpolation whose edge slopes match the
+stress values.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(Sketch.) For (1): rotate every edge of \(G\) by \(90^\circ\) about its
+midpoint. The rotated edge vectors \(\lambda_{uv} J(p(u) - p(v))\) (with
+\(J\) the quarter-turn) are the edges of the reciprocal figure; the
+equilibrium condition at vertices of \(G\) is exactly the statement that
+these rotated vectors close up into polygons around the faces of
+\(G\), so the reciprocal figure exists precisely when a self-stress
+does. For (2): the lift is built face by face: assign a height to one
+vertex and propagate across the triangulation so that each face is
+planar; the consistency of the propagation around cycles is governed by
+the same equilibrium equations, so the lift exists if and only if the
+stress does, a result classically known as the Maxwell--Cremona
+correspondence between planar diagrams, self-stresses, and polyhedral
+surfaces.
+\end{proof}
+
+\begin{remark}
+The Maxwell--Cremona correspondence is the ancestor of the modern
+theory of \emph{reciprocal diagrams} in rigidity and in discrete
+differential geometry: it is used to construct exact (force-based) form
+finding of tensegrity structures and cable nets, and it underlies the
+treatment of polyhedral surfaces as stressed planar graphs.
+\end{remark}
+
+\section{Scenes and Scene Analysis}
+\label{ch61-scenes}
+
+A \textbf{scene} is the three-dimensional object behind a two-dimensional
+picture: a collection of points and planes with prescribed incidences,
+such as the vertices and face planes of a polyhedron, together with a
+projective (or orthographic) projection to the drawing plane.
+
+\begin{definition}
+A \textbf{scene} \(\mathcal{S}\) consists of a finite set of points
+\(p_1, \dots, p_n \in \mathbb{R}^3\), a finite set of planes
+\(\pi_1, \dots, \pi_m\), and an incidence relation between them. The
+\textbf{incidence graph} of the scene has vertices for the points and
+the planes and edges for incidences. A \textbf{projection} of the scene
+to the plane is the assignment of the projected coordinates of the
+points; the projected image with the projected lines of the planes is a
+\textbf{line drawing}. The scene is \textbf{smoothable} if it is the
+limit of a family of scenes with the same incidence graph whose
+incidence conditions are satisfied in general position.
+\end{definition}
+
+The duality between scenes and linkages is the following: given a
+polyhedral scene whose incidence graph is planar, take the planar dual
+graph; its vertices correspond to the faces (planes) of the scene and
+its faces to the vertices (points) of the scene. This planar graph,
+equipped with the projected coordinates of its vertices, is the
+\textbf{linkage} dual to the scene.
+
+\begin{theorem}[White's scene theorem]
+\label{ch61-thm-white}
+Let \(\mathcal{S}\) be a polyhedral scene with a planar incidence graph
+\(G\), and let \(L\) be the planar linkage dual to \(\mathcal{S}\)
+(vertices of \(L\) for the planes of \(\mathcal{S}\), faces of \(L\) for
+the points of \(\mathcal{S}\)). Then the space of \textbf{supports} of
+\(\mathcal{S}\)---assignments of scalar weights to the incidences
+satisfying the equilibrium equations at every point and plane---is
+linearly isomorphic to the space of self-stresses of the dual linkage
+\(L\). In particular, \(\mathcal{S}\) admits a nontrivial support if and
+only if \(L\) admits a nontrivial self-stress, and a generic scene is
+smoothable if and only if the dual linkage has a self-stress.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Writing the equilibrium equations at the points of the scene
+and the coplanarity equations of its planes, one obtains a matrix
+\(R_{\mathcal{S}}\) whose left kernel is the space of supports. The dual
+linkage \(L\) is placed at the projected coordinates, and its rigidity
+matrix \(R(L)\) is the transpose of \(R_{\mathcal{S}}\) after a suitable
+reordering of rows and columns (this is the classic
+\emph{Maxwell reciprocity} between the equilibrium matrix of a planar
+framework and the incidence matrix of its dual). Left and right kernels
+of transposed matrices have equal dimension, giving the isomorphism; the
+smoothability statement follows from the observation that a support is
+precisely the linear condition guaranteeing that small perturbations of
+the picture lift to a scene.
+\end{proof}
+
+The algorithmic problem of \emph{scene analysis}---recovering a scene
+from a line drawing---was solved in principle by Sugihara.
+
+\begin{theorem}[Sugihara]
+\label{ch61-thm-sugihara}
+A line drawing \(\mathcal{D}\) is realizable as the projection of a
+polyhedral scene if and only if the following system is feasible: the
+\emph{equality} constraints \(q_i \cdot n_f = d_f\) for every incidence
+of a vertex \(i\) with a face \(f\) (coplanarity of the lifted vertex
+with the lifted face plane), together with the \emph{inequality}
+constraints that express the visibility of the drawing. The realization
+space of the scene is the solution set of the system. If the incidence
+matrix of the equalities has full rank (the drawing is \emph{stable}),
+then every sufficiently small perturbation of the drawing is also
+realizable.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) A scene is determined by its face normals and plane offsets
+and its vertex positions; the coplanarity constraints are bilinear in
+these unknowns. Fixing a gauge (e.g.\ the projection direction and one
+plane), the constraints become linear in the unknown depths and plane
+parameters, yielding a linear system of equations; the realizability of
+a drawing additionally requires the projected faces to be consistent
+with the front/back relations seen in the picture, which are linear
+inequalities. Feasibility of the combined system is therefore both
+necessary and sufficient. The stability statement follows from the
+inverse-function theorem applied at a full-rank solution: the
+realization varies continuously with the data of the drawing.
+\end{proof}
+
+\begin{remark}
+Sugihara's theorem reduces a problem with a superficially combinatorial
+flavor to linear programming, and it explains both the successes and
+the pathologies of classical ``wireframe'' reconstruction: drawings
+whose incidence matrix has deficient rank admit spurious degrees of
+freedom, while stable drawings are locally determined. The connection
+between the scene analysis of this section and the Grassmann--Cayley
+algebra of Chapter~\ref{chapter-60-grassmann-cayley} is developed in
+Crapo's invariant-theoretic formulation of scene constraints.
+\end{remark}
+
+\section{Invariance under Transformations}
+\label{ch61-invariance}
+
+\begin{theorem}[Affine invariance]
+\label{ch61-thm-affine-invariance}
+Infinitesimal rigidity and self-stress dimension are invariant under
+nonsingular affine transformations of \(\mathbb{R}^d\).
+\end{theorem}
+
+\begin{proof}
+An affine map \(A : x \mapsto Mx + t\) with \(M\) nonsingular sends the
+framework \((G,p)\) to \((G, Ap)\). Comparing rows, the rigidity matrix
+of the transformed framework is obtained from that of the original by
+right multiplication with the block-diagonal matrix
+\(I_n \otimes M^T\):
+\[
+R(G, Ap) = R(G,p)\,(I_n \otimes M^T) ,
+\]
+because the row of edge \(uv\) contains \(M(p(u) - p(v))\) in the block
+of \(u\), which is exactly the block of \(p(u) - p(v)\) transformed.
+Since \(I_n \otimes M^T\) is nonsingular, the rank of the rigidity
+matrix is preserved; hence the kernel dimension (nullity) and the
+cokernel dimension (self-stress space) are preserved as well. By
+Theorem~\ref{ch61-thm-infinitesimal}, infinitesimal rigidity is exactly
+maximality of the rank, which is invariant.
+\end{proof}
+
+\begin{remark}
+Projective invariance is subtler and was settled classically by Sauer
+and by Whiteley: for frameworks with vertices in suitable general
+position (in the plane, no three collinear and not all on a conic),
+infinitesimal rigidity is invariant under projective transformations.
+This is the reason that the Maxwell--Cremona correspondence, which is a
+projective construction, produces valid stresses and lifts without
+regard to the metric chosen on the drawing plane.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch61-c23-implementation}
+
+The following code builds the rigidity matrix of a planar framework,
+computes its rank and the dimension of the space of self-stresses, and
+thereby decides infinitesimal rigidity.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <cmath>
+#include <concepts>
+#include <print>
+#include <utility>
+#include <vector>
+
+namespace geom::rigidity {
+
+// Rigidity matrix rows for a planar framework (G, p):
+// row(uv) has (p[u]-p[v]) in block u and (p[v]-p[u]) in block v.
+template <std::floating_point T>
+class rigidity_matrix {
+    std::vector<std::pair<int, int>> edges_;
+    std::vector<point<T, 2>> p_;
+    std::vector<std::vector<T>> m_;
+
+public:
+    rigidity_matrix(std::vector<std::pair<int, int>> edges,
+                    std::vector<point<T, 2>> p)
+        : edges_(std::move(edges)), p_(std::move(p)) {
+        int e = static_cast<int>(edges_.size());
+        int n = static_cast<int>(p_.size());
+        m_.assign(e, std::vector<T>(2 * n, T{0}));
+        for (int k = 0; k < e; ++k) {
+            auto [u, v] = edges_[k];
+            m_[k][2 * u] = p_[u].x() - p_[v].x();
+            m_[k][2 * u + 1] = p_[u].y() - p_[v].y();
+            m_[k][2 * v] = p_[v].x() - p_[u].x();
+            m_[k][2 * v + 1] = p_[v].y() - p_[u].y();
+        }
+    }
+
+    // Gaussian elimination over T; returns the rank.
+    int rank() const {
+        auto m = m_;
+        int rows = static_cast<int>(m.size());
+        int cols = rows ? static_cast<int>(m[0].size()) : 0;
+        int r = 0;
+        for (int c = 0; c < cols && r < rows; ++c) {
+            int piv = r;
+            for (int i = r + 1; i < rows; ++i)
+                if (std::abs(m[i][c]) > std::abs(m[piv][c])) piv = i;
+            if (m[piv][c] == T{0}) continue;
+            std::swap(m[piv], m[r]);
+            T inv = T{1} / m[r][c];
+            for (int j = c; j < cols; ++j) m[r][j] *= inv;
+            for (int i = 0; i < rows; ++i) {
+                if (i == r || m[i][c] == T{0}) continue;
+                T f = m[i][c];
+                for (int j = c; j < cols; ++j) m[i][j] -= f * m[r][j];
+            }
+            ++r;
+        }
+        return r;
+    }
+
+    int vertices() const { return static_cast<int>(p_.size()); }
+    int edges() const { return static_cast<int>(edges_.size()); }
+};
+
+// Planar infinitesimal rigidity test:
+// rank == 2n - 3 is necessary and sufficient for generic rigidity.
+template <std::floating_point T>
+bool infinitesimally_rigid(const rigidity_matrix<T>& rm) {
+    int n = rm.vertices();
+    return n >= 2 && rm.rank() == 2 * n - 3;
+}
+
+// Dimension of the self-stress space (left kernel of the matrix).
+template <std::floating_point T>
+int stress_dimension(const rigidity_matrix<T>& rm) {
+    return rm.edges() - rm.rank();
+}
+
+// Maxwell count: report every subgraph with too many edges.
+template <std::floating_point T>
+bool maxwell_ok(const std::vector<std::pair<int, int>>& edges, int n) {
+    for (int mask = 1; mask < (1 << n); ++mask) {
+        int nv = __builtin_popcount(static_cast<unsigned>(mask));
+        if (nv < 2) continue;
+        int ne = 0;
+        for (auto [u, v] : edges)
+            if ((mask >> u & 1) && (mask >> v & 1)) ++ne;
+        if (ne > 2 * nv - 3) return false;
+    }
+    return true;
+}
+
+} // namespace geom::rigidity
+
+int main() {
+    using T = double;
+    namespace rg = geom::rigidity;
+    std::vector<geom::point<T, 2>> p = {
+        {0.0, 0.0}, {2.4, 0.6}, {2.4, 2.4}, {0.0, 2.4}};
+    std::vector<std::pair<int, int>> cycle = {
+        {0, 1}, {1, 2}, {2, 3}, {3, 0}};
+    rg::rigidity_matrix<T> rc(cycle, p);
+    std::println("4-cycle: rank {} of {} needed, rigid = {}",
+                 rc.rank(), 2 * rc.vertices() - 3,
+                 rg::infinitesimally_rigid(rc));
+
+    std::vector<std::pair<int, int>> k4 = {
+        {0, 1}, {1, 2}, {2, 3}, {3, 0}, {0, 2}, {1, 3}};
+    rg::rigidity_matrix<T> rk(k4, p);
+    std::println("K4: rank {}, stress dim {}, rigid = {}",
+                 rk.rank(), rg::stress_dimension(rk),
+                 rg::infinitesimally_rigid(rk));
+}
+\end{lstlisting}
+
+\begin{remark}
+The floating-point rank computation is adequate for illustrative
+purposes; certification-grade code uses the exact orientation and
+incircle predicates discussed in
+Chapter~\ref{chapter-45-robust-geometric-computation}, and the Laman
+count (item 2 of Theorem~\ref{ch61-thm-laman}) is decided combinatorially
+by the pebble-game algorithms of the \texttt{geom/rigidity} header.
+\end{remark}
+
+\section{Applications}
+\label{ch61-applications}
+
+\begin{itemize}
+\item \textbf{Structural engineering}: the Maxwell count and its
+refinements certify the rigidity of braced frames and truss systems; a
+structure satisfying the counts with the correct rank is guaranteed not
+to collapse under generic loads.
+\item \textbf{Molecular structure}: rigidity theory predicts floppy
+modes of proteins and glassy networks; the rigidity matrix's kernel
+dimension is the number of independent internal degrees of freedom.
+\item \textbf{Computer vision}: scene analysis via
+Theorem~\ref{ch61-thm-sugihara} reconstructs three-dimensional geometry
+from line drawings, and the scene--linkage duality of
+Theorem~\ref{ch61-thm-white} diagnoses when a drawing is over- or
+underdetermined.
+\item \textbf{Graph drawing}: the stress-minimization methods of graph
+layout are the numerical shadow of the self-stress theory of
+Section~\ref{ch61-stresses}.
+\item \textbf{Architectural form finding}: reciprocal diagrams
+(Maxwell--Cremona) generate force-balanced tensile and compression
+structures such as Frei Otto's gridshells.
+\item \textbf{Robotics}: the mobility of linkage mechanisms (the number
+of degrees of freedom) is the kernel dimension of the rigidity matrix of
+the mechanism graph; the dual stresses are the constraint forces.
+\end{itemize}
+
+\section{Exercises}
+\label{ch61-exercises}
+
+\begin{enumerate}
+\item Write the rigidity matrix of a triangle in the plane explicitly
+and verify that its rank is \(3 = 2 \cdot 3 - 3\).
+\item Prove that the space of infinitesimal rigid motions of a
+framework with \(n \ge d+1\) points affinely spanning \(\mathbb{R}^d\)
+has dimension exactly \(\binom{d+1}{2}\).
+\item Show that the 4-cycle has exactly one infinitesimal flex (up to
+rigid motions) and exhibit it geometrically as the parallelogram
+deformation.
+\item Prove the Maxwell count for \(d = 2\) and show that \(K_{3,3}\),
+the complete bipartite graph on three and three vertices, satisfies
+\(|E| = 2n - 3\) but violates the subgraph inequality.
+\item Prove that every Laman graph has a vertex of degree 2 with
+adjacent neighbors or a vertex of degree 3, and use this to derive a
+Henneberg sequence for the graph obtained by gluing two triangles
+along an edge and adding one further vertex.
+\item Show that \(K_5\) is generically rigid in the plane but not
+minimally rigid, and compute the dimension of its self-stress space.
+\item Verify Maxwell's theorem for the crossed quadrilateral: compute
+the self-stress of \(K_4\) in the plane and draw the reciprocal figure.
+\item Prove Sugihara's theorem in the case of a drawing whose
+incidence graph is a tree, and compute the dimension of the realization
+space.
+\item (Project) Extend the C++23 implementation to three dimensions and
+test infinitesimal rigidity on the ``double banana'' example, which
+satisfies the Maxwell count for \(d = 3\) but is flexible.
+\item (Project) Implement the pebble game for planar graphs and use it
+to test Laman's condition on random graphs, comparing with the rank
+computation of Section~\ref{ch61-c23-implementation}.
+\end{enumerate}
+
+\section{References}
+\label{ch61-references}
+
+\begin{enumerate}
+\item Maxwell, J. C. ``On the calculation of the equilibrium and
+stiffness of frames.'' \emph{Phil. Mag.} 27 (1864): 294--299.
+\item Laman, G. ``On graphs and rigidity of plane skeletal
+structures.'' \emph{J. Engrg. Math.} 4 (1970): 331--340.
+\item Henneberg, L. \emph{Statik der starren Systeme}. Darmstadt, 1911.
+\item Gluck, H. ``Almost all simply connected closed surfaces are
+rigid.'' In \emph{Geometric Topology}, Lecture Notes in Mathematics 438,
+Springer, 1975, pp.\ 225--239.
+\item Asimow, L., Roth, B. ``The rigidity of graphs.'' \emph{Trans.
+Amer. Math. Soc.} 245 (1978): 279--289.
+\item Asimow, L., Roth, B. ``The rigidity of graphs II.''
+\emph{J. Math. Anal. Appl.} 68 (1979): 171--190.
+\item Graver, J. E. \emph{Counting on Frameworks: Mathematics to
+Engineering}. Mathematical Association of America, 2001.
+\item Whiteley, W. ``Rigidity and scene analysis.'' In \emph{Handbook of
+Discrete and Computational Geometry}, 3rd ed., CRC Press, 2017,
+pp.\ 1593--1645.
+\item White, N. L. ``The equivalence of a linkage and a scene.''
+(Unpublished manuscript, 1982; see Whiteley's survey above.)
+\item Sugihara, K. ``Mathematical structures of line drawings.''
+\emph{Math. Programming} 32 (1982): 82--105.
+\item Sauer, R. ``Differenzengeometrie.'' Springer, 1970. (See also
+Whiteley, W., ``Infinitesimally rigid polyhedra.'' \emph{Trans. Amer.
+Math. Soc.} 285 (1984): 431--465.)
+\item Crapo, H., Whiteley, W. ``Statics of frameworks and motions of
+linkages: the dualities between them.'' In \emph{The Geometry of Rigid
+Structures}, Cornell University, 1982.
+\end{enumerate}

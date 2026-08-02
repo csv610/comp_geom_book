@@ -1,0 +1,817 @@
+\chapter{Graph Drawing}
+\label{chapter-55-graph-drawing}
+
+\section{Introduction}
+\label{ch55-introduction}
+
+Graph drawing is the discipline of turning abstract graphs---sets of
+vertices and edges---into geometric pictures that human readers can
+understand. The input is a graph \(G = (V, E)\); the output is a
+placement of vertices in the plane (or in space) together with a drawing
+of each edge, usually as a straight segment or a polygonal arc. The
+subject is algorithmic in its practice and geometric in its foundations:
+one studies which graphs admit \emph{crossing-free} straight-line
+drawings, how to construct such drawings, how much area they need, and
+how to optimize aesthetic criteria such as the number of crossings, the
+uniformity of edge lengths, and the display of symmetries.
+
+The geometric core rests on three pillars. The first is the classical
+planarity theory of Euler and Kuratowski, which characterizes the graphs
+that can be drawn without crossings. The second is the constructive
+theory of straight-line embeddings---the theorems of F\'ary, Wagner, and
+Tutte, and their grid refinements by de Fraysseix--Pach--Pollack and
+Schnyder. The third is the family of force-directed and layered layout
+methods used in practice. This chapter develops all three, following the
+monograph of Battista, Eades, Tamassia, and Tollis, and connects each
+statement to the computational geometry of the earlier parts of the
+book.
+
+\section{Planarity: Euler's Formula and Obstructions}
+\label{ch55-planarity}
+
+\begin{definition}
+A \textbf{drawing} of a graph \(G\) maps vertices to distinct points of
+the plane and edges to Jordan arcs joining them, with no arc passing
+through a vertex. The drawing is \textbf{planar} if no two arcs meet
+except at shared endpoints; a graph admitting a planar drawing is
+\textbf{planar}. A planar drawing partitions the plane into connected
+regions called \textbf{faces}, of which the unbounded one is the
+\textbf{outer face}.
+\end{definition}
+
+\begin{theorem}[Euler's formula]
+\label{ch55-thm-euler}
+Let \(G\) be a connected planar graph with \(n\) vertices, \(m\) edges,
+and \(f\) faces in some planar drawing. Then
+\[
+n - m + f = 2 .
+\]
+\end{theorem}
+
+\begin{proof}
+Let \(T\) be a spanning tree of \(G\), drawn with \(n\) vertices,
+\(n-1\) edges, and a single face; it satisfies \(n - (n-1) + 1 = 2\).
+Now add the remaining \(m - (n-1)\) edges of \(G \setminus T\) one at a
+time in the order given by any planar drawing. Adding a chord inside a
+face splits that face into two, increasing \(f\) by \(1\) and \(m\) by
+\(1\), so the alternating sum is unchanged at every step. After all
+edges are added, \(n - m + f = 2\).
+\end{proof}
+
+Euler's formula immediately yields the density bounds that separate
+planar graphs from their nonplanar relatives.
+
+\begin{corollary}
+Let \(G\) be a simple planar graph with \(n \ge 3\) vertices and \(m\)
+edges.
+\begin{enumerate}
+\item \(m \le 3n - 6\), and if \(G\) is triangle-free then
+\(m \le 2n - 4\).
+\item \(K_5\) and \(K_{3,3}\) are not planar.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+In a planar drawing of a simple graph with \(n \ge 3\), every face is
+bounded by at least three edges, and counting the edge--face
+incidences (each edge borders two faces) gives \(2m \ge 3f\). With
+Euler's formula, \(f = 2 + m - n\), so \(2m \ge 3(2 + m - n)\), i.e.\
+\(m \le 3n - 6\). If the graph is bipartite, every cycle has even
+length and hence every face has at least four edges, so \(2m \ge 4f\),
+giving \(m \le 2n - 4\). For the second claim, \(K_5\) has \(n = 5\)
+and \(m = 10 > 9 = 3\cdot 5 - 6\), and \(K_{3,3}\) has \(n = 6\),
+\(m = 9 > 8 = 2\cdot 6 - 4\), so neither is planar.
+\end{proof}
+
+\begin{theorem}[Kuratowski, 1930]
+\label{ch55-thm-kuratowski}
+A graph is planar if and only if it contains no subdivision of \(K_5\)
+or of \(K_{3,3}\) as a subgraph.
+\end{theorem}
+
+\begin{remark}
+Kuratowski's theorem is the deepest statement of this section; its
+proof, which shows that a minimal nonplanar graph is necessarily a
+subdivision of \(K_5\) or \(K_{3,3}\), is a long case analysis. Wagner's
+contraction variant (a graph is planar iff it has no \(K_5\) or
+\(K_{3,3}\) \emph{minor}) is equivalent. On the algorithmic side,
+Hopcroft and Tarjan's planarity test runs in linear time and is the
+gatekeeper before any planar drawing algorithm is invoked; the
+straight-line embedding theorems of the next sections apply only to
+graphs that pass it.
+\end{remark}
+
+\section{Straight-Line Embeddings}
+\label{ch55-straight-line}
+
+\begin{definition}
+A \textbf{straight-line embedding} of a graph is a planar drawing in
+which every edge is a straight segment. A straight-line embedding in
+which every face is convex (in particular the outer face) is a
+\textbf{convex embedding}.
+\end{definition}
+
+\begin{theorem}[F\'ary--Wagner]
+\label{ch55-thm-fary}
+Every planar graph admits a straight-line embedding. Moreover, if the
+graph is maximal planar (triangulated), the embedding can be chosen
+convex.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Add edges until the graph is maximal planar, so every face is
+a triangle; it suffices to draw the triangulation, since deleting the
+added edges preserves planarity. The proof is by induction on \(n\),
+using the fact that every maximal planar graph with \(n \ge 4\) has a
+vertex of degree at most \(5\). By induction, draw \(G - v\) straight
+line; the neighbors \(N(v)\) of \(v\) lie on the boundary of a face
+\[
+F = \operatorname{conv}\big(\{x_u : u \in N(v)\}\big)
+\]
+in the current drawing, which is a polygon (since \(G - v\) is a
+triangulation, the neighbors form a cycle). The classical argument,
+due independently to F\'ary, Wagner, and Stein, shows that the polygon
+\(F\) is \emph{star-shaped from some point}: either \(\deg v \le 3\)
+and the polygon is a triangle, or \(\deg v = 4\) and three consecutive
+neighbors bound a triangle containing the fourth, or \(\deg v = 5\) and
+some interior point of \(F\) sees all five neighbors (if not, the five
+neighbors would interlace so badly that \(G\) would contain a \(K_{3,3}\)
+subdivision, contradicting planarity). Placing \(v\) at such a point
+and drawing its incident edges straight gives a planar embedding. The
+convexity claim follows by strengthening the induction to keep the outer
+face convex.
+\end{proof}
+
+\begin{remark}
+The theorem was proved independently by F\'ary (1948), Wagner (1936),
+and Stein (1951). Its computational refinement is the
+\textbf{canonical ordering} theorem of de Fraysseix--Pach--Pollack and
+Schnyder, which strengthens F\'ary's theorem to a grid drawing: every
+planar graph with \(n\) vertices has a straight-line embedding whose
+vertices lie on the \((2n-4) \times (n-2)\) grid. We use the grid form
+in Section~\ref{ch55-grid}.
+\end{remark}
+
+\section{Tutte's Barycentric Embedding}
+\label{ch55-barycentric}
+
+\begin{definition}
+Fix a face \(F\) of a planar graph \(G\) and place its vertices on the
+boundary of a convex polygon in the plane. A \textbf{barycentric
+embedding} (Tutte embedding) places every other vertex \(v\) at the
+weighted average of its neighbors,
+\[
+p_v = \sum_{u \sim v} \frac{p_u}{\deg(v)} ,
+\]
+so that the coordinates solve the linear system
+\[
+\deg(v)\, p_v - \sum_{u \sim v} p_u = 0
+\]
+for every interior vertex \(v\), with the boundary vertices held fixed.
+\end{definition}
+
+The system is the discretization of the Laplace equation with Dirichlet
+boundary conditions: the placement is the \emph{harmonic} map with
+prescribed boundary, and its geometric properties follow from the
+maximum principle.
+
+\begin{theorem}[Tutte, 1963]
+\label{ch55-thm-tutte}
+Let \(G\) be a planar graph that is \(3\)-connected, and let \(F\) be a
+face of \(G\). Then the barycentric embedding of \(G\) with the vertices
+of \(F\) placed on a convex polygon is a convex straight-line embedding
+of \(G\): it is planar, every bounded face is a strictly convex polygon,
+and the outer face is the prescribed convex polygon.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Because \(G\) is \(3\)-connected, the Laplacian-like matrix of
+the system is nonsingular and the solution \((p_v)\) is unique.
+Consider any line \(L\) in the plane and the linear functional
+\(\ell(v) = L \cdot p_v\). For every interior vertex,
+\[
+\ell(v) = \frac{1}{\deg(v)} \sum_{u \sim v} \ell(u),
+\]
+so \(\ell\) is a discrete harmonic function: its value at \(v\) is the
+average of its neighbors. By the maximum principle for such functions,
+\(\ell\) attains its maximum and minimum only on the boundary face
+\(F\). Hence the vertex set cannot fold across any line \(L\): every
+open halfplane meeting an interior vertex contains a boundary vertex as
+well, which forces the drawing to be properly nested. Applying this to
+the supporting lines of every edge shows each edge is incident to
+exactly two faces, so the drawing is a planar embedding. Finally, the
+convexity of each bounded face follows because a linear functional
+restricted to a face is again harmonic and cannot attain an extremum at
+an interior vertex of the face unless it is constant, which forces every
+face to be its own convex hull.
+\end{proof}
+
+\begin{proposition}[Energy minimization]
+\label{ch55-prop-energy}
+The Tutte embedding minimizes the \emph{spring energy}
+\[
+E(p) = \sum_{u \sim v} \|p_u - p_v\|^2
+\]
+over all placements with the boundary vertices fixed at their prescribed
+positions.
+\end{proposition}
+
+\begin{proof}
+The energy is a convex quadratic in the free coordinates. Setting the
+gradient with respect to each interior \(p_v\) to zero gives
+\[
+\frac{\partial E}{\partial p_v}
+= 2 \sum_{u \sim v} (p_v - p_u) = 0,
+\]
+which is exactly the barycentric condition
+\(\deg(v)\, p_v = \sum_{u \sim v} p_u\). Since the energy is strictly
+convex in the free variables, the critical point is the unique global
+minimum.
+\end{proof}
+
+\begin{remark}
+Tutte's theorem fails for graphs that are not \(3\)-connected: if a
+separating pair exists, the barycentric solution collapses the
+separated part onto a segment. This is the reason the theorem is stated
+for \(3\)-connected graphs, and it explains why the practical algorithms
+first decompose the graph into \(3\)-connected components, draw each,
+and merge the results.
+\end{remark}
+
+\section{Force-Directed Methods}
+\label{ch55-force-directed}
+
+Barycentric methods produce provably planar drawings but only of planar
+graphs, and they fix the boundary in advance. Force-directed methods
+trade provable guarantees for flexibility: vertices repel pairwise, edges
+pull their endpoints together, and the equilibrium of the forces is the
+output drawing. The model of Eades (1984) uses logarithmic springs and
+Coulomb repulsion; the most widely used variant is that of
+Fruchterman--Reingold (1991).
+
+\begin{definition}
+In the \textbf{Fruchterman--Reingold} model, the \textbf{ideal length}
+of an edge is \(k = \sqrt{A / n}\), where \(A\) is the drawing area. The
+repulsive force between any two vertices at distance \(d\) is
+\(f_r(d) = k^2/d\), the attractive force along an edge is
+\(f_a(d) = d^2/k\), and the vertices are moved by the net force subject
+to a \emph{temperature} that decreases each iteration.
+\end{definition}
+
+The method is a heuristic descent on an energy landscape; it does not
+converge to a planar drawing in general, but it produces aesthetically
+satisfying layouts quickly, and it generalizes to arbitrary graphs,
+undirected or directed, weighted or not. Its relation to the Tutte
+embedding is exact in the quadratic regime.
+
+\begin{proposition}
+If every edge has ideal length \(0\) and the repulsive forces are
+removed, the force-directed equilibrium of the springs coincides with
+the Tutte embedding of Section~\ref{ch55-barycentric}: the force
+balance at each vertex is exactly the barycentric condition.
+\end{proposition}
+
+\begin{proof}
+The spring force on vertex \(v\) from a neighbor \(u\) with zero ideal
+length is \(k_e (p_u - p_v)\). The net force at equilibrium is
+\[
+0 = \sum_{u \sim v} k_e (p_u - p_v)
+\;\Longleftrightarrow\;
+p_v = \frac{\sum_{u \sim v} p_u}{\deg(v)},
+\]
+the barycentric equation. By Proposition~\ref{ch55-prop-energy} the
+solution is the energy-minimizing (Tutte) placement.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.85]
+\foreach \p/\l in {(0,0)/A,(2,0)/B,(2,2)/C,(0,2)/D} \filldraw[black] \p circle (2pt) node[below,font=\scriptsize] {$\l$};
+\draw[thick] (0,0)--(2,0)--(2,2)--(0,2)--cycle;
+\draw[thick] (0,0)--(2,2);
+\draw[thick] (2,0)--(0,2);
+\filldraw[black] (1,1) circle (2.5pt);
+\node[font=\scriptsize] at (1.3,0.85) {$\times$};
+\end{tikzpicture}
+\hspace{1.5cm}
+\begin{tikzpicture}[scale=0.85]
+\foreach \p/\l in {(0,0)/A,(2.6,0)/B,(1.3,2.2)/C} \filldraw[black] \p circle (2pt) node[below,font=\scriptsize] {$\l$};
+\draw[thick] (0,0)--(2.6,0)--(1.3,2.2)--cycle;
+\filldraw[black] (1.3,0.72) circle (2pt) node[right,font=\scriptsize] {$D$};
+\draw[thick] (0,0)--(1.3,0.72)--(2.6,0);
+\draw[thick] (1.3,2.2)--(1.3,0.72);
+\end{tikzpicture}
+\caption{Two straight-line drawings of the planar graph \(K_4\). Left: a
+drawing with a crossing of the two diagonals. Right: a crossing-free
+straight-line embedding, as guaranteed by F\'ary's theorem
+(Theorem~\ref{ch55-thm-fary}) and produced by Tutte's barycentric method
+(Theorem~\ref{ch55-thm-tutte}) with the outer face fixed.}
+\label{ch55-fig-spring}
+\end{figure}
+
+\begin{remark}
+The Kamada--Kawai algorithm replaces the force balance by the direct
+minimization of the stress
+\[
+\sum_{u \neq v} w_{uv} \big(\|p_u - p_v\| - d_{uv}\big)^2
+\]
+over prescribed graph distances \(d_{uv}\) (usually shortest-path
+distances), which is the same least-squares formulation used in
+multidimensional scaling. Force-directed methods are popular in
+practice precisely because they are mesh- and planarity-agnostic; their
+theoretical weakness is that they may be trapped in local minima and
+that their running time per iteration is quadratic in the number of
+vertices, which the Barnes--Hut multipole and \(n\)-body methods of
+Chapter~\ref{chapter-32-proximity-algorithms} reduce to near-linear.
+\end{remark}
+
+\section{Hierarchical and Orthogonal Drawing}
+\label{ch55-hierarchical}
+
+Dependency graphs, UML diagrams, and flow charts are \emph{directed};
+their drawings conventionally place vertices in \emph{layers} so that
+all edges point in one direction. The standard framework is due to
+Sugiyama, Tagawa, and Toda.
+
+\begin{definition}
+A \textbf{layered drawing} of a directed acyclic graph assigns each
+vertex an integer \textbf{layer} \(\ell(v)\) with \(\ell(w) \ge
+\ell(v) + 1\) for every edge \((v,w)\), then places the vertices of a
+layer on a horizontal line and draws the edges as polylines or splines
+between consecutive layers. The \textbf{height} of the drawing is the
+number of layers.
+\end{definition}
+
+The Sugiyama pipeline has four stages: \emph{cycle removal} (reverse
+edges on a feedback arc set), \emph{layering}, \emph{crossing reduction}
+between consecutive layers, and \emph{coordinate assignment}. The
+layering step is governed by an exact optimization.
+
+\begin{theorem}[Optimal layering]
+\label{ch55-thm-layering}
+Let \(D\) be a directed acyclic graph. The \textbf{longest-path
+layering} \(\ell(v) = \text{(length of a longest directed path ending
+at } v\text{)}\) is feasible and has minimum height: every feasible
+layering has height at least the length of a longest directed path in
+\(D\) plus one.
+\end{theorem}
+
+\begin{proof}
+A longest directed path \(v_1 \to v_2 \to \dots \to v_k\) must satisfy
+\(\ell(v_{i+1}) \ge \ell(v_i) + 1\), hence
+\(\ell(v_k) \ge \ell(v_1) + k - 1\) and the height is at least \(k\),
+the length of the path plus one. Conversely, the longest-path layering
+is feasible: for an edge \((u, v)\), a longest path ending at \(v\) has
+length at most one more than a longest path ending at \(u\), so
+\(\ell(v) \ge \ell(u) + 1\). Its height is exactly the length of a
+longest path plus one, which is the lower bound.
+\end{proof}
+
+\begin{remark}
+Crossing reduction between two consecutive layers is the
+\emph{two-layer crossing minimization} problem, which is NP-hard in
+general but solved exactly for single-row permutations by dynamic
+programming and heuristically by the barycenter and median methods. The
+coordinate assignment keeps vertices on a grid with edges drawn as
+monotone polylines; the resulting drawings have \(O(n)\) width and
+\(O(n)\) height.
+\end{remark}
+
+For undirected planar graphs of bounded degree there is a second exact
+family: \emph{orthogonal} drawings, in which every edge is a sequence
+of horizontal and vertical segments on a grid.
+
+\begin{theorem}[Storer, 1984]
+\label{ch55-thm-orthogonal}
+Every planar graph with maximum degree at most \(4\) admits an
+orthogonal drawing on an \(O(n) \times O(n)\) grid with \(O(n)\) total
+bends.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) One first computes a \emph{visibility representation}: the
+vertices are drawn as horizontal segments and the edges as vertical
+segments joining them, obtained from a canonical ordering or from a
+Schnyder wood decomposition. Replacing each vertex segment by a thin
+box and rerouting the edge segments along the grid lines converts the
+visibility representation into an orthogonal drawing, at the cost of
+adding \(O(1)\) bends per edge. Every edge carries \(O(1)\) bends, every
+vertex occupies \(O(1) \times O(1)\) cells, and the grid is \(O(n) \times
+O(n)\). The bend count can be minimized over all orthogonal drawings by
+Tamassia's network-flow formulation.
+\end{proof}
+
+\begin{remark}
+Graphs of maximum degree greater than \(4\) cannot be drawn orthogonally
+at all (a vertex of degree \(5\) has only four orthogonal ports), unless
+one allows vertices to occupy boxes of positive size, in which case the
+degree bound disappears at the cost of area. Orthogonal drawings are the
+standard format of VLSI layout and of the schematic diagrams of
+Section~\ref{ch55-applications}.
+\end{remark}
+
+\section{Crossing Numbers}
+\label{ch55-crossings}
+
+\begin{definition}
+The \textbf{crossing number} \(\operatorname{cr}(G)\) of a graph \(G\) is
+the minimum number of crossings in a drawing of \(G\). The
+\textbf{rectilinear crossing number} restricts to straight-line
+drawings. A graph is planar iff \(\operatorname{cr}(G) = 0\).
+\end{definition}
+
+\begin{theorem}[Upper bounds for \(K_n\)]
+\label{ch55-thm-crossing-upper}
+The complete graph \(K_n\) satisfies
+\[
+\operatorname{cr}(K_n) \le \binom{n}{4},
+\]
+and, more sharply,
+\[
+\operatorname{cr}(K_n) \le \frac{1}{4}
+\left\lfloor \frac{n}{2} \right\rfloor
+\left\lfloor \frac{n-1}{2} \right\rfloor
+\left\lfloor \frac{n-2}{2} \right\rfloor
+\left\lfloor \frac{n-3}{2} \right\rfloor .
+\]
+\end{theorem}
+
+\begin{proof}
+For the first bound, place the \(n\) vertices in convex position on a
+circle and draw all edges as straight segments. Every crossing is a
+proper crossing of the two diagonals of some 4-tuple of vertices, and
+each 4-tuple contributes exactly one crossing, so the number of
+crossings is \(\binom{n}{4}\). The sharper bound follows from the
+classical construction of Hill and others, which interleaves the
+vertices on two nested convex arcs and draws the edges so that a crossing
+occurs only between edges joining the two arcs; counting these crossings
+gives the product formula. Equality holds for small \(n\) (for example
+\(\operatorname{cr}(K_5) = 1\) and \(\operatorname{cr}(K_6) = 3\)).
+\end{proof}
+
+For dense graphs, a matching lower bound in terms of the number of
+edges and vertices is given by the crossing lemma.
+
+\begin{theorem}[Crossing lemma]
+\label{ch55-thm-crossing-lemma}
+There is an absolute constant \(c > 0\) such that every graph \(G\) with
+\(n\) vertices and \(m \ge 4n\) edges satisfies
+\[
+\operatorname{cr}(G) \ge c\, \frac{m^3}{n^2}.
+\]
+\end{theorem}
+
+\begin{proof}
+Let \(k = \operatorname{cr}(G)\) and consider an optimal drawing. We use
+the observation that removing one edge per crossing yields a planar
+graph, so a graph on \(n'\) vertices with \(m'\) edges has
+\(m' - \operatorname{cr} \le 3 n' - 6\), hence
+\(\operatorname{cr} \ge m' - 3n'\). Randomly sample each vertex
+independently with probability \(p\), keeping the induced subgraph and
+its drawing. The expected values are
+\[
+\mathbb{E}[n'] = p n, \qquad
+\mathbb{E}[m'] = p^2 m, \qquad
+\mathbb{E}[k'] \le p^4 k,
+\]
+since an edge survives with probability \(p^2\) and a crossing with
+probability \(p^4\). Applying the observation to the sampled drawing and
+taking expectations,
+\[
+p^4 k \ge \mathbb{E}[k'] \ge \mathbb{E}[m'] - 3 \mathbb{E}[n']
+= p^2 m - 3 p n .
+\]
+Choosing \(p = 4n/m \le 1\) (which holds because \(m \ge 4n\)),
+\[
+k \ge \frac{m}{p^2} - \frac{3n}{p^3}
+= \frac{m^3}{16 n^2} - \frac{3 m^3}{64 n^2}
+= \frac{m^3}{64 n^2},
+\]
+so \(c = 1/64\) suffices.
+\end{proof}
+
+\begin{remark}
+The crossing lemma is sharp up to the constant (there are graphs, e.g.\
+complete graphs and expanders, with \(\operatorname{cr}(G) = O(m^3/n^2)\)),
+and it underlies the best-known lower bounds for a long list of
+\emph{incidence} problems. The \emph{rectilinear} crossing number of
+\(K_n\) is asymptotically the same as the ordinary one but differs in
+low-order terms. Computing \(\operatorname{cr}(G)\) is NP-hard, and even
+for \(K_n\) the exact value is known only for \(n \le 12\).
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch55-c23-implementation}
+
+The following program implements a Fruchterman--Reingold spring
+embedder, a Tutte-style barycentric solver by iterative relaxation, and
+a straight-line crossing counter, against the hypothetical
+\texttt{geom} headers of Part VII.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/vector>
+#include <geom/graph>
+#include <geom/random>
+#include <algorithm>
+#include <cmath>
+#include <print>
+#include <span>
+#include <vector>
+
+namespace geom::drawing {
+
+template <std::floating_point T>
+using pt2 = point<T, 2>;
+
+// Proper (interior) crossing test for two segments.
+template <std::floating_point T>
+bool proper_cross(const pt2<T>& a, const pt2<T>& b,
+                  const pt2<T>& c, const pt2<T>& d) {
+    auto sgn = [](T v) { return (v > T{0}) - (v < T{0}); };
+    T d1 = sgn((b - a).cross(c - a)) * sgn((b - a).cross(d - a));
+    T d2 = sgn((d - c).cross(a - c)) * sgn((d - c).cross(b - c));
+    return d1 < T{0} && d2 < T{0};
+}
+
+// Count proper crossings among the edges of a straight-line drawing.
+template <std::floating_point T>
+int count_crossings(std::span<const pt2<T>> pos,
+                    std::span<const geom::graph::edge> edges) {
+    int m = static_cast<int>(edges.size());
+    int cnt = 0;
+    for (int i = 0; i < m; ++i) {
+        for (int j = i + 1; j < m; ++j) {
+            const auto& e1 = edges[i];
+            const auto& e2 = edges[j];
+            if (e1.u == e2.u || e1.u == e2.v ||
+                e1.v == e2.u || e1.v == e2.v) continue;
+            if (proper_cross(pos[e1.u], pos[e1.v], pos[e2.u], pos[e2.v]))
+                ++cnt;
+        }
+    }
+    return cnt;
+}
+
+// Fruchterman-Reingold spring embedder.
+template <std::floating_point T>
+class spring_embedder {
+    std::vector<std::vector<int>> adj_;
+    std::vector<pt2<T>> pos_;
+    T k_, temperature_;
+    int n_;
+
+public:
+    spring_embedder(int n, std::span<const geom::graph::edge> edges,
+                    T area, unsigned seed = 42)
+        : adj_(n), n_(n) {
+        for (const auto& e : edges) {
+            adj_[e.u].push_back(e.v);
+            adj_[e.v].push_back(e.u);
+        }
+        k_ = std::sqrt(area / static_cast<T>(n_));
+        temperature_ = area / T{10};
+        geom::rng rng(seed);
+        for (int i = 0; i < n_; ++i)
+            pos_.push_back({ (rng.uniform<T>() - T{0.5}) * area,
+                             (rng.uniform<T>() - T{0.5}) * area });
+    }
+
+    void iterate(int steps) {
+        for (int s = 0; s < steps; ++s) {
+            std::vector<geom::vector<T, 2>> f(n_, {T{0}, T{0}});
+            // Repulsion between all vertex pairs.
+            for (int i = 0; i < n_; ++i) {
+                for (int j = i + 1; j < n_; ++j) {
+                    geom::vector<T, 2> d = pos_[i] - pos_[j];
+                    T dist = std::max(d.norm(), T{1e-9});
+                    geom::vector<T, 2> r = d * (k_ * k_ / (dist * dist));
+                    f[i] += r;
+                    f[j] -= r;
+                }
+            }
+            // Attraction along edges.
+            for (int u = 0; u < n_; ++u) {
+                for (int v : adj_[u]) {
+                    if (u >= v) continue;
+                    geom::vector<T, 2> d = pos_[u] - pos_[v];
+                    T dist = std::max(d.norm(), T{1e-9});
+                    geom::vector<T, 2> a = d * (dist / k_);
+                    f[u] -= a;
+                    f[v] += a;
+                }
+            }
+            // Move by the capped net force; cool the temperature.
+            for (int i = 0; i < n_; ++i) {
+                T fn = f[i].norm();
+                if (fn > T{0})
+                    f[i] = f[i] * (std::min(fn, temperature_) / fn);
+                pos_[i] = pos_[i] + f[i];
+            }
+            temperature_ *= T{0.95};
+        }
+    }
+
+    std::span<const pt2<T>> positions() const { return pos_; }
+};
+
+// Barycentric (Tutte) placement by relaxation with fixed boundary.
+template <std::floating_point T>
+class barycentric_layout {
+    std::vector<std::vector<int>> adj_;
+    std::vector<pt2<T>> pos_;
+    std::vector<bool> fixed_;
+    int n_;
+
+public:
+    barycentric_layout(int n, std::span<const geom::graph::edge> edges,
+                       std::span<const int> boundary,
+                       T radius)
+        : adj_(n), n_(n) {
+        for (const auto& e : edges) {
+            adj_[e.u].push_back(e.v);
+            adj_[e.v].push_back(e.u);
+        }
+        pos_.resize(n);
+        fixed_.assign(n, false);
+        int b = static_cast<int>(boundary.size());
+        for (int i = 0; i < b; ++i) {
+            T th = T{2} * 3.14159265358979323846 * static_cast<T>(i)
+                   / static_cast<T>(b);
+            pos_[boundary[i]] = { radius * std::cos(th),
+                                  radius * std::sin(th) };
+            fixed_[boundary[i]] = true;
+        }
+    }
+
+    void relax(int sweeps) {
+        for (int it = 0; it < sweeps; ++it) {
+            for (int v = 0; v < n_; ++v) {
+                if (fixed_[v] || adj_[v].empty()) continue;
+                pt2<T> sum{};
+                for (int u : adj_[v]) sum = sum + pos_[u];
+                pos_[v] = sum * (T{1} / static_cast<T>(adj_[v].size()));
+            }
+        }
+    }
+
+    std::span<const pt2<T>> positions() const { return pos_; }
+};
+
+} // namespace geom::drawing
+
+int main() {
+    using T = double;
+    namespace g = geom::drawing;
+    using geom::graph::edge;
+
+    // K_5: known rectilinear crossing number 1.
+    std::vector<edge> edges;
+    constexpr int N = 5;
+    for (int i = 0; i < N; ++i)
+        for (int j = i + 1; j < N; ++j)
+            edges.push_back({i, j});
+
+    g::spring_embedder<T> fr(N, edges, T{100});
+    fr.iterate(200);
+    auto pos = fr.positions();
+    std::println("K_5 crossings after spring embedding: {}",
+                 g::count_crossings(pos, edges));
+
+    // W_5: a planar wheel graph, drawn barycentrically.
+    std::vector<edge> wheel;
+    for (int i = 0; i < 5; ++i) {
+        wheel.push_back({i, (i + 1) % 5});
+        wheel.push_back({5, i});   // spokes to the hub
+    }
+    std::vector<int> bdry{0, 1, 2, 3, 4};
+    g::barycentric_layout<T> tutte(6, wheel, bdry, T{10});
+    tutte.relax(2000);
+    auto wpos = tutte.positions();
+    std::println("W_5 crossings under barycentric layout: {}",
+                 g::count_crossings(wpos, wheel));
+}
+\end{lstlisting}
+
+\begin{remark}
+The relaxation in \texttt{barycentric\_layout} converges to the exact
+solution of the Laplacian system of Theorem~\ref{ch55-thm-tutte} at a
+rate governed by the second eigenvalue of the graph Laplacian; a direct
+sparse solve is preferable for large inputs. The crossing counter is
+\(O(m^2)\); for dense graphs one uses the \(O(m \log m)\) plane sweep of
+Chapter~\ref{chapter-42-geometric-intersection}.
+\end{remark}
+
+\section{Applications}
+\label{ch55-applications}
+
+\begin{itemize}
+\item \textbf{Software engineering}: UML class and dependency diagrams are
+drawn with the layered Sugiyama method of
+Section~\ref{ch55-hierarchical}, which keeps all edges pointing downward
+and minimizes crossings between consecutive layers.
+\item \textbf{Social networks}: force-directed layouts
+(Section~\ref{ch55-force-directed}) render large interaction graphs;
+community structure appears as visually dense clusters.
+\item \textbf{Bioinformatics}: phylogenetic trees are drawn radially or
+hierarchically, and protein--protein interaction networks with
+force-directed methods; see
+Chapter~\ref{chapter-65-structural-molecular-biology}.
+\item \textbf{VLSI design}: orthogonal drawings of the schematic graph
+(Section~\ref{ch55-grid}) are the layout constraint; the crossing lemma
+(Theorem~\ref{ch55-thm-crossing-lemma}) quantifies the area penalty of
+wiring dense circuits.
+\item \textbf{Geographic information systems}: road networks and maps are
+planar graphs by construction, and planar drawing algorithms produce
+the schematic (metro-map style) renderings of
+Chapter~\ref{chapter-59-gis}.
+\item \textbf{Circuit schematics and ER diagrams}: database schemas and
+electronic circuits are drawn with the same layered and orthogonal
+pipelines, with edge-crossing and bend counts as the aesthetic
+objective.
+\end{itemize}
+
+\section{Exercises}
+\label{ch55-exercises}
+
+\begin{enumerate}
+\item Prove Euler's formula for a \emph{disconnected} planar graph:
+\(n - m + f = 1 + c\), where \(c\) is the number of connected
+components.
+\item Show that the bounds of the Corollary of
+Section~\ref{ch55-planarity} are tight by exhibiting triangulations
+attaining \(m = 3n - 6\) and triangle-free planar graphs attaining
+\(m = 2n - 4\) for infinitely many \(n\).
+\item Prove that a maximal planar graph with \(n \ge 4\) vertices always
+contains a vertex of degree at most \(5\), and use this to justify the
+induction step of the proof of Theorem~\ref{ch55-thm-fary}.
+\item Verify the sharp crossing-number bounds
+\(\operatorname{cr}(K_5) = 1\) and \(\operatorname{cr}(K_6) = 3\) from
+the formula of Theorem~\ref{ch55-thm-crossing-upper} and by elementary
+drawing arguments.
+\item Show that the barycentric system of
+Theorem~\ref{ch55-thm-tutte} has a unique solution when \(G\) is
+connected: prove that the Laplacian submatrix for the interior vertices
+is nonsingular by writing the energy of
+Proposition~\ref{ch55-prop-energy} as a positive quadratic form.
+\item Give an example of a connected planar graph that is not
+\(3\)-connected for which the barycentric embedding fails to be planar,
+and identify the separating pair responsible.
+\item Prove the longest-path layering theorem
+(Theorem~\ref{ch55-thm-layering}) for a graph with weighted edges, where
+the cost of an edge is the difference of the layers, and show that
+weights can increase the minimum height beyond the unweighted optimum.
+\item Fill in the details of the probabilistic proof of the crossing
+lemma (Theorem~\ref{ch55-thm-crossing-lemma}) by justifying the three
+expectation identities and the choice of the sampling probability.
+\item (Project) Extend the program of
+Section~\ref{ch55-c23-implementation} to a layered Sugiyama drawing of a
+random DAG: compute layers by the longest-path rule, order vertices
+within layers by barycenter, and count crossings between consecutive
+layers.
+\item (Project) Implement the Tutte embedding by direct sparse
+factorization of the Laplacian instead of relaxation, and compare the
+convergence behavior of the two approaches on the wheel graph \(W_n\)
+for \(n = 10, 10^2, 10^3\).
+\end{enumerate}
+
+\section{References}
+\label{ch55-references}
+
+\begin{enumerate}
+\item Battista, G. Di, Eades, P., Tamassia, R., Tollis, I. G.
+\emph{Graph Drawing: Algorithms for the Visualization of Graphs}.
+Prentice Hall, 1999.
+\item Tutte, W. T. ``How to draw a graph.'' \emph{Proc. London Math.
+Soc.} 13 (1963): 743--767.
+\item F\'ary, I. ``On straight line representation of planar graphs.''
+\emph{Acta Sci. Math. Szeged} 11 (1948): 229--233.
+\item Wagner, K. ``Bemerkungen zum Vierfarbenproblem.''
+\emph{Jahresber. Deutsch. Math.-Verein.} 46 (1936): 26--32.
+\item Kuratowski, K. ``Sur le probl\`eme des courbes gauches en
+topologie.'' \emph{Fund. Math.} 15 (1930): 271--283.
+\item de Fraysseix, H., Pach, J., Pollack, R. ``Small sets supporting
+F\'ary embeddings of planar graphs.'' In \emph{Proc. 20th ACM Symp.\
+Theory of Computing}, 1988, pp.\ 426--433.
+\item Schnyder, W. ``Embedding planar graphs on the grid.'' In
+\emph{Proc. 1st ACM--SIAM Symp.\ Discrete Algorithms}, 1990, pp.\
+138--148.
+\item Eades, P. ``A heuristic for graph drawing.''
+\emph{Congressus Numerantium} 42 (1984): 149--160.
+\item Fruchterman, T. M. J., Reingold, E. M. ``Graph drawing by
+force-directed placement.'' \emph{Software: Practice and Experience} 21
+(1991): 1129--1164.
+\item Kamada, T., Kawai, S. ``An algorithm for drawing general
+undirected graphs.'' \emph{Inform. Process. Lett.} 31 (1989): 7--15.
+\item Sugiyama, K., Tagawa, S., Toda, M. ``Methods for visual
+understanding of hierarchical system structures.'' \emph{IEEE Trans.\
+Systems, Man, and Cybernetics} 11 (1981): 109--125.
+\item Sz\'ekely, L. A. ``Crossing numbers and hard Erd\H{o}s problems in
+discrete geometry.'' \emph{Combin. Probab. Comput.} 6 (1997): 353--358.
+\item Ajtai, M., Chv\'atal, V., Newborn, M. M., Szemer\'edi, E.
+``Crossing-free subgraphs.'' In \emph{Ann. Discrete Math.} 8 (1982):
+9--12.
+\item Storer, J. A. ``On minimal-node-cost planar embeddings.''
+\emph{Networks} 14 (1984): 181--212.
+\end{enumerate}

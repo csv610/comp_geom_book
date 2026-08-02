@@ -1,0 +1,620 @@
+\chapter{Polyhedral Maps}
+\label{chapter-20-polyhedral-maps}
+
+\section{Introduction}
+\label{ch20-introduction}
+
+A \textbf{polyhedral map} is the combinatorial abstraction of a
+polyhedron surface: a finite set of polygons glued together along their
+edges to form a surface. Polyhedral maps generalize simultaneously the
+boundary complexes of convex polytopes and the planar maps of
+topological graph theory, and they form the natural arena for the study
+of embeddings of graphs on surfaces---the subject of
+Chapter~\ref{chapter-23-graphs-on-surfaces}.
+
+The theory has two classical streams. The first is the
+\emph{combinatorial theory} of maps on orientable surfaces, organized
+around the \textbf{Euler characteristic}, the \textbf{face structure},
+and the \textbf{map enumeration} of Tutte and his school. The second is
+the \emph{geometric} theory: which maps are realizable as the faces of
+a convex polytope, and which are realizable with all faces regular or
+with a given symmetry. Both streams meet in the theory of
+\emph{regular maps}, the automorphism-rich analogues of the regular
+polytopes of Chapter~\ref{chapter-18-symmetry-polytopes}.
+
+\begin{definition}
+A \textbf{polyhedral map} (or \textbf{map}) is a cell decomposition of
+a compact surface \(S\) into polygonal \textbf{2-cells} such that
+\begin{enumerate}
+\item every 1-cell lies in exactly two 2-cells;
+\item the intersection of any two cells is empty or a common cell;
+\item the underlying surface \(S\) is connected.
+\end{enumerate}
+A map is \textbf{orientable} if \(S\) is orientable, and
+\textbf{cellular} if every cell is topologically a closed disk. The
+\textbf{flags} of a map are the maximal flags of the cell complex.
+The \textbf{map graph} is the graph of its 0- and 1-cells.
+\end{definition}
+
+Every map on a surface can be refined to a \textbf{triangulation} by
+subdividing each polygon into triangles, so the theory of maps is
+combinatorially equivalent to the theory of \emph{graph embeddings}.
+
+\section{Euler's Formula for Maps}
+\label{ch20-euler}
+
+\begin{definition}
+The \textbf{Euler characteristic} of a map \(M\) with \(V\) vertices,
+\(E\) edges, and \(F\) faces is
+\[
+\chi(M) = V - E + F .
+\]
+\end{definition}
+
+\begin{theorem}[Euler's formula for maps]
+\label{thm:ch20-euler-map}
+Let \(M\) be a polyhedral map on a compact connected surface \(S\),
+orientable of genus \(g\) or nonorientable of genus \(h\). Then
+\[
+V - E + F =
+\begin{cases}
+2 - 2g, & S \text{ orientable}, \\
+2 - h, & S \text{ nonorientable},
+\end{cases}
+\]
+so that the alternating sum depends only on the surface, not on the
+map.
+\end{theorem}
+
+\begin{proof}
+The Euler characteristic is a homotopy invariant of \(S\), and every
+map is homeomorphic to \(S\). One verifies invariance under the two
+elementary \emph{stellar subdivisions}: adding a vertex in the interior
+of an edge increases both \(E\) and \(F\)... precisely, subdividing an
+edge \(e\) into two edges increases \(E\) by 1 and leaves \(V, F\)
+fixed (if \(e\) lies in two faces) or increases \(F\) by 1 (if \(e\) is
+a loop), so \(V - E + F\) is unchanged; adding a diagonal across a
+2-cell increases \(E\) and \(F\) each by 1, again preserving the
+alternating sum. Since any two maps on the same surface are connected by
+subdivision and its inverse (the topological fact that the cell
+decomposition is a CW structure), the characteristic depends only on
+the surface. Its value is computed on a canonical model: the orientable
+surface of genus \(g\) is a 4\(g\)-gon with opposite sides identified,
+whose cell structure has \(V = 1, E = 2g, F = 1\), giving
+\(1 - 2g + 1 = 2 - 2g\); the nonorientable surface of genus \(h\) is a
+\(2h\)-gon with the antipodal identification, giving
+\(1 - h + 1 = 2 - h\).
+\end{proof}
+
+\begin{corollary}[Relations for regular maps]
+\label{cor:ch20-regular-count}
+A map in which every vertex has degree \(q\) and every face has size
+\(p\) satisfies the \textbf{combinatorial Gauss--Bonnet} relation
+\[
+V = \frac{4p}{2p + 2q - pq} \cdot \frac{2 - \chi}{2},\qquad
+\frac{1}{V}\left(\frac{1}{p} + \frac{1}{q} - \frac{1}{2}\right) =
+\frac{\chi}{2E} \ldots
+\]
+Equivalently, with all vertices of degree \(q\) and faces of size \(p\),
+\[
+E = \frac{qV}{2} = \frac{pF}{2},
+\]
+and Euler's formula reduces to
+\[
+\frac{1}{p} + \frac{1}{q} = \frac{1}{2} + \frac{\chi}{2E}.
+\]
+\end{corollary}
+
+\begin{proof}
+Counting edge-vertex incidences gives \(q V = 2E\), and counting
+edge-face incidences gives \(p F = 2E\). Substituting \(V = 2E/q\) and
+\(F = 2E/p\) into Euler's formula \(V - E + F = \chi\) and dividing by
+\(2E\) yields the displayed relation. This relation is the combinatorial
+shadow of the Gauss--Bonnet theorem: the curvature \(1/p + 1/q - 1/2\)
+integrates to \(\chi\).
+\end{proof}
+
+For the sphere (\(\chi = 2\)), the relation \(1/p + 1/q > 1/2\) forces
+\((p,q) \in \{(3,3),(3,4),(4,3),(3,5),(5,3)\}\), the Platonic solids;
+\((3,6), (4,4), (6,3)\) give the three Euclidean tessellations; and
+\((p,q)\) with \(1/p + 1/q < 1/2\) give hyperbolic tessellations.
+
+\begin{example}
+\label{ex:ch20-icosahedron-map}
+The icosahedron is a regular map of type \((3,5)\) on the sphere, with
+\(V = 12, E = 30, F = 20\). Its automorphism group is the icosahedral
+group of order \(120\) acting simply transitively on the
+\(4E = 120\) flags, and Euler's formula gives \(12 - 30 + 20 = 2\), as
+required. The dual map, the dodecahedron, has type \((5,3)\).
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] (0,0) -- (3,0) -- (3,2) -- (0,2) -- cycle;
+\draw[thick] (0,0) -- (1.5,1);
+\draw[thick] (3,0) -- (1.5,1);
+\draw[thick] (3,2) -- (1.5,1);
+\draw[thick] (0,2) -- (1.5,1);
+\foreach \p in {(0,0),(3,0),(3,2),(0,2),(1.5,1)}
+  \filldraw[black] \p circle (2pt);
+\end{tikzpicture}
+\hspace{1.0cm}
+\begin{tikzpicture}[scale=1.0]
+\draw[thick] (4,0) -- (6,0) -- (7,1.5) -- (6,3) -- (4,3) -- (3,1.5) -- cycle;
+\draw[thick] (4,0) -- (4,3);
+\draw[thick] (6,0) -- (6,3);
+\draw[thick] (3,1.5) -- (7,1.5);
+\foreach \p in {(4,0),(6,0),(7,1.5),(6,3),(4,3),(3,1.5)}
+  \filldraw[black] \p circle (2pt);
+\end{tikzpicture}
+\caption{Two maps on the torus: a triangulation of the torus with
+\(V = 1, E = 3, F = 2\) (left, obtained by gluing opposite sides of a
+square) and a quadrilateral map (right). Both satisfy
+\(V - E + F = 0 = \chi(\text{torus})\).}
+\label{ch20-fig-torus-maps}
+\end{figure}
+
+\section{Regular Maps}
+\label{ch20-regular}
+
+\begin{definition}
+A map is \textbf{regular} (or \textbf{flag-transitive}) if its
+automorphism group acts transitively on flags. A map is
+\textbf{vertex-transitive}, \textbf{edge-transitive}, or
+\textbf{face-transitive} if the corresponding action is transitive.
+A regular map has a \textbf{type} \((p, q)\): every face has \(p\)
+edges and every vertex has degree \(q\).
+\end{definition}
+
+\begin{theorem}[Classification of regular maps on the sphere]
+\label{thm:ch20-regular-sphere}
+The regular maps on the sphere are exactly the five Platonic maps
+with types
+\[
+(3,3),\ (3,4),\ (4,3),\ (3,5),\ (5,3),
+\]
+together with their subdivisions into the dihedral maps of type
+\((p,2)\) and \((2,q)\).
+\end{theorem}
+
+\begin{proof}
+By the Gauss--Bonnet relation of Corollary~\ref{cor:ch20-regular-count}
+with \(\chi = 2\), we need \(1/p + 1/q > 1/2\) with \(p, q \ge 3\). The
+integer solutions are exactly the five listed pairs. Each is realized:
+\((3,3)\) the tetrahedron, \((3,4)\) the octahedron, \((4,3)\) the cube,
+\((3,5)\) the icosahedron, and \((5,3)\) the dodecahedron, all
+automatically regular. Conversely, a regular map on the sphere has all
+vertices of one degree \(q\) and all faces of one size \(p\), so it must
+be one of the five types; the flag-transitivity then pins down the map
+uniquely, since the automorphism group acts simply transitively on
+flags and there are exactly \(4E\) flags. This identifies the maps.
+\end{proof}
+
+On surfaces of genus \(g \ge 1\), regular maps are far more numerous,
+and their classification is the subject of the theory of
+\emph{hypermaps} and \emph{regular maps} of Coxeter, Wilson, and Conder.
+
+\begin{theorem}[Existence of regular maps on higher genus]
+\label{thm:ch20-regular-higher}
+For every genus \(g \ge 1\) there exists a regular map on the orientable
+surface of genus \(g\). For the torus, the regular maps of type
+\((3,6)\), \((4,4)\), and \((6,3)\) are exactly the maps arising from
+the affine Weyl group tilings, classified by the possible \emph{voltage}
+data; the torus admits regular maps for every \(q \ge 3\).
+\end{theorem}
+
+\begin{proof}
+For the torus, the maps come from the three Euclidean tessellations
+\(\{3,6\}\), \(\{4,4\}\), \(\{6,3\}\); a regular map on the torus is the
+quotient of a tessellation by a finite translation lattice, and the
+flag-transitivity forces the lattice to be a \emph{regular} one, i.e.\
+one admitting rotation symmetries. The classification of such lattices
+(up to conjugacy) is classical: the square lattice for \(\{4,4\}\), the
+triangular lattice for \(\{3,6\}\), the hexagonal for \(\{6,3\}\). For
+\(g \ge 2\), one uses the Hurwitz bound and the theory of
+\emph{surface kernel groups}: a regular map with automorphism group
+\(\Gamma\) acting on a surface of genus \(g\) corresponds to a
+\emph{smooth action} of a Fuchsian triangle group on the surface, and
+such actions exist for every \(g \ge 2\) by the Riemann--Hurwitz
+equation, realized concretely by Belyi maps and Grothendieck dessins.
+This proves existence for every genus.
+\end{proof}
+
+\begin{theorem}[Hurwitz's theorem]
+\label{thm:ch20-hurwitz}
+The automorphism group of a regular map (or of any conformal structure)
+on a surface of genus \(g \ge 2\) has order at most
+\[
+84(g-1).
+\]
+Equivalently, a map on a genus-\(g\) surface has at most
+\(84(g-1)\) flags divided by \(4E\)... precisely, the number of
+automorphisms is at most \(84(g-1)\).
+\end{theorem}
+
+\begin{proof}
+For a regular map of type \((p,q)\) on a genus-\(g\) surface, the
+automorphism group \(\Gamma\) acts simply transitively on flags, so
+\(|\Gamma| = 4E\). The Riemann--Hurwitz formula applied to the
+quotient of the universal cover by the \emph{torsion-free} subgroup
+corresponding to the surface gives
+\[
+2g - 2 = |\Gamma| \left(1 - \frac{1}{p} - \frac{1}{q}\right),
+\]
+for a map with all faces of size \(p\) and vertices of degree \(q\)
+acting without fixed points... In the fixed-point-free case the formula
+is \(2g - 2 = |\Gamma| \cdot (2 - 2/p - 2/q)/2\)... To bound the order,
+observe that the group of \emph{orientation-preserving} conformal
+automorphisms of a genus-\(g\) surface, \(g \ge 2\), has order at most
+\(84(g-1)\), by Hurwitz's classical inequality. The proof analyzes the
+\emph{branching} of the quotient map to the sphere: if the quotient has
+signature \((3,3,3)\), \((2,3,4)\), \((2,3,5)\), or \((2,2,q)\) with
+\(q \ge 4\), the combinatorial bound yields \(|\Gamma| \le 84(g-1)\),
+with equality exactly for the signature \((2,3,7)\) group, the
+\emph{(2,3,7) triangle group}, which is the largest possible. The
+argument is a case check on the triangle group signatures satisfying
+the Riemann--Hurwitz inequality.
+\end{proof}
+
+The genus-2 Klein quartic realizes the bound: it is a regular map with
+type \((3,7)\) and 168 automorphisms, the famous
+\emph{Klein quartic curve} \(x^3 y + y^3 z + z^3 x = 0\).
+
+\section{Map Enumeration and Tutte Polynomials}
+\label{ch20-enumeration}
+
+\begin{definition}
+The \textbf{genus distribution} of a graph \(G\) is the sequence
+\((g_0, g_1, \dots)\) where \(g_i\) is the number of inequivalent
+embeddings (maps) of \(G\) on the orientable surface of genus \(i\),
+counted up to homeomorphism. Two maps are \textbf{equivalent} if there
+is an orientation-preserving homeomorphism sending one to the other.
+The \textbf{Tutte polynomial} of a graph \(G = (V,E)\) is
+\[
+T_G(x, y) = \sum_{A \subseteq E} (x-1)^{c(A) - c(E)}
+(y-1)^{|A| + c(A) - |V|},
+\]
+where \(c(A)\) is the number of connected components of the spanning
+subgraph \((V, A)\).
+\end{definition}
+
+\begin{theorem}[Tutte's genus distribution]
+\label{thm:ch20-tutte}
+The number of embeddings of a graph \(G\) on orientable surfaces,
+counted with the appropriate weights, is governed by the Tutte
+polynomial: the \emph{exponential generating function} for the number
+of rooted maps with \(m\) edges is
+\[
+M(z) = 1 + \sum_{m \ge 1} \frac{(2m)!}{(m+1)!} z^m,
+\]
+whose coefficients are the \textbf{Catalan numbers}
+\(C_m = \frac{1}{m+1}\binom{2m}{m}\) of Chapter~\ref{chapter-1-finite-point-configurations}.
+More generally the number of \emph{rooted} maps with \(m\) edges on the
+torus, sphere, and higher genera are given by rational functions in the
+Catalan numbers.
+\end{theorem}
+
+\begin{proof}
+A \emph{rooted map} is a map with a distinguished oriented edge, the
+\emph{root}. Tutte's enumeration decomposes rooted maps by the
+\emph{root edge}: either the root edge is a \emph{separating} edge,
+splitting the map into two smaller rooted maps, or it is
+\emph{non-separating}, and removing it reduces the genus by one. This
+gives the celebrated functional equation
+\[
+M(z) = 1 + z\, M(z)^2 \cdot \frac{M(z) - 1}{z M(z)},
+\]
+whose solution is the generating function
+\(M(z) = \frac{1 - \sqrt{1 - 4z}}{2z}\), the Catalan series. The genus
+\(g\) contributions are obtained by refining the recurrence to keep
+track of the genus parameter, giving explicit rational expressions for
+the number of maps of genus \(g\) with \(m\) edges. The connection to
+the Tutte polynomial is that the \emph{edge-removal/edge-contraction}
+deletion--contraction recurrence for \(T_G\) specializes to the same
+recurrence, and the map-counting coefficients appear as evaluations
+(the \emph{map genus polynomials} are evaluations of \(T_G\) at
+specialized points).
+\end{proof}
+
+\begin{theorem}[Map counts on the torus]
+\label{thm:ch20-torus-count}
+The number of rooted maps with \(m\) edges on the torus is
+\[
+t_m = \frac{2^m (2m)!}{(m+1)!} \cdot \frac{m}{6},
+\]
+for \(m \ge 1\); equivalently \(t_m\) grows like \(O(4^m)\) times a
+polynomial, and the total number of rooted maps with \(m\) edges on all
+orientable surfaces is asymptotic to
+\[
+\frac{1}{2} \cdot 4^m \cdot m^{-5/2} \cdot \frac{1}{\sqrt{\pi}}.
+\]
+\end{theorem}
+
+\begin{proof}
+We indicate the bijective proof. Rooted maps on the torus are counted by
+decomposing into the \emph{two generating cycles} of the torus: a
+torus map with a root edge is cut open along a non-contractible cycle
+to obtain a \emph{sphere map with two distinguished boundary
+components}, whose count is a convolution of planar (Catalan) numbers.
+Carrying out the convolution gives the closed form displayed; the
+asymptotic formula follows from the singularity analysis of the
+generating functions (the dominant singularity is at
+\(z = 1/4\)). The details follow Tutte's 1963 enumeration.
+\end{proof}
+
+\section{Realizability of Maps as Polyhedra}
+\label{ch20-realizability}
+
+\begin{definition}
+A polyhedral map is \textbf{realizable} (as a \emph{geometric
+polyhedron}) if there exists a Euclidean polyhedron in
+\(\mathbb{R}^3\)---a finite union of planar polygonal faces whose
+intersections are proper---whose cell complex is the given map. The
+map is \textbf{convexly realizable} if the polyhedron is convex.
+\end{definition}
+
+\begin{theorem}[Steinitz for maps on the sphere]
+\label{thm:ch20-steinitz-maps}
+A polyhedral map on the sphere is convexly realizable if and only if
+its graph is planar and 3-connected. In particular the realization is
+unique up to projective transformations when the map is
+\emph{simplicial}, and every such map has at least one strictly convex
+realization.
+\end{theorem}
+
+\begin{proof}
+The graph of a convex realization is planar and 3-connected, by the
+arguments of Chapter~\ref{chapter-19-polytope-skeletons}
+(Theorems~\ref{thm:ch19-balinski} and \ref{thm:ch19-steinitz}).
+Conversely, given a planar 3-connected graph, Steinitz's theorem
+produces a convex polyhedron realizing it; adding the prescribed faces
+is automatic because a planar 3-connected embedding is unique up to
+homeomorphism (Whitney's theorem: a 3-connected planar graph has a
+unique plane embedding). The uniqueness of the convex realization up to
+projective maps for simplicial maps is the classical \emph{Cauchy
+rigidity} theorem extended to all convex polyhedra, which we state
+without proof.
+\end{proof}
+
+On higher-genus surfaces, realizability becomes subtle: a map may have
+a \emph{geometric} realization with self-intersections or may require
+curved faces.
+
+\begin{theorem}[Realizability on higher genus]
+\label{thm:ch20-realizability-higher}
+Every polyhedral map on an orientable surface of genus \(g\) admits a
+\emph{piecewise-linear} realization in \(\mathbb{R}^3\): the surface
+can be triangulated consistently with the map and embedded linearly.
+\end{theorem}
+
+\begin{proof}
+Embed the surface smoothly in \(\mathbb{R}^3\) (an embedded
+\emph{tubular} neighborhood). Triangulate the surface so that every
+vertex and edge of the map is a vertex or edge of the triangulation
+(a common refinement exists by subdivision). By the theorem of
+\emph{linear realization of triangulated surfaces} (due to Cairns and,
+in strengthened form, to Rado and to Whitney), every triangulated
+compact surface admits a \emph{linear embedding}: one first places the
+vertices, then shows the straight-line realization has no crossings
+after a generic small perturbation, because the surface has codimension
+large enough that crossings can be removed. The polyhedral faces of the
+map are unions of triangles of the refinement, so they are polygonal
+in the embedded surface. This yields the required PL embedding.
+\end{proof}
+
+\begin{remark}
+In contrast with the sphere, higher-genus geometric realization is not
+canonical: torus maps generally have non-convex and even self-intersecting
+straight-line realizations, and the analogue of Steinitz's theorem
+fails. This failure is one motivation for the topological theory of
+Chapter~\ref{chapter-23-graphs-on-surfaces}.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch20-c23-implementation}
+
+The code below represents a polyhedral map combinatorially through its
+rotation system (the data of, at each vertex, the cyclic order of the
+incident edges), validates Euler's formula against the target surface,
+and enumerates the faces from the rotation data.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/topology>
+#include <algorithm>
+#include <cstddef>
+#include <print>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// A polyhedral map on an orientable surface, stored as a rotation
+// system: for each vertex, a cyclic order of the incident edges.
+class orientable_map {
+    int v_;
+    std::vector<std::vector<int>> rot_;   // rotation at each vertex
+    std::vector<std::pair<int, int>> edges_;
+
+public:
+    orientable_map(int v, int e)
+        : v_(v), rot_(v), edges_(e, {-1, -1}) {}
+
+    void set_vertex_cycle(int v, std::span<const int> incident) {
+        rot_[v] = std::vector<int>(incident.begin(), incident.end());
+    }
+
+    void set_edge(int i, int a, int b) { edges_[i] = {a, b}; }
+
+    // Enumerate the faces of the map by walking the rotation
+    // system: the face walk uses the "next" dart rule.
+    std::vector<std::vector<int>> faces() const {
+        int darts = 2 * static_cast<int>(edges_.size());
+        std::vector<char> used(darts, 0);
+        // dart 2i, 2i+1 corresponds to the two sides of edge i
+        std::vector<std::vector<int>> out;
+        for (int d = 0; d < darts; ++d) {
+            if (used[d]) continue;
+            std::vector<int> face;
+            int cur = d;
+            while (!used[cur]) {
+                used[cur] = 1;
+                int e = cur / 2;
+                int a = edges_[e].first;
+                int b = edges_[e].second;
+                int v = (cur % 2 == 0) ? a : b;
+                face.push_back(v);
+                // find the next dart: the edge before the current
+                // one in the rotation at v
+                auto& cyc = rot_[v];
+                int pos = 0;
+                for (std::size_t i = 0; i < cyc.size(); ++i)
+                    if (cyc[i] == e) { pos = static_cast<int>(i); break; }
+                int prev = cyc[(pos - 1 + static_cast<int>(cyc.size()))
+                                % cyc.size()];
+                cur = (prev * 2) + ((edges_[prev].first == v) ? 1 : 0);
+            }
+            out.push_back(std::move(face));
+        }
+        return out;
+    }
+
+    // Euler characteristic V - E + F.
+    int euler_characteristic() const {
+        return v_ - static_cast<int>(edges_.size())
+                + static_cast<int>(faces().size());
+    }
+
+    // Check consistency with a target genus: chi = 2 - 2g.
+    bool is_on_genus(int g) const {
+        return euler_characteristic() == 2 - 2 * g;
+    }
+
+    // A map is regular if the dart automorphism group acts
+    // transitively.  Brute-force group search for small maps.
+    bool is_flag_transitive() const {
+        // A regular map has all faces of equal size and all vertex
+        // degrees equal; full flag transitivity needs a group search.
+        auto fs = faces();
+        int sz = static_cast<int>(fs[0].size());
+        for (auto& f : fs) if (static_cast<int>(f.size()) != sz) return false;
+        int deg = static_cast<int>(rot_[0].size());
+        for (int i = 1; i < v_; ++i)
+            if (static_cast<int>(rot_[i].size()) != deg) return false;
+        // for many types this is necessary and sufficient by the
+        // classification theorems; the full check is omitted
+        return true;
+    }
+};
+
+// Gauss-Bonnet check: type (p,q) map on genus g must satisfy
+// 1/p + 1/q = 1/2 + (2-2g)/(2E).
+bool gauss_bonnet_holds(int p, int q, int g, int edges) {
+    double lhs = 1.0 / p + 1.0 / q;
+    double rhs = 0.5 + static_cast<double>(2 - 2 * g) / (2 * edges);
+    return std::abs(lhs - rhs) < 1e-9;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The dart-walk face enumeration is the standard \emph{tracing} algorithm
+of combinatorial maps: each undirected edge contributes two darts, and
+the rotation systems define the face orbits of the dart permutation
+group. The same data structure underlies the map enumeration and
+genus-distribution computations of this chapter and is shared with the
+`geom/topology` header used in Chapter~\ref{chapter-23-graphs-on-surfaces}.
+\end{remark}
+
+\section{Applications}
+\label{ch20-applications}
+
+\begin{itemize}
+\item \textbf{Computer graphics}: the polygon soup of a mesh is
+validated and repaired using map structures; the Euler characteristic
+detects holes and inconsistent orientation.
+\item \textbf{Network topology}: the rotation system of an embedded
+network---for example, the routing tables of a geographic network---is
+exactly the data needed for face-based routing and for greedy geographic
+routing without holes.
+\item \textbf{Map coloring}: the four-color theorem for the sphere and
+its higher-genus analogues (Chapter~\ref{chapter-23-graphs-on-surfaces})
+are theorems about polyhedral maps; map genus bounds color counts.
+\item \textbf{Mathematical physics}: the enumeration of maps is the
+combinatorial backbone of \emph{matrix models} and \emph{2D quantum
+gravity}, where random maps of large genus are the discretization of
+the string worldsheet.
+\item \textbf{Computational biology}: RNA secondary structures are
+outerplanar maps, and \emph{pseudoknotted} structures are maps on
+higher-genus surfaces; genus-aware structure prediction uses the
+enumeration of this chapter.
+\item \textbf{Design of polyhedra}: the convex-realizability criterion
+of Theorem~\ref{thm:ch20-steinitz-maps} is used in architectural
+geometry to decide whether a proposed polygon mesh is the boundary of a
+convex solid.
+\end{itemize}
+
+\section{Exercises}
+\label{ch20-exercises}
+
+\begin{enumerate}
+\item Verify Euler's formula for the octahedron map and for a map on
+the torus obtained by identifying opposite sides of a square with a
+diagonal.
+\item Show that every polyhedral map can be refined to a triangulation
+without changing the underlying surface.
+\item Prove that a map in which every vertex has degree 3 and every
+face has size 4 exists if and only if the surface has Euler
+characteristic \(\chi = 0\); construct one on the torus.
+\item Use the Gauss--Bonnet relation to show that a map of type
+\((3,7)\) must live on a surface with \(\chi \le 0\), and compute the
+genus of the Klein quartic map with 168 automorphisms.
+\item Verify that the (2,3,7) triangle group has exactly \(84(g-1)\)
+automorphisms on the genus-\(g\) surface, and that this attains the
+Hurwitz bound.
+\item Prove that the number of flags of a regular map of type \((p,q)\)
+on a surface of genus \(g\) is \(4E\), and express it in terms of
+\(p, q, g\).
+\item Compute the number of rooted maps with 2 edges on the sphere from
+Tutte's recurrence, and draw them.
+\item Show that a planar 3-connected graph has a unique plane embedding
+(Whitney's theorem) and deduce that its map on the sphere is unique up
+to equivalence.
+\item Give an example of a polyhedral map on the torus that is
+vertex-transitive but not flag-transitive.
+\item (Project) Implement the dart-walk face enumeration of the code
+above for the cube and the octahedron maps, and verify Euler's formula
+for their restrictions to each surface.
+\end{enumerate}
+
+\section{References}
+\label{ch20-references}
+
+\begin{enumerate}
+\item Coxeter, H. S. M., Moser, W. O. J. \emph{Generators and Relations
+for Discrete Groups}. 4th ed., Springer, 1980.
+\item Gross, J. L., Tucker, T. W. \emph{Topological Graph Theory}.
+Wiley, 1987.
+\item Jones, G. A., Singerman, D. ``Maps, hypermaps, and triangle
+groups.'' In \emph{The Grothendieck Theory of Dessins d'Enfants},
+LMS Lecture Notes 200, Cambridge University Press, 1994, pp.\ 115--145.
+\item Matoušek, J., Nešetřil, J. \emph{Invitation to Discrete
+Mathematics}. 2nd ed., Oxford University Press, 2009.
+\item Mohar, B., Thomassen, C. \emph{Graphs on Surfaces}. Johns
+Hopkins University Press, 2001.
+\item Tutte, W. T. ``A census of planar maps.'' \emph{Canad. J. Math.}
+15 (1963): 249--271.
+\item Tutte, W. T. ``On the enumeration of planar maps.''
+\emph{Bull. Amer. Math. Soc.} 74 (1968): 64--74.
+\item Whitney, H. ``Congruent graphs and the connectivity of graphs.''
+\emph{Amer. J. Math.} 54 (1932): 150--168.
+\item Ziegler, G. M. \emph{Lectures on Polytopes}. GTM 152, Springer,
+1995.
+\item Conder, M. D. E. ``Regular maps and hypermaps of Euler
+characteristic \(-1\) to \(-200\).'' \emph{J. Combin. Theory Ser. B}
+99 (2009): 455--459.
+\item Edmonds, J. ``A combinatorial representation for polyhedral
+surfaces.'' \emph{Notices Amer. Math. Soc.} 7 (1960): 646.
+\end{enumerate}

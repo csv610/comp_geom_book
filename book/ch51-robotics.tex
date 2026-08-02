@@ -1,0 +1,818 @@
+\chapter{Robotics}
+\label{chapter-51-robotics}
+
+\section{Introduction}
+\label{ch51-introduction}
+
+Robotics is the discipline that gives the geometric algorithms of this
+book bodies: a robot is a collection of rigid links connected by joints,
+and every robot task---reaching, grasping, walking, driving, mapping---is
+a problem about the geometry of the configuration space of the links,
+which was the subject of Chapter~\ref{chapter-50-motion-planning}.
+This chapter develops the geometric machinery that motion planners
+consume: \textbf{kinematics} describes how joint angles move the links
+and the end effector; the \textbf{Jacobian} relates joint velocities to
+end-effector velocities and encodes the \emph{singularities} where the
+robot loses a degree of freedom; \textbf{manipulability} measures how
+well a configuration transmits velocities and forces; \textbf{grasping}
+asks which sets of contacts can hold an object against arbitrary
+disturbances; and \textbf{nonholonomic systems} such as cars and
+differential drives are controllable only through the interaction of
+motions, a fact with an elegant differential-geometric proof.
+
+The thread connecting all of these topics is the configuration space
+\(\mathcal{C}\) of Section~\ref{ch50-configuration-space}: a mechanical
+system with \(n\) joints has an \(n\)-dimensional configuration space,
+the forward-kinematics map \(\mathcal{C} \to W\) describes how it is
+embedded in the workspace \(W\), and the image of this map---the
+\emph{workspace} of the robot---is typically an annulus, a shell, or a
+sphere, depending on the arrangement of the links. Inverse kinematics,
+the problem of finding the joints that realize a desired end-effector
+pose, is the computational inverse of this map, and it is ill-posed
+exactly at the boundary of the workspace and at the singularities of
+the Jacobian. Both phenomena are governed by one matrix, the Jacobian,
+and most of the chapter is the study of that single object.
+
+Section~\ref{ch51-kinematics} develops forward kinematics and
+computes the workspace of the planar two-link arm.
+Section~\ref{ch51-inverse-kinematics} solves the inverse problem.
+Section~\ref{ch51-velocity-kinematics} introduces the Jacobian and the
+singularity analysis. Section~\ref{ch51-manipulability} derives the
+manipulability ellipsoid and the duality between force and velocity.
+Section~\ref{ch51-grasping} proves the force-closure criterion for
+planar grasps. Section~\ref{ch51-nonholonomic} treats nonholonomic
+systems and controllability. Section~\ref{ch51-c23-implementation}
+gives a C++23 implementation of the kinematics of a two-link arm,
+followed by applications, exercises, and references.
+
+\section{Kinematics and Configuration Space}
+\label{ch51-kinematics}
+
+\begin{definition}
+An \textbf{open chain} (or \textbf{serial manipulator}) is a collection
+of rigid bodies, the \textbf{links}, connected in a sequence by
+\textbf{joints}. A \textbf{revolute joint} allows one rotational degree
+of freedom, a \textbf{prismatic joint} one translational degree of
+freedom. The \textbf{joint variables} assemble into the configuration
+\(q = (q_1,\dots,q_n) \in \mathcal{C}\), where \(n\) is the number of
+joints. The \textbf{forward kinematics} is the map
+\[
+\operatorname{FK} : \mathcal{C} \to W,\qquad q \mapsto
+\operatorname{FK}(q),
+\]
+sending a configuration to the position and orientation of the last
+link (the \textbf{end effector}) in the workspace \(W\). The
+\textbf{workspace} of the robot is the image
+\(\operatorname{FK}(\mathcal{C})\).
+\end{definition}
+
+The classical parametrization of an open chain is the
+\textbf{Denavit--Hartenberg} convention: each link is described by four
+parameters \((a_i, \alpha_i, d_i, \theta_i)\), two of which are fixed
+geometry and two of which are joint variables, and the transformation
+from link \(i-1\) to link \(i\) is the product of a rotation about the
+\(z\)-axis and a translation along it. Equivalently, by the product of
+exponentials formula, every forward-kinematics map of an open chain is a
+product of rigid motions \(\operatorname{FK}(q) = e^{\xi_1 q_1} \cdots
+e^{\xi_n q_n} g_{\text{st}}\), where each \(\xi_i\) is the screw
+(an element of the Lie algebra of \(\operatorname{SE}(3)\)) of the
+\(i\)-th joint. Both representations make the basic fact transparent:
+forward kinematics is smooth and its image, the workspace, is the image
+of a product of circles and lines under a smooth map.
+
+The simplest and most instructive example is the planar two-link arm,
+which appears throughout this chapter.
+
+\begin{definition}[Planar 2R arm]
+A \textbf{planar 2R arm} has two revolute joints. The shoulder is fixed
+at the origin; the first link has length \(a\) and makes angle
+\(\theta_1\) with the \(x\)-axis; the second link has length \(b\) and
+makes angle \(\theta_1 + \theta_2\) with the \(x\)-axis, where
+\(\theta_2\) is the elbow angle. The configuration space is the torus
+\(\mathcal{C} = \mathbb{S}^1 \times \mathbb{S}^1\), and the forward
+kinematics map is
+\[
+\operatorname{FK}(\theta_1, \theta_2) =
+\begin{pmatrix}
+a \cos \theta_1 + b \cos(\theta_1 + \theta_2) \\
+a \sin \theta_1 + b \sin(\theta_1 + \theta_2)
+\end{pmatrix}.
+\]
+\end{definition}
+
+The workspace of the arm is the planar region reachable by the end
+effector, and it has a particularly clean description.
+
+\begin{theorem}[Workspace of the planar 2R arm]
+\label{ch51-thm-workspace}
+Let the planar 2R arm have link lengths \(a \ge b > 0\). The workspace
+of the end effector is the closed annulus
+\[
+W = \{\, x \in \mathbb{R}^2 : |a - b| \le \|x\| \le a + b \,\}.
+\]
+The boundary circle of radius \(a+b\) is attained exactly at the
+configurations \(\theta_2 = 0\) (fully extended), and the boundary
+circle of radius \(|a-b|\) exactly at \(\theta_2 = \pi\) (fully folded).
+\end{theorem}
+
+\begin{proof}
+Write \(r = \|\operatorname{FK}(\theta_1,\theta_2)\|\). By the law of
+cosines applied to the triangle formed by the shoulder, the elbow, and
+the end effector,
+\[
+r^2 = a^2 + b^2 + 2ab \cos \theta_2 .
+\]
+Since \(\cos \theta_2 \in [-1, 1]\), we have \((a-b)^2 \le r^2 \le
+(a+b)^2\), i.e.\ \(|a - b| \le r \le a + b\), so the workspace is
+contained in the annulus. Conversely, fix any radius \(r\) in the
+interval. Choose \(\theta_2 \in [0, \pi]\) with
+\(\cos \theta_2 = (r^2 - a^2 - b^2)/(2ab)\), which exists because the
+right-hand side lies in \([-1,1]\); the law of cosines shows that the
+end effector is at distance \(r\) from the origin for this elbow angle,
+and rotating the shoulder angle \(\theta_1\) sweeps a full circle of
+radius \(r\). Hence every point of the annulus is attained. The two
+boundary cases \(\theta_2 = 0\) and \(\theta_2 = \pi\) correspond to
+\(r = a + b\) and \(r = |a - b|\), respectively, and for \(a > b\) these
+are the unique elbow angles achieving the extremal radii.
+\end{proof}
+
+\begin{example}
+For equal links \(a = b\), the annulus degenerates to a disk of radius
+\(2a\): the inner boundary radius \(|a - b| = 0\), attained at the
+folded configuration, where the arm retracts onto the origin. This is
+the famous \emph{any configuration of equal links folds flat}, a
+principle exploited by linkages in Chapter~\ref{chapter-9-polygonal-linkages}.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.62]
+\draw[dashed] (0,0) circle (5);
+\draw[dashed] (0,0) circle (1);
+\draw[thick,->] (0,0) -- (1.928,2.298);
+\draw[thick,->] (1.928,2.298) -- (2.612,0.419);
+\filldraw[black] (0,0) circle (2.5pt);
+\filldraw[black] (1.928,2.298) circle (2.5pt);
+\filldraw[black] (2.612,0.419) circle (2.5pt);
+\draw[->] (0.9,0) arc (0:50:0.9);
+\node[above,font=\scriptsize] at (0.55,0.5) {$\theta_1$};
+\draw[->] (1.928+0.6*0.643,2.298+0.6*0.766) arc (50:-70:0.6);
+\node[right,font=\scriptsize] at (2.72,2.25) {$\theta_2$};
+\node[above,font=\scriptsize] at (0.9,1.35) {$a$};
+\node[right,font=\scriptsize] at (2.35,1.1) {$b$};
+\node[above,font=\scriptsize] at (2.612,0.55) {end effector};
+\node[right,font=\scriptsize] at (4.9,-0.3) {$r = a+b$};
+\node[right,font=\scriptsize] at (1.0,0.15) {$r = |a-b|$};
+\end{tikzpicture}
+\caption{The planar 2R arm with link lengths \(a\) and \(b\) and joint
+angles \(\theta_1, \theta_2\). The end effector sweeps the annulus
+between the dashed circles of radii \(|a-b|\) and \(a+b\)
+(Theorem~\ref{ch51-thm-workspace}).}
+\label{ch51-fig-arm}
+\end{figure}
+
+\section{Inverse Kinematics}
+\label{ch51-inverse-kinematics}
+
+The \textbf{inverse kinematics} problem asks, for a desired
+end-effector position (or pose) \(p\), to find all configurations \(q\)
+with \(\operatorname{FK}(q) = p\). For the planar 2R arm the problem
+reduces to elementary trigonometry, and its solution set exhibits the
+structure found in general chains: a finite number of discrete
+solutions in the interior of the workspace, fewer on its boundary, and
+none outside it.
+
+\begin{theorem}[Solutions of the planar inverse kinematics]
+\label{ch51-thm-ik}
+Let \(a \ge b > 0\) and let \(p \in \mathbb{R}^2\) be a target with
+\(r = \|p\|\).
+\begin{enumerate}
+\item If \(r < |a-b|\) or \(r > a+b\), there is no solution.
+\item If \(|a-b| < r < a+b\), there are exactly two solutions
+\(\theta_2 = \pm \theta_2^*\) (elbow up and elbow down) and, for each, a
+unique shoulder angle \(\theta_1\).
+\item If \(r = |a-b|\) or \(r = a+b\), there is exactly one solution.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+A configuration \((\theta_1, \theta_2)\) realizes \(p\) if and only if
+the law of cosines holds with \(\cos \theta_2 = (r^2 - a^2 -
+b^2)/(2ab)\). For \(r\) outside the interval \([|a-b|, a+b]\) the
+right-hand side is outside \([-1,1]\) and no \(\theta_2\) exists. For
+\(r\) in the open interval the right-hand side lies strictly inside
+\((-1,1)\), so exactly two angles \(\theta_2 \in (0, \pi)\) and
+\(\theta_2 \in (-\pi, 0)\) satisfy it. Fix one such \(\theta_2\). The
+shoulder angle is determined by the geometry of the triangle with sides
+\(a, b, r\): the angle \(\gamma\) between the first link and the line
+from the shoulder to \(p\) satisfies
+\(\tan \gamma = b \sin \theta_2 / (a + b \cos \theta_2)\), and the
+shoulder angle is \(\theta_1 = \operatorname{atan2}(p_y, p_x) \pm
+\gamma\), a unique value for each choice of sign of \(\theta_2\). At the
+endpoints of the interval \(\cos \theta_2 = \pm 1\), the two solutions
+coincide and only one elbow angle remains.
+\end{proof}
+
+\begin{example}
+For a target on the positive \(x\)-axis at distance \(r = a\) (so the
+target is at the shoulder's distance), the two solutions are the arm
+extended and folded across the target; when the links are equal
+(\(a = b\)), the elbow-up and elbow-down configurations coincide in the
+folded case, giving a single solution at the boundary of the
+workspace.
+\end{example}
+
+For general chains, inverse kinematics is solved either by the closed-form
+solution of the kinematic equations, which exists for the \emph{decoupled}
+architectures used in most industrial robots (a spherical wrist makes
+the orientation problem independent of the position problem), or by
+\emph{numerical} iteration on the Jacobian, developed in
+Section~\ref{ch51-velocity-kinematics}. Both perspectives are unified
+by the Implicit Function Theorem, which guarantees that near a
+\emph{nonsingular} configuration the inverse kinematics has a unique
+smooth branch.
+
+\begin{theorem}[Local solvability of inverse kinematics]
+\label{ch51-thm-implicit}
+Let the forward kinematics \(\operatorname{FK} : \mathcal{C} \to W\) of
+an \(n\)-joint robot be smooth, and let \(q_0\) be a configuration at
+which the Jacobian \(J(q_0) = \partial \operatorname{FK}/\partial q\)
+has rank \(n\) (equal to the number of joints). Then for every target
+\(p\) sufficiently close to \(\operatorname{FK}(q_0)\), the inverse
+kinematics problem has a unique solution \(q(p)\) near \(q_0\), and
+\(q(p)\) depends smoothly on \(p\).
+\end{theorem}
+
+\begin{proof}
+This is the Implicit Function Theorem applied to the smooth map
+\(G(q, p) = \operatorname{FK}(q) - p\): the partial Jacobian
+\(\partial G/\partial q = J(q_0)\) is invertible by the rank
+hypothesis, so the equation \(G(q, p) = 0\) is solvable locally for
+\(q\) as a smooth function of \(p\). The uniqueness is guaranteed by the
+injectivity of the local branch, and the derivative of this branch is
+\(J(q)^{-1}\), which is well defined by continuity of the rank in a
+neighborhood of \(q_0\).
+\end{proof}
+
+\section{Velocity Kinematics and the Jacobian}
+\label{ch51-velocity-kinematics}
+
+The rate of change of the end-effector pose with respect to the joint
+rates is linear, and its matrix is the fundamental object of
+kinematics.
+
+\begin{definition}
+The \textbf{Jacobian} of the forward kinematics map
+\(\operatorname{FK} : \mathcal{C} \to W\) is the matrix
+\[
+J(q) = \frac{\partial \operatorname{FK}}{\partial q}(q) \in
+\mathbb{R}^{d \times n},
+\]
+where \(d\) is the dimension of the workspace (position and orientation)
+and \(n\) the number of joints. The \textbf{velocity kinematics} of the
+robot is the linear relation
+\[
+\dot p = J(q)\, \dot q .
+\]
+A configuration \(q\) is \textbf{singular} if
+\(\operatorname{rank} J(q) < \min(d, n)\); otherwise it is
+\textbf{nonsingular}.
+\end{definition}
+
+\begin{theorem}[Singularities of the planar 2R arm]
+\label{ch51-thm-singularity}
+For the planar 2R arm,
+\[
+\det J(\theta_1, \theta_2) = ab \sin \theta_2 .
+\]
+Hence the Jacobian loses rank exactly at the configurations
+\(\theta_2 \equiv 0 \pmod{\pi}\), where the two links are collinear
+(fully extended or fully folded). At such a configuration the
+end effector can instantaneously move in only one direction; the lost
+direction is radial (extension and folding) in the extended case and
+tangential in the folded case.
+\end{theorem}
+
+\begin{proof}
+Differentiating the forward kinematics map of
+Definition~\ref{ch51-kinematics} gives the columns
+\[
+\frac{\partial \operatorname{FK}}{\partial \theta_1} =
+\begin{pmatrix}
+-a \sin \theta_1 - b \sin(\theta_1 + \theta_2) \\
+a \cos \theta_1 + b \cos(\theta_1 + \theta_2)
+\end{pmatrix},
+\qquad
+\frac{\partial \operatorname{FK}}{\partial \theta_2} =
+\begin{pmatrix}
+-b \sin(\theta_1 + \theta_2) \\
+b \cos(\theta_1 + \theta_2)
+\end{pmatrix}.
+\]
+The determinant is
+\[
+\det J = (-a \sin \theta_1 - b \sin(\theta_1+\theta_2))\,
+b \cos(\theta_1+\theta_2)
+- (a \cos \theta_1 + b \cos(\theta_1+\theta_2))\,
+(-b \sin(\theta_1+\theta_2)),
+\]
+which simplifies to \(-ab(\sin \theta_1 \cos(\theta_1+\theta_2) - \cos
+\theta_1 \sin(\theta_1+\theta_2)) = -ab \sin(-\theta_2) = ab \sin
+\theta_2\). The rank drops precisely when \(\sin \theta_2 = 0\), i.e.\
+\(\theta_2 \in \{0, \pi\}\), the collinear configurations. The direction
+statement follows from the observation that at \(\theta_2 = 0\) both
+columns of \(J\) are parallel to the fully extended direction, while at
+\(\theta_2 = \pi\) they are parallel to the folded direction.
+\end{proof}
+
+\begin{remark}
+Singularities are not merely a planar curiosity. For a six-joint
+industrial arm, the Jacobian is \(6 \times 6\) and its singular
+configurations include the \emph{wrist singularities} (three joint axes
+of the spherical wrist become coplanar) and the \emph{shoulder
+singularity} (the wrist center lies on the shoulder axis). Near a
+singularity the arm must move arbitrarily fast in joint space to
+produce modest end-effector velocities---the phenomenon called
+\emph{high joint-speed demand}---which is why trajectory planners
+avoid singular configurations.
+\end{remark}
+
+\section{Manipulability and Force Transmission}
+\label{ch51-manipulability}
+
+The Jacobian also answers the question of \emph{how well} a
+configuration transmits motion and force. The set of end-effector
+velocities achievable with bounded joint rates is a linear image of a
+ball, hence an ellipsoid, whose shape measures the dexterity of the
+configuration.
+
+\begin{theorem}[Velocity manipulability ellipsoid]
+\label{ch51-thm-manipulability}
+Let \(q\) be a nonsingular configuration of an \(n\)-joint robot with
+Jacobian \(J = J(q)\), and let \(J = U \Sigma V^T\) be the singular
+value decomposition with singular values
+\(\sigma_1 \ge \sigma_2 \ge \cdots \ge \sigma_n > 0\). The set of
+end-effector velocities achievable with joint rates bounded by one,
+\[
+\mathcal{E} = \{\, J \dot q : \|\dot q\| \le 1 \,\},
+\]
+is the ellipsoid whose principal axes are \(\sigma_i u_i\), \(u_i\) the
+left singular vectors. In particular the volume of \(\mathcal{E}\) is
+proportional to \(\det(J J^T)^{1/2} = \prod_i \sigma_i\), and for the
+planar 2R arm it equals \(ab|\sin \theta_2|\), maximized at
+\(\theta_2 = \pm \pi/2\).
+\end{theorem}
+
+\begin{proof}
+The unit ball in joint space is invariant under the orthogonal
+transformation \(V^T\), so
+\[
+\mathcal{E} = U \Sigma \, \{\, w : \|w\| \le 1 \,\} .
+\]
+The map \(w \mapsto \Sigma w\) sends the unit ball to the axis-aligned
+ellipsoid with semiaxes \(\sigma_1,\dots,\sigma_n\) in the coordinates
+of \(w\), and the left multiplication by \(U\) rotates this ellipsoid so
+that its axes point along \(u_1,\dots,u_n\). The volume is the product
+of the semiaxes times the volume of the unit ball, giving
+\(\prod_i \sigma_i = \sqrt{\det(J^T J)} = \sqrt{\det(J J^T)}\). For the
+2R arm, \(J\) is square and \(|\det J| = ab|\sin \theta_2|\) by
+Theorem~\ref{ch51-thm-singularity}, which is maximal when the elbow is
+at a right angle.
+\end{proof}
+
+\begin{theorem}[Force transmission and the dual ellipsoid]
+\label{ch51-thm-force-dual}
+Under the same hypotheses, the set of end-effector forces \(f\) that
+can be applied with joint torques bounded by one, \(\{\, f : \|J^T f\|
+\le 1 \,\}\), is the ellipsoid with principal axes \(u_i/\sigma_i\).
+Hence velocity and force manipulability are complementary: a direction
+of high velocity gain is a direction of low force gain, and their
+product along every axis is \(1\).
+\end{theorem}
+
+\begin{proof}
+The static relation between joint torques \(\tau\) and end-effector
+forces is \(\tau = J^T f\) (conservation of virtual work: \(f \cdot
+\dot p = \tau \cdot \dot q\) for all \(\dot q\), with \(\dot p = J \dot
+q\), forces \(\tau = J^T f\)). The set of forces with \(\|J^T f\| \le
+1\) is the image of the unit ball under \((J^T)^{-1} = V \Sigma^{-1}
+U^T\), an ellipsoid with axes \(\sigma_i^{-1}\) along \(u_i\). The
+complementarity is immediate from the two axis lists.
+\end{proof}
+
+\begin{definition}
+The \textbf{manipulability measure} of a configuration is
+\(w(q) = \sqrt{\det(J(q) J(q)^T)}\). For the planar 2R arm, \(w =
+ab|\sin \theta_2|\), so the arm is most dexterous with the elbow at a
+right angle and loses all manipulability at the collinear
+singularities.
+\end{definition}
+
+\begin{example}
+For a planar 2R arm with \(a = b = 1\), the manipulability measure is
+\(|\sin \theta_2|\). Along the workspace boundary (\(\theta_2 = 0\) or
+\(\pi\)) it vanishes, and the arm cannot move the end effector in the
+radial direction; along the circle \(r = \sqrt{2}\) (reached with
+\(\theta_2 = \pm \pi/2\)) it attains its maximum \(1\). Trajectory
+planners keep the arm near this \emph{dexterous circle} whenever the
+task allows.
+\end{example}
+
+\section{Grasping and Force Closure}
+\label{ch51-grasping}
+
+Manipulation begins with the choice of contacts. A set of fingers
+grasps an object; the grasp is \textbf{force-closure} if the fingers
+can resist any external wrench (force and moment) applied to the
+object, so that the object cannot be pried loose regardless of the
+disturbance. Modeling each fingertip contact by a Coulomb friction
+cone---the set of forces the contact can transmit, with tangential
+component at most \(\mu\) times the normal one---the criterion is a
+purely geometric statement about a convex hull.
+
+\begin{definition}
+In the plane, a \textbf{contact} at the point \(p_i\) with inward
+normal \(n_i\) and friction coefficient \(\mu_i\) can transmit exactly
+the forces in the \textbf{friction cone}
+\[
+C_i = \{\, f \in \mathbb{R}^2 : |f \cdot t_i| \le \mu_i\, (f \cdot
+n_i),\; f \cdot n_i \ge 0 \,\},
+\]
+where \(t_i\) is the unit tangent. A wrench applied at the contact is
+the pair \((f_i, m_i)\) with \(m_i = (p_i - o) \times f_i\) the moment
+about the object's origin. The grasp is \textbf{force-closure} if every
+wrench \((f, m) \in \mathbb{R}^3\) can be written as a sum of wrenches
+from the contact cones.
+\end{definition}
+
+\begin{theorem}[Force closure in the plane; Nguyen, 1988]
+\label{ch51-thm-grasp}
+A planar grasp with frictional contacts is force-closure if and only if
+the origin of the wrench space \(\mathbb{R}^3\) lies in the interior of
+the convex hull of the primitive wrenches, i.e.\ of the extreme
+generators of the friction cones \(C_i\) lifted by their moments.
+Equivalently, the three-dimensional cone generated by the contact
+wrenches is all of \(\mathbb{R}^3\).
+\end{theorem}
+
+\begin{proof}
+Let \(K \subseteq \mathbb{R}^3\) be the cone of wrenches achievable as
+nonnegative combinations of the contact wrenches; since each friction
+cone is itself a cone, \(K\) is the sum of the lifted cones and is
+convex. The grasp is force-closure exactly when \(K = \mathbb{R}^3\),
+for then every wrench is achievable directly and the object is
+immobilized against every disturbance; conversely, if some wrench is
+not in \(K\), that wrench is a disturbance the grasp cannot resist.
+
+We claim \(K = \mathbb{R}^3\) iff \(0\) lies in the interior of the
+convex hull of the generators of \(K\). If \(K = \mathbb{R}^3\), then
+the generators meet the unit sphere around the origin in a set whose
+convex hull contains the origin in its interior: otherwise a supporting
+hyperplane through \(0\) would bound all generators in a closed
+halfspace, and the opposite halfspace would contain a direction not in
+\(K\). Conversely, if the origin is interior to the convex hull of the
+generators, then for every unit direction \(d\) some positive
+combination of the generators lies in the direction \(d\); the cone they
+generate contains all directions, so \(K = \mathbb{R}^3\).
+\end{proof}
+
+\begin{example}[Three-finger grasps]
+For three frictional contacts, force closure holds if and only if the
+friction cones of the three contacts cannot be separated from the
+origin: in force space the three cones positively span \(\mathbb{R}^2\)
+(no open halfplane contains all three cones) and the three contact
+points surround the object centroid so that the moment components are
+controllable. In particular, frictionless contacts (cones degenerating
+to single rays along the normals) can never achieve force closure,
+because the moments of forces along fixed lines through the contact
+points are insufficient to generate an arbitrary moment; some friction
+is always necessary for a three-contact planar grasp.
+\end{example}
+
+\begin{remark}
+The wrench-space picture is the foundation of modern grasp planning:
+randomly sampling candidate contact sets and testing
+Theorem~\ref{ch51-thm-grasp} by linear programming
+(Chapter~\ref{chapter-49-linear-programming}) yields robust grasps, and
+the criterion extends verbatim to \(\mathbb{R}^3\) with wrench space
+\(\mathbb{R}^6\). The linear-programming reformulation is the reason
+grasp analysis is computationally cheap despite the continuous
+geometry.
+\end{remark}
+
+\section{Nonholonomic Systems}
+\label{ch51-nonholonomic}
+
+A wheeled robot cannot move sideways: at each instant its velocity is
+tangent to the direction it faces. Such a constraint does not reduce
+the \emph{dimension} of the configuration space but it does restrict
+the \emph{velocity} directions available, and the system is called
+\textbf{nonholonomic}. The prototypical example is the unicycle, with
+configuration \(q = (x, y, \theta)\) and velocity
+\[
+\dot x = v \cos \theta, \qquad \dot y = v \sin \theta, \qquad
+\dot \theta = \omega ,
+\]
+where the controls are the driving speed \(v\) and the steering rate
+\(\omega\). Writing the system as \(\dot q = g_1(q) v + g_2(q) \omega\)
+with
+\[
+g_1 = (\cos \theta,\ \sin \theta,\ 0), \qquad
+g_2 = (0,\ 0,\ 1),
+\]
+the instantaneous velocity directions span only a two-dimensional
+distribution inside the three-dimensional configuration space. Yet the
+car can park: alternating forward and backward motions with steering
+(\emph{three-point turns}) reach every pose. The mathematical content
+is that the \emph{commutator} of the two fields supplies the missing
+direction.
+
+\begin{definition}
+The \textbf{Lie bracket} of two vector fields \(g, h\) on
+\(\mathbb{R}^n\) is
+\[
+[g, h](q) = \frac{\partial h}{\partial q}\, g(q) - \frac{\partial g}
+{\partial q}\, h(q) ,
+\]
+the first-order effect of the motion ``\(g\), then \(h\), then
+\(-g\), then \(-h\)''. The \textbf{Lie algebra} generated by a family
+of vector fields is the smallest linear space containing them and
+closed under brackets. A control system \(\dot q = \sum_i g_i(q) u_i\)
+is \textbf{locally controllable} from \(q_0\) if every point of some
+neighborhood of \(q_0\) is reachable.
+\end{definition}
+
+\begin{theorem}[Chow's theorem]
+\label{ch51-thm-chow}
+Let the driftless control system \(\dot q = \sum_{i=1}^m g_i(q) u_i\)
+have smooth vector fields on a connected manifold of dimension \(n\).
+If the vector fields \(g_1,\dots,g_m\), together with all their Lie
+brackets of arbitrary order, span the tangent space at every point,
+then the system is locally controllable from every point; on a compact
+connected manifold the system is controllable (globally reachable).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The idea is the flow-box construction for brackets. Let
+\(\phi_g^t\) denote the flow of \(g\) for time \(t\). The composition of
+small flows
+\[
+\phi_{[g,h]}^{t} \approx \phi_g^{\sqrt{t}} \circ \phi_h^{\sqrt{t}}
+\circ \phi_g^{-\sqrt{t}} \circ \phi_h^{-\sqrt{t}}
+\]
+differs from the identity in the direction \([g,h](q)\) up to second
+order; precisely, differentiating the composite at \(t = 0\) yields the
+Lie bracket. Hence any direction in the span of the iterated brackets
+is a reachable direction, at first order in suitable time parameters.
+By a standard theorem on distributions of constant rank (the Frobenius
+integrability theorem for non-integrable distributions), the set of
+points reachable from \(q_0\) contains an open set of
+\(\mathbb{R}^n\), because the reachable directions are all of
+\(\mathbb{R}^n\); this is the core of the argument, and it shows local
+controllability. Iterating the local result over a finite chain of
+overlapping neighborhoods yields controllability on a compact connected
+manifold.
+\end{proof}
+
+\begin{example}[The unicycle is controllable]
+For the unicycle,
+\[
+[g_1, g_2] = \frac{\partial g_2}{\partial q} g_1 - \frac{\partial
+g_1}{\partial q} g_2
+= - (-\sin \theta,\ \cos \theta,\ 0) = (\sin \theta,\ -\cos \theta,\ 0),
+\]
+which is the sideways direction perpendicular to the heading. The
+fields \(g_1, g_2, [g_1, g_2]\) span \(\mathbb{R}^3\) at every
+configuration, so by Chow's theorem the unicycle is locally
+controllable; the three-point turn is the concrete realization of the
+bracket motion. The same analysis applies to car-like robots (the
+standard car is the ``unicycle with a steering constraint'') and to
+differentially driven robots.
+\end{example}
+
+\begin{remark}
+Chow's theorem is the geometric face of controllability, but it does
+not bound the number of maneuvers needed. Motion planning for
+nonholonomic systems, which must additionally count switches between
+the control modes, is the subject of the \emph{kinodynamic planning}
+of Chapter~\ref{chapter-50-motion-planning} and of the sampling-based
+methods developed there, whose probabilistic completeness extends to
+this setting (LaValle and Kuffner).
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch51-c23-implementation}
+
+The listing implements the kinematics of the planar 2R arm developed in
+this chapter: forward kinematics (Definition~\ref{ch51-kinematics}), the
+Jacobian and its determinant (Theorem~\ref{ch51-thm-singularity}), and
+the closed-form inverse kinematics of Theorem~\ref{ch51-thm-ik}. The
+code uses the hypothetical \emph{geom} library for points and small
+matrices.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/matrix>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <vector>
+
+namespace geom {
+
+// Planar 2R arm with link lengths a and b and joint angles
+// theta1 (shoulder) and theta2 (elbow), measured counterclockwise.
+struct arm2r {
+    double a, b;
+};
+
+// Forward kinematics: end-effector position as a function of the
+// joint angles.  The workspace is the annulus [|a-b|, a+b].
+point<double, 2> forward_kinematics(const arm2r& arm,
+                                    double theta1, double theta2) {
+    const double c1 = std::cos(theta1), s1 = std::sin(theta1);
+    const double c12 = std::cos(theta1 + theta2);
+    const double s12 = std::sin(theta1 + theta2);
+    return {arm.a * c1 + arm.b * c12,
+            arm.a * s1 + arm.b * s12};
+}
+
+// Jacobian J = d p / d theta; its columns are the end-effector
+// velocities produced by unit joint rates.
+matrix<double, 2, 2> jacobian(const arm2r& arm,
+                              double theta1, double theta2) {
+    const double c1 = std::cos(theta1), s1 = std::sin(theta1);
+    const double c12 = std::cos(theta1 + theta2);
+    const double s12 = std::sin(theta1 + theta2);
+    matrix<double, 2, 2> J;
+    J[0][0] = -arm.a * s1 - arm.b * s12;
+    J[0][1] = -arm.b * s12;
+    J[1][0] =  arm.a * c1 + arm.b * c12;
+    J[1][1] =  arm.b * c12;
+    return J;
+}
+
+// Determinant of J; it vanishes exactly at the collinear
+// configurations theta2 in {0, pi}, where the arm loses a degree
+// of freedom in the end-effector velocity space.
+double jacobian_det(const arm2r& arm, double theta2) {
+    return arm.a * arm.b * std::sin(theta2);
+}
+
+// Inverse kinematics: both solutions (elbow up and elbow down) for a
+// target in the workspace annulus.  The caller must check that the
+// target is reachable; outside the annulus the clamped elbow angle
+// does not correspond to a physical solution.
+std::array<std::array<double, 2>, 2> inverse_kinematics(
+    const arm2r& arm, const point<double, 2>& target) {
+    const double r2 = target.x() * target.x() + target.y() * target.y();
+    const double cos2 = (arm.a * arm.a + arm.b * arm.b - r2) /
+                        (2.0 * arm.a * arm.b);
+    const double theta2 = std::acos(std::clamp(cos2, -1.0, 1.0));
+    const double base = std::atan2(target.y(), target.x());
+    const double gamma = std::atan2(arm.b * std::sin(theta2),
+                                    arm.a + arm.b * std::cos(theta2));
+    return {std::array<double, 2>{base - gamma, theta2},
+            std::array<double, 2>{base + gamma, -theta2}};
+}
+
+// End-effector velocity for given joint rates.
+point<double, 2> velocity(const arm2r& arm, double theta1, double theta2,
+                          double dtheta1, double dtheta2) {
+    const matrix<double, 2, 2> J = jacobian(arm, theta1, theta2);
+    return {J[0][0] * dtheta1 + J[0][1] * dtheta2,
+            J[1][0] * dtheta1 + J[1][1] * dtheta2};
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The inverse-kinematics routine returns both analytic branches and is
+exact up to the floating-point evaluation of the trigonometric
+functions; a singular configuration, where the two branches merge, is
+detected by the vanishing of `jacobian_det`. General arms replace the
+closed-form routine by a damped least-squares iteration
+\(\dot q = J^T (J J^T + \lambda I)^{-1} \dot p\), which behaves well
+near singularities; the geometric theory of this chapter motivates the
+choice of the damping factor \(\lambda\).
+\end{remark}
+
+\section{Applications}
+\label{ch51-applications}
+
+\begin{itemize}
+\item \textbf{Industrial manipulators.} The kinematics of this chapter
+is the engine of every robot controller: forward kinematics computes
+the end-effector pose from the encoders, inverse kinematics resolves
+the target pose, and the Jacobian drives the servo loop through the
+velocity kinematics (Section~\ref{ch51-velocity-kinematics}).
+\item \textbf{Motion planning.} The configuration spaces of
+Chapter~\ref{chapter-50-motion-planning} are built from the kinematic
+maps here; sampling-based planners use the forward kinematics for
+collision tests and the Jacobian for local steering.
+\item \textbf{Trajectory generation.} The manipulability ellipsoid of
+Section~\ref{ch51-manipulability} shapes the joint-space trajectories:
+an optimal path stays away from singularities while trading off speed
+and force margins, and the dexterous circle of the 2R arm is a
+standard reference for pick-and-place tasks.
+\item \textbf{Dexterous manipulation.} Force-closure analysis
+(Section~\ref{ch51-grasping}) is used to select fingertip grasps for
+multi-fingered hands, and wrench-space convex hulls are the standard
+test for grasp robustness in both industrial grippers and anthropomorphic
+hands.
+\item \textbf{Automotive and mobile robotics.} Nonholonomic models
+(Section~\ref{ch51-nonholonomic}) describe cars, differential-drive
+platforms, and tractor--trailer systems; parking planners and docking
+controllers are built on the controllability analysis of
+Theorem~\ref{ch51-thm-chow}.
+\item \textbf{Surgical and medical robotics.} Kinematic models of
+articulated instruments, together with the singularity and
+manipulability analysis, ensure that a surgical robot can reach the
+operating field while preserving the accuracy guaranteed near
+nonsingular configurations (Theorem~\ref{ch51-thm-implicit}).
+\item \textbf{Computer animation.} Character skeletons are kinematic
+chains, and the inverse-kinematics solvers of this chapter place feet
+on the ground and hands on props; the Jacobian-based iterations are
+what make the animation responsive.
+\end{itemize}
+
+\section{Exercises}
+\label{ch51-exercises}
+
+\begin{enumerate}
+\item Compute the forward kinematics map of a planar 3R arm with link
+lengths \(a, b, c\) and show that its workspace is the annulus with
+radii \(|a - (b+c)|\) and \(a + b + c\), provided \(a \ge b+c\); what
+happens when \(a < b + c\)?
+\item Derive the two solutions of the planar inverse kinematics
+explicitly and verify that they coincide exactly on the boundary of the
+workspace annulus (Theorem~\ref{ch51-thm-ik}).
+\item Show directly from the columns of \(J\) that at the extended
+singularity (\(\theta_2 = 0\)) the end effector can move instantaneously
+only along the axis of the arm, and give the analogous statement for the
+folded singularity.
+\item For the planar 2R arm, compute the manipulability measure
+\(w = ab|\sin \theta_2|\) and the velocity and force ellipsoids of
+Section~\ref{ch51-manipulability} at \(\theta_2 = \pi/4\); verify the
+complementarity of the two axis lists.
+\item Prove that three \emph{frictionless} point contacts in the plane
+can never achieve force closure, and that two frictional contacts can
+do so only for line contacts (infinite friction) in opposition.
+\item Give a complete proof that the unicycle is controllable by
+exhibiting a sequence of no more than five motion primitives (forward,
+backward, and steer) that moves it between any two poses, and relate the
+sequence to the bracket \([g_1, g_2]\) of Section~\ref{ch51-nonholonomic}.
+\item Verify Chow's theorem for the standard car-like robot: write its
+kinematic model as a two-field driftless system and show that the Lie
+algebra spans the tangent space everywhere.
+\item Implement the listing of Section~\ref{ch51-c23-implementation},
+compute the two inverse-kinematics solutions for a grid of targets, and
+color the workspace by the manipulability measure
+\(w = ab|\sin \theta_2|\).
+\item (Project) Extend the implementation to a 3R planar arm: compute
+the forward kinematics, the \(2 \times 3\) Jacobian, and the
+pseudo-inverse-based velocity iteration, and plot the null space of
+\(J\) (self-motions) at a singular configuration.
+\item (Project) Implement the force-closure test of
+Theorem~\ref{ch51-thm-grasp} by a linear program over the friction-cone
+generators, and use it to search random three-contact grasps of a
+convex polygon for force-closure examples.
+\end{enumerate}
+
+\section{References}
+\label{ch51-references}
+
+\begin{enumerate}
+\item Chow, W.-L. ``Über Systeme von linearen partiellen
+Differentialgleichungen erster Ordnung.'' \emph{Math.\ Ann.} 117
+(1940): 98--105.
+\item Craig, J. J. \emph{Introduction to Robotics: Mechanics and
+Control}. 3rd ed., Pearson, 2005.
+\item Denavit, J., Hartenberg, R. S. ``A kinematic notation for
+lower-pair mechanisms based on matrices.'' \emph{J.\ Appl.\ Mech.} 22
+(1955): 215--221.
+\item LaValle, S. M. \emph{Planning Algorithms}. Cambridge University
+Press, 2006.
+\item Lynch, K. M., Park, F. C. \emph{Modern Robotics: Mechanics,
+Planning, and Control}. Cambridge University Press, 2017.
+\item Mason, M. T. \emph{Mechanics of Robotic Manipulation}. MIT Press,
+2001.
+\item Murray, R. M., Li, Z., Sastry, S. S. \emph{A Mathematical
+Introduction to Robotic Manipulation}. CRC Press, 1994.
+\item Nguyen, V.-D. ``Constructing force-closure grasps.''
+\emph{Internat.\ J. Robotics Research} 7 (1988): 3--16.
+\item Rimon, E., Koditschek, D. E. ``Exact robot navigation using
+artificial potential functions.'' \emph{IEEE Trans.\ Robotics and
+Automation} 8 (1992): 501--518.
+\item Salisbury, J. K., Roth, B. ``Kinematic and force analysis of
+articulated mechanical hands.'' \emph{J.\ Mech.\ Transm.\ Autom.\ Des.}
+105 (1983): 35--41.
+\item Siciliano, B., Sciavicco, L., Villani, L., Oriolo, G.
+\emph{Robotics: Modelling, Planning and Control}. Springer, 2009.
+\item Yoshikawa, T. ``Manipulability of robotic mechanisms.''
+\emph{Internat.\ J. Robotics Research} 4 (1985): 3--9.
+\end{enumerate}
+
+

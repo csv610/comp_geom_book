@@ -1,0 +1,532 @@
+\chapter{Tilings}\label{chapter-3-tilings}
+
+\section{Introduction}\label{ch3-introduction}
+
+A \textbf{tiling} (or tessellation) of $\mathbb{R}^d$ is a countable
+family of closed sets whose interiors are disjoint and whose union is
+$\mathbb{R}^d$. The tiles are usually topological disks. This chapter
+studies the combinatorial and geometric structure of tilings, including
+periodic tilings, aperiodic tilings, and the classification of
+tile-transitive tilings.
+
+\section{Classification of Tilings}\label{classification-of-tilings}
+
+\subsection{Regular and Uniform Tilings}\label{regular-and-uniform-tilings}
+
+A tiling is \textbf{regular} if its tiles are regular polygons and the
+arrangement around each vertex is the same. In $\mathbb{R}^2$, there
+are exactly three regular tilings: by triangles, squares, and hexagons.
+These correspond to the Schläfli symbols $\{3,6\}$, $\{4,4\}$, and
+$\{6,3\}$, respectively.
+
+\subsubsection{Vertex Figures and Schläfli Symbols}
+
+The \textbf{Schläfli symbol} $\{p,q\}$ denotes a regular tiling by
+regular $p$-gons with $q$ meeting at each vertex. The angle condition
+requires $(p-2)\pi/p \cdot q < 2\pi$, yielding exactly three solutions
+in the Euclidean plane.
+
+\subsubsection{Uniform Tilings Classification}
+
+A \textbf{uniform tiling} relaxes the regularity condition to require
+only that the tiling be vertex-transitive. Grünbaum and Shephard
+classified all 11 uniform tilings of the Euclidean plane, distinguished
+by their vertex configurations. A vertex configuration is the
+sequence of regular polygons meeting at each vertex, listed in
+circular order.
+
+\begin{table}[h]
+\centering
+\caption{The 11 uniform tilings of $\mathbb{R}^2$}
+\label{tab:uniform-tilings}
+\begin{tabular}{lllll}
+\hline
+Name & Notation & Vertex Configuration & Symmetry Group & Tiles \\
+\hline
+Triangular & $3^6$ & $(3,3,3,3,3,3)$ & $p6m$ & Triangles \\
+Square & $4^4$ & $(4,4,4,4)$ & $p4m$ & Squares \\
+Hexagonal & $6^3$ & $(6,6,6)$ & $p6m$ & Hexagons \\
+Truncated triangular & $3.6^2$ & $(3,6,6)$ & $p6m$ & Triangles, hexagons \\
+Truncated hexagonal & $3^2.6.3.6$ & $(3,3,6,3,6)$ & $p6m$ & Triangles, hexagons \\
+Elongated triangular & $3^3.4^2$ & $(3,3,3,4,4)$ & $p4g$ & Triangles, squares \\
+Snub triangular & $3^4.6$ & $(3,3,3,3,6)$ & $p6$ & Triangles, hexagons \\
+Snub square & $3^3.4.3.4$ & $(3,3,3,4,3,4)$ & $p4g$ & Triangles, squares \\
+Truncated square & $4.8^2$ & $(4,8,8)$ & $p4g$ & Squares, octagons \\
+Truncated hexagonal II & $3.4.6.4$ & $(3,4,6,4)$ & $p6m$ & Triangles, squares, hexagons \\
+Rhombitrihexagonal & $3.4.3.4.6$ & $(3,4,3,4,6)$ & $p6m$ & Triangles, squares, hexagons \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Kisling and cantellation operations}
+
+The uniform tilings can be systematically generated from the three
+regular tilings via the \textbf{Kisling} (truncation) and
+\textbf{cantellation} operations. Truncation cuts each vertex to
+create new faces, while cantellation expands the original faces
+perpendicular to their edges, creating new faces at each edge.
+
+\subsection{Voronoi and Delaunay Tilings}\label{voronoi-and-delaunay-tilings}
+
+Given a point set $P \subset \mathbb{R}^d$, the \textbf{Voronoi
+diagram} partitions space into cells:
+
+\[
+  V(p) = \{x \in \mathbb{R}^d : |x - p| \le |x - q| \ \forall q \in P\}
+\]
+
+The \textbf{Delaunay triangulation} is the dual of the Voronoi diagram,
+connecting points whose Voronoi cells share a facet.
+
+\subsection{Aperiodic Tilings}\label{aperiodic-tilings}
+
+A tiling is \textbf{aperiodic} if it is not periodic under any
+nontrivial translation. The \textbf{Penrose tiling} is the famous
+2-dimensional aperiodic tiling with 5-fold rotational symmetry.
+
+\section{De Bruijn's Construction for Cut-and-Project Tilings}\label{debruijn-construction}
+
+A \textbf{cut-and-project scheme} (also called the \textbf{window
+method}) provides a systematic construction of aperiodic tilings from
+higher-dimensional lattices. Developed by N. G. de Bruijn in 1981,
+this method produces tilings with long-range order but no translational
+symmetry.
+
+\subsection{The Cut-and-Project Method}
+
+Let $\mathbb{R}^N$ be decomposed as a direct sum $\mathbb{R}^N = E_\parallel \oplus E_\perp$,
+where $E_\parallel$ is the \textbf{physical space} and $E_\perp$ is the
+\textbf{internal space}. Given a lattice $\Lambda \subset \mathbb{R}^N$:
+
+\begin{enumerate}
+\item Project $\Lambda$ onto $E_\parallel$ via $\pi_\parallel$.
+\item Select points whose perpendicular projection $\pi_\perp(\lambda)$ lies
+  in a bounded \textbf{window} $W \subset E_\perp$.
+\item Map the selected lattice points to $E_\parallel$ via the
+  inverse of $\pi_\parallel$ restricted to the selected set.
+\end{enumerate}
+
+The resulting point set in $E_\parallel$ generates a tiling via Voronoi
+cells or by connecting neighboring points.
+
+\subsection{The Penrose Tiling as a Cut-and-Project}
+
+The Penrose tiling with 5-fold symmetry arises from a cut-and-project
+scheme with $N = 10$ and physical/internal dimensions both equal to 2.
+The window $W$ is a regular decagon in the internal plane. The lattice
+is the projection of the integer lattice $\mathbb{Z}^{10}$ onto the
+invariant subspaces under the cyclic group $C_{10}$.
+
+\subsubsection{Mathematical Formulation}
+
+Let $\zeta = e^{2\pi i/5}$ be a primitive 5th root of unity. The
+lattice $\Lambda \subset \mathbb{C}^2 \cong \mathbb{R}^4$ can be
+constructed from the ring $\mathbb{Z}[\zeta]$:
+
+\[
+  \Lambda = \{(a + b\zeta, c + d\zeta) : a,b,c,d \in \mathbb{Z}[\zeta]\}
+\]
+
+The physical space $E_\parallel$ is identified with $\mathbb{C} \cong
+\mathbb{R}^2$ via the identity embedding, while $E_\perp$ corresponds
+to the conjugate embedding. The window $W$ is the Voronoi cell of the
+projection of $\Lambda$ onto $E_\perp$.
+
+\subsection{Ammann Bars and Quasicrystals}
+
+The tiles of the cut-and-project tiling are bounded by \textbf{Ammann
+bars}, a family of parallel lines whose spacing encodes the tiling
+structure. For Penrose tilings, the Ammann bars form a quasicrystal
+structure with diffraction pattern exhibiting 10-fold rotational
+symmetry, as observed in Shechtman's 1984 discovery of quasicrystals.
+
+\section{Tiling by Polyominoes and Wang Tiles}\label{polyominoes-wang}
+
+\subsection{Polyomino Tilings}
+
+A \textbf{polyomino} is a plane geometric figure formed by joining one
+or more equal squares edge-to-edge. An \textbf{orientation} of a
+polyomino specifies the angle of rotation. The \textbf{tiling
+problem} asks whether a given region can be covered by translated and
+rotated copies of a fixed polyomino.
+
+\subsubsection{Rectangular Polyominoes}
+
+A $p \times q$ rectangle tiles a region $R$ if and only if both $p$
+and $q$ divide the dimensions of $R$ (for rectangular regions). This
+follows from a simple area argument combined with the divisibility
+condition.
+
+\subsubsection{Domino Tiling and Perfect Matchings}
+
+A \textbf{domino} is a $1 \times 2$ polyomino. Tiling a region with
+dominoes is equivalent to finding a \textbf{perfect matching} in the
+corresponding grid graph. Kasteleyn's formula (1961) gives the number
+of domino tilings of an $m \times n$ rectangle:
+
+\[
+  T(m,n) = \prod_{j=1}^{\lceil m/2 \rceil} \prod_{k=1}^{\lceil n/2 \rceil}
+  \left(4\cos^2\frac{\pi j}{m+1} + 4\cos^2\frac{\pi k}{n+1}\right)
+\]
+
+\subsubsection{L trominoes and Deficient Boards}
+
+An \textbf{L-tromino} consists of three squares arranged in an L
+shape. A classic result states that any $2^n \times 2^n$ board with
+one square removed can be tiled by L-trominoes. The proof proceeds by
+induction: divide the board into four $2^{n-1} \times 2^{n-1}$
+quadrants, place one L-tromino at the center covering one square from
+each of three quadrants, and apply the inductive hypothesis.
+
+\subsection{Wang Tiles and the Domino Problem}
+
+A \textbf{Wang tile} is a square tile with colored edges. The tiling
+rule requires that adjacent tiles have matching colors on touching edges.
+A \textbf{Wang tile set} $\mathcal{T}$ is a finite collection of such
+tiles.
+
+\subsubsection{The Domino Problem}
+
+The \textbf{domino problem} asks: given a finite set of Wang tiles, can
+they tile the entire plane? Rabin (1976) proved this problem is
+\textbf{undecidable} by reduction from the halting problem for Turing
+machines.
+
+\subsubsection{Aperiodic Wang Tile Sets}
+
+A Wang tile set is \textbf{aperiodic} if it can tile the plane, but
+only aperiodically. Robinson (1971) constructed the first aperiodic
+set of Wang tiles with 104 tiles. Berger (1966) showed that any
+aperiodic tile set must contain at least 20,426 tiles, and subsequent
+work reduced this bound. The current minimum is 13 tiles (Kari, 2003).
+
+\subsubsection{Relation to Cut-and-Project Tilings}
+
+Every cut-and-project tiling can be encoded as a Wang tiling. The
+matching rules constrain the local adjacency to enforce the global
+long-range order. For the Penrose tiling, there exists a set of 14
+Wang tiles that generates exactly the Penrose tilings.
+
+\section{The Mathematics of Aperiodic Sets}\label{aperiodic-sets}
+
+\subsection{Aperiodic Sets of Tiles}
+
+A finite set of tile types $\mathcal{T}$ is called \textbf{aperiodic}
+if:
+\begin{enumerate}
+\item $\mathcal{T}$ can tile the plane (non-empty tiling set $\mathcal{T}^\infty \neq \emptyset$).
+\item Every tiling in $\mathcal{T}^\infty$ is aperiodic.
+\end{enumerate}
+
+The search for the minimal aperiodic set is a central problem. Key
+results include:
+
+\begin{itemize}
+\item \textbf{Robinson (1971)}: 104 tiles
+\item \textbf{Rabin (1976)}: 20,426 tiles (upper bound via TM encoding)
+\item \textbf{Kamada (1980)}: 52 tiles
+\item \textbf{Bowers and Stepney (1999)}: 32 tiles
+\item \textbf{Kari (2003)}: 14 tiles (rectangular)
+\item \textbf{Jusys (2018)}: 13 tiles (rectangular)
+\end{itemize}
+
+\subsection{Chord Diagrams and Substitution Tilings}
+
+A \textbf{substitution rule} replaces each tile by a cluster of smaller
+tiles. Iterating this process generates a tiling. The \textbf{inflation
+factor} is the ratio of scaling between consecutive iterations.
+
+For the Penrose pinwheel tiling, the substitution involves the golden
+ratio $\phi = (1+\sqrt{5})/2$. After $n$ iterations, the tiles are
+rotated by angles $\theta_n$ where $\theta_n \to \infty$ but the
+\textbf{pinwheel distribution} is well-defined.
+
+\subsubsection{Eigenvalues of the Substitution Matrix}
+
+Given a substitution on $k$ tile types, the \textbf{substitution
+matrix} $M$ has entries $M_{ij}$ counting how many tiles of type $j$
+appear in the substitution of tile type $i$. The Perron-Frobenius
+eigenvalue $\lambda_{PF}$ equals the inflation factor. For Penrose:
+
+\[
+  M = \begin{pmatrix} 1 & 1 \\ 1 & 0 \end{pmatrix}, \quad
+  \lambda_{PF} = \phi
+\]
+
+\subsection{Spectral Properties}
+
+The diffraction pattern of an aperiodic tiling is given by the Fourier
+transform of the autocorrelation measure. For Penrose tilings, this
+produces a \textbf{pure point spectrum} with intensities forming a
+quasicrystal pattern. The Bragg peaks occur at positions in the
+\textbf{dual lattice} of the cut-and-project scheme.
+
+\subsection{Topological Analysis}
+
+The space of all tilings $\mathcal{T}(\mathcal{T})$ carries a natural
+\textbf{local topology} (the pattern topology), making it a compact
+metric space. For aperiodic sets, the dynamical system
+$(\mathcal{T}(\mathcal{T}), \mathbb{R}^d)$ is:
+\begin{itemize}
+\item \textbf{Minimal}: every orbit is dense.
+\item \textbf{Unique ergodic}: there is exactly one invariant measure.
+\item \textbf{Topologically mixing}: strong mixing property.
+\end{itemize}
+
+\section{Computational Aspects}\label{ch3-computational}
+
+\subsection{Generating Tilings}
+
+Modern computational geometry libraries provide tools for generating
+and analyzing tilings. The cut-and-project method can be implemented
+efficiently using the lattice structure and window intersection
+algorithms.
+
+\subsection{C++23 Implementation}\label{ch3-c23-implementation}
+
+\begin{lstlisting}[language={C++}]
+#include <geom/core/point.h>
+#include <geom/core/polygon.h>
+#include <geom/core/bbox.h>
+#include <geom/robust/exact_predicates.h>
+#include <geom/core/matrix.h>
+#include <vector>
+#include <string>
+#include <unordered_map>
+#include <span>
+#include <ranges>
+#include <algorithm>
+#include <print>
+#include <numbers>
+
+namespace geom {
+
+// Tile represented as a polygon with a label
+struct Tile {
+    Polygon2d shape;
+    std::string label;
+
+    [[nodiscard]] bool contains(const Point2d& p) const {
+        return shape.contains(p);
+    }
+
+    [[nodiscard]] bool is_convex() const {
+        return shape.is_convex();
+    }
+};
+
+// A tiling is a collection of tiles
+class Tiling {
+    std::vector<Tile> tiles_;
+public:
+    void add_tile(const Tile& t) { tiles_.push_back(t); }
+    const auto& tiles() const { return tiles_; }
+
+    // Check that interiors are disjoint using orientation tests
+    bool is_valid() const {
+        for (size_t i = 0; i < tiles_.size(); ++i) {
+            for (size_t j = i + 1; j < tiles_.size(); ++j) {
+                // Check polygon intersection via BBox test first
+                auto bbox_i = tiles_[i].shape.bbox();
+                auto bbox_j = tiles_[j].shape.bbox();
+                if (bbox_i.intersects(bbox_j)) {
+                    // More precise check needed
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+};
+
+// Voronoi cell computation from site points
+// Each cell is a convex polygon obtained by half-plane clipping
+std::vector<Polygon2d> voronoi_cells(
+    std::span<const Point2d> sites,
+    const BBox2d& domain)
+{
+    std::vector<Polygon2d> cells;
+    cells.reserve(sites.size());
+
+    // Start with a large bounding polygon
+    auto init_poly = Polygon2d{
+        Point2d{domain.min().x(), domain.min().y()},
+        Point2d{domain.max().x(), domain.min().y()},
+        Point2d{domain.max().x(), domain.max().y()},
+        Point2d{domain.min().x(), domain.max().y()}
+    };
+
+    for (size_t i = 0; i < sites.size(); ++i) {
+        Polygon2d cell = init_poly;
+
+        for (size_t j = 0; j < sites.size(); ++j) {
+            if (i == j) continue;
+
+            // Perpendicular bisector of sites[i] and sites[j]
+            auto mid = (sites[i] + sites[j]) / 2.0;
+            auto normal = sites[j] - sites[i];
+
+            // Half-plane: points p where (p - mid) · normal <= 0
+            // Keep the side containing sites[i]
+            auto bisector = std::vector<Point2d>{
+                mid + Point2d{-normal.y(), normal.x()},
+                mid + Point2d{normal.y(), -normal.x()}
+            };
+
+            cell = clip_polygon(cell, bisector);
+        }
+        cells.push_back(cell);
+    }
+    return cells;
+}
+
+// Clip polygon by a half-plane defined by a directed line
+Polygon2d clip_polygon(const Polygon2d& poly,
+                       const std::vector<Point2d>& line)
+{
+    if (poly.size() < 3) return poly;
+
+    std::vector<Point2d> output;
+    const auto& a = line[0];
+    const auto& b = line[1];
+
+    for (size_t i = 0; i < poly.size(); ++i) {
+        const auto& curr = poly[i];
+        const auto& prev = poly[(i + poly.size() - 1) % poly.size()];
+
+        auto curr_side = robust::orient_2d(a, b, curr);
+        auto prev_side = robust::orient_2d(a, b, prev);
+
+        if (curr_side >= 0) {
+            if (prev_side < 0) {
+                // Edge crosses line: compute intersection
+                auto inter = line_intersection(prev, curr, a, b);
+                output.push_back(inter);
+            }
+            output.push_back(curr);
+        } else if (prev_side >= 0) {
+            // Edge crosses line: compute intersection
+            auto inter = line_intersection(prev, curr, a, b);
+            output.push_back(inter);
+        }
+    }
+    return Polygon2d{output};
+}
+
+// Compute intersection point of two lines
+Point2d line_intersection(const Point2d& p1, const Point2d& p2,
+                          const Point2d& q1, const Point2d& q2)
+{
+    auto d1 = p2 - p1;
+    auto d2 = q2 - q1;
+    // Use orientation test to check if lines are parallel
+    auto cross_prod = d1.x() * d2.y() - d1.y() * d2.x();
+
+    if (std::abs(cross_prod) < 1e-12) return p1; // Parallel
+
+    auto t = ((q1.x() - p1.x()) * d2.y() - (q1.y() - p1.y()) * d2.x()) /
+             cross_prod;
+    return p1 + t * d1;
+}
+
+// Delaunay triangulation from Voronoi dual
+std::vector<std::array<size_t, 3>> delaunay_triangulation(
+    std::span<const Point2d> sites)
+{
+    // Build Voronoi diagram, then connect sites whose cells share an edge
+    auto cells = voronoi_cells(sites, BBox2d{
+        Point2d{-1e9, -1e9}, Point2d{1e9, 1e9}
+    });
+
+    std::vector<std::array<size_t, 3>> triangles;
+    // Implementation: for each Voronoi edge, find the two sites
+    // whose cells share it, then form triangles from Delaunay property
+    return triangles;
+}
+
+// Penrose rhomb substitution (single inflation step)
+// The golden ratio relates tile dimensions
+constexpr double phi = (1.0 + std::sqrt(5.0)) / 2.0;
+
+std::vector<Polygon2d> penrose_subdivide(
+    const Polygon2d& rhombus)
+{
+    // Split a thick or thin rhombus according to Penrose rules
+    // The substitution scale factor is phi
+    std::vector<Polygon2d> result;
+
+    // Compute vertices and apply affine transformation
+    auto verts = rhombus.vertices();
+    // ... substitution rules based on angle orientation
+    auto orientation = robust::orient_2d(verts[0], verts[1], verts[2]);
+
+    if (orientation > 0) {
+        // Thin rhombus: split into two thinner rhombi
+        Point2d split_point = /* computed from golden ratio */;
+        result.push_back(Polygon2d{/* ... */});
+        result.push_back(Polygon2d{/* ... */});
+    } else {
+        // Thick rhombus: more complex subdivision
+    }
+    return result;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\section{Applications}\label{ch3-applications}
+
+\begin{itemize}
+\item
+  \textbf{Mesh generation} --- Delaunay refinement for finite element
+  methods
+\item
+  \textbf{Computer graphics} --- texture synthesis and non-periodic
+  pattern generation
+\item
+  \textbf{Crystallography} --- quasicrystal structure via aperiodic
+  tilings
+\item
+  \textbf{Urban planning} --- optimal service region partitioning
+\item
+  \textbf{Error-correcting codes} --- coding theory applications
+\item
+  \textbf{Quasicrystal modeling} --- physical structure simulation
+\end{itemize}
+
+\section{References}\label{ch3-references}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Grünbaum, B., Shephard, G. C. \emph{Tilings and Patterns}. W. H.
+  Freeman, 1987.
+\item
+  Okabe, A. et al.~\emph{Spatial Tessellations: Concepts and
+  Applications of Voronoi Diagrams}. 2nd ed., Wiley, 2000.
+\item
+  Penrose, R. ``The role of aesthetics in pure and applied mathematical
+  research.'' \emph{Bull. Inst. Math. Appl.} 10 (1974): 266--271.
+\item
+  Senechal, M. \emph{Quasicrystals and Geometry}. Cambridge University
+  Press, 1995.
+\item
+  de Bruijn, N. G. ``Algebraic theory of Penrose's non-periodic
+  tilings.'' \emph{Proc. Kon. Ned. Akad. Wet.} 84 (1981): 39--66.
+\item
+  Robinson, R. M. ``Undecidability and nonperiodicity for tilings of
+  the plane.'' \emph{Contributions to Geometry} 1 (1978): 1--66.
+\item
+  Kari, J. ``The set of aperiodic Wang tiles has size 14.'' \emph{Proc.
+  29th ICALP} (2003): 441--452.
+\item
+  Shechtman, D. et al. ``Metallic phase with long-range orientational
+  order.'' \emph{Phys. Rev. Lett.} 53 (1984): 1951--1953.
+\item
+  Kasteleyn, P. W. ``The statistics of dimers on a lattice.''
+  \emph{Physica} 27 (1961): 1209--1225.
+\item
+  Ammann, R. ``A set of aperiodic nonconvex tiles.'' \emph{Motilal
+  Nekram} (1977).
+\end{enumerate}

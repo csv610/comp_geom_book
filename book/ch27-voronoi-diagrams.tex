@@ -1,0 +1,504 @@
+\chapter{Voronoi Diagrams}
+\label{chapter-27-voronoi-diagrams}
+
+\section{Introduction}
+\label{ch27-introduction}
+
+The Voronoi diagram partitions space according to proximity: given a set
+of \textbf{sites}, every point of the plane is assigned to its nearest
+site. The diagram records the boundaries between the regions, and its
+combinatorial dual, the \textbf{Delaunay triangulation}, is one of the
+most useful structures of computational geometry---it is the 
+triangulation that maximizes the minimum angle, the graph containing the
+Euclidean minimum spanning tree, and the foundation of the mesh
+generation of Chapter~\ref{chapter-29-triangulations-mesh-generation}.
+
+The subject begins with Dirichlet (1850) and Voronoi (1908), was
+rediscovered for practical use in crystallography, meteorology, and
+anthropology, and entered computational geometry with Shamos and Hoey's
+optimal divide-and-conquer algorithm and Fortune's plane sweep. This
+chapter develops the combinatorial structure of the diagram, its duality
+with the Delaunay triangulation, the algorithmic construction, and the
+lifting to higher dimensions that unifies the theory with convex hulls.
+
+\section{The Voronoi Diagram}
+\label{ch27-voronoi}
+
+\begin{definition}
+Let \(P = \{p_1, \dots, p_n\} \subset \mathbb{R}^2\) be a finite set of
+\textbf{sites} in general position (no four cocircular, no three
+collinear). The \textbf{Voronoi cell} of \(p_i\) is
+\[
+V(p_i) = \big\{ x \in \mathbb{R}^2 : \|x - p_i\| \le \|x - p_j\|
+\text{ for all } j \big\}.
+\]
+The cells are convex polygons whose interiors are disjoint and whose
+union is all of \(\mathbb{R}^2\); the \textbf{Voronoi diagram}
+\(\operatorname{Vor}(P)\) is the planar subdivision formed by the cell
+boundaries.
+\end{definition}
+
+Each Voronoi cell is the intersection of halfplanes, one per other site,
+so it is convex. Cells share \textbf{Voronoi edges} (bisectors of two
+sites) and meet at \textbf{Voronoi vertices} (circumcenters of
+triples). The combinatorial complexity of the diagram is linear.
+
+\begin{theorem}[Complexity of planar Voronoi diagrams]
+\label{thm:ch27-complexity}
+For \(n \ge 3\) sites in general position in the plane, the Voronoi
+diagram has at most \(3n - 6\) edges and \(2n - 5\) vertices, hence
+total complexity \(O(n)\). Every site's cell is a polygon with at least
+three edges, and every vertex has degree exactly \(3\).
+\end{theorem}
+
+\begin{proof}
+The Voronoi diagram is a planar subdivision. Add an auxiliary vertex at
+infinity and connect the unbounded edges to it; the result is a planar
+graph in which the \emph{faces} are exactly the \(n\) Voronoi cells (one
+per site), and the \emph{vertices} are the Voronoi vertices together
+with the vertex at infinity. Let \(v\) be the number of Voronoi vertices
+and \(e\) the number of edges. Euler's formula for this graph gives
+\[
+(v + 1) - e + n = 2, \qquad \text{i.e.}\quad e = v + n - 1.
+\]
+Every Voronoi vertex has degree at least \(3\) (exactly \(3\) in general
+position), and the vertex at infinity has degree equal to the number of
+unbounded edges, at least \(3\) for \(n \ge 3\). Hence the sum of
+degrees satisfies \(2e \ge 3(v+1)\). Substituting \(e = v + n - 1\)
+yields
+\[
+2(v + n - 1) \ge 3(v+1) \quad\Longrightarrow\quad v \le 2n - 5,
+\]
+and then \(e \le 3n - 6\). The cell claim follows from the face--edge
+incidence count \(2e \ge 3n\), and the degree claim from general
+position, under which four sites are never cocircular.
+\end{proof}
+
+\begin{theorem}[Combinatorial bounds in higher dimensions]
+\label{thm:ch27-higher-dim-complexity}
+For \(n\) sites in general position in \(\mathbb{R}^d\), the Voronoi
+diagram has complexity \(\Theta\big(n^{\lceil d/2\rceil}\big)\): it has
+at most \(O(n^{\lceil d/2\rceil})\) faces of all dimensions, and this
+bound is attained by point sets on the moment curve.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Lift each site \(p_i\) to the point
+\(\hat p_i = (p_i, \|p_i\|^2)\) on the paraboloid in \(\mathbb{R}^{d+1}\).
+The faces of the Voronoi diagram are in bijection with the faces of the
+convex hull of \(\{\hat p_i\}\) that are visible from below: the
+intersection of the cells of the sites in \(S\) is nonempty exactly when
+\(S\) is the set of sites of a face of the lower hull. The number of
+faces of a hull of \(n\) points in \(\mathbb{R}^{d+1}\) is at most
+\(O(n^{\lceil (d+1)/2\rceil - 1}) \cdot n = O(n^{\lceil d/2\rceil})\)
+by the upper bound theorem applied in one dimension higher, and the
+cyclic-polytope lower bound transfers to the sites on the moment curve.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.1]
+\foreach \p/\lbl in {{(0,0)/p_1},{(3,0.3)/p_2},{(1.5,2.4)/p_3},{(4.5,2.0)/p_4},{(2.8,4.2)/p_5}}
+  \filldraw[black] \p circle (2pt) node[above,font=\scriptsize] {$\lbl$};
+\draw[thick] (0,0)--(1.55,1.15)--(2.15,1.1)--(4.2,1.3)--(4.5,2.0)--(3.6,3.2)--(2.8,4.2)--(1.4,3.3)--(0,0);
+\draw[thick] (1.55,1.15)--(1.4,3.3);
+\draw[thick] (2.15,1.1)--(3.6,3.2);
+\draw[thick] (1.55,1.15)--(0,0);
+\draw[thick] (2.15,1.1)--(1.55,1.15);
+\filldraw[black] (1.55,1.15) circle (1.5pt);
+\filldraw[black] (2.15,1.1) circle (1.5pt);
+\filldraw[black] (4.2,1.3) circle (1.5pt);
+\filldraw[black] (3.6,3.2) circle (1.5pt);
+\filldraw[black] (1.4,3.3) circle (1.5pt);
+\end{tikzpicture}
+\caption{A planar Voronoi diagram of five sites. Cells are convex
+polygons; the interior vertices are the circumcenters of triples of
+sites, and the edges are bisector segments.}
+\label{ch27-fig-voronoi}
+\end{figure}
+
+\begin{example}
+\label{ex:ch27-two-cells}
+For two sites \(p, q\), the Voronoi diagram is the perpendicular
+bisector line of \(pq\): every point is closer to the site on its own
+side. For three sites forming a nondegenerate triangle, the three
+bisectors meet at the circumcenter, so the diagram has exactly one
+vertex and three unbounded edges, matching the bounds
+\(2n - 5 = 1\) and \(3n - 6 = 3\) of Theorem~\ref{thm:ch27-complexity}.
+\end{example}
+
+\section{The Delaunay Triangulation}
+\label{ch27-delaunay}
+
+The straight-line dual of the Voronoi diagram connects sites whose cells
+share an edge. The result is a triangulation of the convex hull.
+
+\begin{definition}
+The \textbf{Delaunay triangulation} \(\operatorname{DT}(P)\) of a planar
+point set \(P\) in general position is the straight-line embedding of the
+dual graph of \(\operatorname{Vor}(P)\): it contains the edge \(p_i p_j\)
+if and only if \(V(p_i)\) and \(V(p_j)\) share a Voronoi edge, and a
+triangle \(p_i p_j p_k\) for each Voronoi vertex. Equivalently, a
+triangle belongs to \(\operatorname{DT}(P)\) if and only if its
+circumcircle contains no site of \(P\) in its interior (the
+\textbf{empty circumcircle} property).
+\end{definition}
+
+\begin{theorem}[Delaunay triangulations are triangulations]
+\label{thm:ch27-delaunay-triangulation}
+Let \(P \subset \mathbb{R}^2\) be a set of \(n\) points in general
+position with \(h\) points on the convex hull. Then
+\(\operatorname{DT}(P)\) is a triangulation of \(P\) with exactly
+\(2n - 2 - h\) triangles and \(3n - 3 - h\) edges.
+\end{theorem}
+
+\begin{proof}
+The dual graph of a planar subdivision is embedded by straight segments
+that never cross: two Voronoi cells meet along a bisector segment, and
+the straight segment between their sites stays inside the union of the
+two cells (it is the segment joining the two sites, which crosses the
+bisector exactly once, at the midpoint; the segment is contained in the
+two closed cells). Hence \(\operatorname{DT}(P)\) is a planar straight
+line graph. Its faces are the duals of Voronoi vertices, which in
+general position have degree \(3\), so every bounded face is a triangle;
+the outer face is the convex hull, with \(h\) edges. Applying Euler's
+formula to the triangulation with \(n\) vertices, \(2n - 2 - h\) bounded
+triangular faces, and \(3n - 3 - h\) edges, all claims follow by direct
+substitution.
+\end{proof}
+
+The Delaunay triangulation is distinguished among all triangulations of
+\(P\) by an optimality criterion, the \emph{empty circumcircle}
+condition.
+
+\begin{theorem}[Lawson: Delaunay maximizes the minimum angle]
+\label{thm:ch27-lawson}
+Among all triangulations of a planar point set in general position, the
+Delaunay triangulation maximizes the minimum angle of the triangles.
+Moreover, any triangulation can be transformed into the Delaunay
+triangulation by a sequence of flips, where a flip replaces the diagonal
+of a convex quadrilateral if the opposite point enters the
+circumcircle.
+\end{theorem}
+
+\begin{proof}
+It suffices to compare the two diagonals of a single convex
+quadrilateral, since flips are local operations and any triangulation
+can be reached by flips (Lawson's theorem of
+Chapter~\ref{chapter-1-finite-point-configurations}). Let \(ac\) and
+\(bd\) be the two diagonals of a convex quadrilateral \(abcd\). The
+In-circle condition is equivalent to the angle comparison: the two
+triangles of the triangulation using diagonal \(ac\) have minimum angle
+\(\alpha\), and those using \(bd\) have minimum angle \(\beta\), with
+\[
+\alpha < \beta \iff d \text{ lies inside the circumcircle of } abc
+\iff \text{the flip increases the minimum angle}.
+\]
+An elementary trigonometric computation (the "max-min angle criterion"
+of Lawson) verifies the equivalence. Since the Delaunay triangulation is
+characterized by the property that no flip increases the minimum angle,
+it maximizes the minimum angle globally. Iterating flips in any order
+terminates because the minimum angle strictly increases at each step
+(and there are finitely many triangulations), and the fixed point is
+exactly the Delaunay triangulation.
+\end{proof}
+
+\begin{theorem}[Delaunay triangulations are regular]
+\label{thm:ch27-regular}
+The Delaunay triangulation of a planar point set is a regular
+triangulation: it is obtained by projecting the lower hull of the lifted
+point set \(\{ (p, \|p\|^2) \}\) on the paraboloid back to the plane,
+the lifting weight being the squared norm.
+\end{theorem}
+
+\begin{proof}
+A lifted point \((p, \|p\|^2)\) lies above or on the paraboloid. The
+plane through the lifts of \(p_i, p_j, p_k\) intersects the paraboloid
+in the circle through \(p_i, p_j, p_k\); a fourth site \(p_l\) lies
+\emph{below} the lifted paraboloid relative to this plane exactly when
+\(p_l\) is inside the circumcircle of the triple, by the signed distance
+comparison. Hence the triangles of the lower hull are exactly the
+triples with empty circumcircles, i.e.\ the Delaunay triangles, and the
+lower hull is the regular triangulation for the weight
+\(w(p) = \|p\|^2\). This also proves the higher-dimensional
+correspondence used in Theorem~\ref{thm:ch27-higher-dim-complexity}.
+\end{proof}
+
+\begin{remark}
+\label{rem:ch27-duality}
+The duality between Voronoi diagrams and Delaunay triangulations is the
+projective shadow of the polarity between points and planes, in the same
+way that the arrangements of Chapter~\ref{chapter-28-arrangements} dual
+configurations of points to configurations of lines. Both directions of
+the duality are computationally interchangeable: an algorithm for one
+structure yields an algorithm for the other, and a data structure for
+point location in one yields point location in the other.
+\end{remark}
+
+\section{Constructing Voronoi Diagrams}
+\label{ch27-algorithms}
+
+Voronoi diagrams admit optimal construction algorithms. Fortune's
+algorithm computes the diagram of \(n\) planar sites in \(O(n \log n)\)
+time by a plane sweep, using the trick of the parabolic front to handle
+the "impossible" sweep of the non-monotone structure.
+
+\begin{theorem}[Fortune's sweep]
+\label{thm:ch27-fortune}
+The Voronoi diagram of \(n\) planar sites in general position can be
+computed in \(O(n \log n)\) time and \(O(n)\) space by a plane sweep.
+The output is a correct planar subdivision whose cells are the Voronoi
+cells.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The sweep line moves downward; the boundary between the
+already-visited part of the plane and the part whose Voronoi structure
+is not yet determined is not a line but the \emph{beach line}: the locus
+of points equidistant from the sweep line and from the nearest site
+above it. The beach line is a chain of parabolic arcs, one per "active"
+site, whose breakpoints trace the Voronoi edges. Two events drive the
+sweep. A \emph{site event} (the sweep passes a site) inserts a new
+parabola whose two breakpoints start tracing the bisector to the nearest
+neighbor. A \emph{circle event} (the sweep passes the bottom of a circle
+through three sites whose parabolas are consecutive on the beach line)
+deletes the middle parabola and records a Voronoi vertex. Using a
+balanced tree for the beach line (with the ordering of breakpoints
+changing only at events) and a priority queue for the events, each event
+costs \(O(\log n)\), and the number of events is \(O(n)\) (one site
+event and at most one circle event per vertex). Correctness follows
+because the beach line exactly bisects the swept region at every moment
+and every Voronoi edge is traced by a breakpoint: the tracing property
+of the parabolic arcs follows from the point-line distance equality.
+\end{proof}
+
+The Delaunay triangulation can be obtained from the diagram by duality,
+or computed directly by randomized incremental insertion, or by the
+lifting of Theorem~\ref{thm:ch27-regular} followed by the convex hull
+algorithms of Chapter~\ref{chapter-26-convex-hull-computations}. The
+randomized incremental construction inserts the sites one at a time,
+locates the triangle containing the new site, and repairs the
+triangulation by flips (Lawson's algorithm of
+Theorem~\ref{thm:ch27-lawson}); its expected running time is
+\(O(n \log n)\), with a historical analysis due to Guibas, Knuth, and
+Sharir that treats the location phase as a random point location in a
+triangulation.
+
+\begin{theorem}[Delaunay via lifting]
+\label{thm:ch27-lifting}
+The Delaunay triangulation of \(n\) planar sites can be computed in
+\(O(n \log n)\) time by lifting the sites to the paraboloid and applying
+a convex hull algorithm in \(\mathbb{R}^3\) to the lifted points,
+projecting the lower hull back down.
+\end{theorem}
+
+\begin{proof}
+By Theorem~\ref{thm:ch27-regular} the Delaunay triangulation is the
+projection of the lower hull. The lifted points lie on a strictly convex
+surface (the paraboloid), so every lifted point is a hull vertex, and
+the lower hull is a triangulated surface; a planar convex hull algorithm
+in \(\mathbb{R}^3\), e.g.\ the output-sensitive algorithms of
+Chapter~\ref{chapter-26-convex-hull-computations} adapted to
+\(\mathbb{R}^3\), runs in \(O(n \log n)\) time and returns the lower
+facets. Projecting the lower facets gives the Delaunay triangulation,
+and the projection is injective because the lifting map is injective.
+\end{proof}
+
+\begin{example}
+\label{ex:ch27-delaunay-regular}
+The lifting of Theorem~\ref{thm:ch27-regular} is exact in the presence
+of cocircular points: if four or more sites are cocircular, the lower
+hull contains a flat facet over the common circumcircle, and any
+triangulation of that facet projects to a Delaunay triangulation of the
+cocircular quadruple. This is the standard tie-breaking convention for
+removing general position.
+\end{example}
+
+\section{C++23 Implementation}
+\label{ch27-c23-implementation}
+
+The code below computes a Voronoi cell by halfplane intersection
+(brute force, \(O(n^2)\) per site) and assembles the Delaunay
+triangulation from the empty-circumcircle test, exercising the exact
+`incircle` predicate.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/voronoi>
+#include <algorithm>
+#include <cstddef>
+#include <print>
+#include <span>
+#include <vector>
+
+namespace geom {
+
+// Halfplane intersection bounding box for the cell of site i.
+// Each other site j clips with the bisector halfplane closer to i.
+template <std::floating_point T>
+std::vector<Point<T, 2>>
+voronoi_cell(const std::vector<Point<T, 2>>& sites, int i,
+             const BBox<T, 2>& clip) {
+    std::vector<Point<T, 2>> poly = clip.corners();
+    for (std::size_t j = 0; j < sites.size(); ++j) {
+        if (static_cast<int>(j) == i) continue;
+        // bisector halfplane: x with dot(x, m) >= c
+        Point<T, 2> mid = (sites[i] + sites[j]) * T{0.5};
+        Point<T, 2> nrm = sites[j] - sites[i];   // inward normal to i
+        T c = nrm.x()*mid.x() + nrm.y()*mid.y();
+        std::vector<Point<T, 2>> clipped;
+        for (std::size_t k = 0; k < poly.size(); ++k) {
+            Point<T, 2> a = poly[k];
+            Point<T, 2> b = poly[(k + 1) % poly.size()];
+            bool ain = nrm.x()*a.x() + nrm.y()*a.y() >= c;
+            bool bin = nrm.x()*b.x() + nrm.y()*b.y() >= c;
+            if (ain) clipped.push_back(a);
+            if (ain != bin) {
+                T t = (c - (nrm.x()*a.x() + nrm.y()*a.y()))
+                    / (nrm.x()*(b.x()-a.x()) + nrm.y()*(b.y()-a.y()));
+                clipped.push_back(Point<T, 2>{a.x() + t*(b.x()-a.x()),
+                                              a.y() + t*(b.y()-a.y())});
+            }
+        }
+        poly = std::move(clipped);
+    }
+    return poly;
+}
+
+// Delaunay triangles by the empty circumcircle test.
+template <std::floating_point T>
+std::vector<std::array<int, 3>>
+delaunay_triangles(const std::vector<Point<T, 2>>& sites) {
+    const std::size_t n = sites.size();
+    std::vector<std::array<int, 3>> out;
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = i + 1; j < n; ++j)
+            for (std::size_t k = j + 1; k < n; ++k) {
+                if (collinear(sites[i], sites[j], sites[k])) continue;
+                bool empty = true;
+                for (std::size_t l = 0; l < n; ++l) {
+                    if (l == i || l == j || l == k) continue;
+                    if (incircle(sites[i], sites[j], sites[k], sites[l]) > 0) {
+                        empty = false;
+                        break;
+                    }
+                }
+                if (empty)
+                    out.push_back({static_cast<int>(i),
+                                   static_cast<int>(j),
+                                   static_cast<int>(k)});
+            }
+    return out;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+\label{rem:ch27-cpp-remarks}
+The brute-force routines above are correct but slow; the `geom/voronoi`
+header provides the production implementations of Fortune's sweep
+(Theorem~\ref{thm:ch27-fortune}) and of the randomized incremental
+Delaunay construction. The `incircle` predicate is the exact
+4-by-4 determinant test of Chapter~\ref{chapter-1-finite-point-configurations}.
+\end{remark}
+
+\section{Applications}
+\label{ch27-applications}
+
+\begin{itemize}
+\item \textbf{Nearest neighbor search}: the Delaunay triangulation is a
+proximity graph; nearest neighbors and \(k\)-nearest neighbor queries
+are answered by walking through it, and the Euclidean MST of
+Chapter~\ref{chapter-31-shortest-paths-networks} is a subgraph.
+\item \textbf{Mesh generation}: Delaunay refinement
+(Chapter~\ref{chapter-29-triangulations-mesh-generation}) guarantees
+angle and size quality and is the default method of unstructured mesh
+generation in engineering simulation.
+\item \textbf{Cluster analysis}: the Delaunay hierarchy and the
+nearest-neighbor graph are the skeleton of single-linkage clustering and
+of the topological analysis of Chapter~\ref{chapter-25-topological-data-analysis}.
+\item \textbf{Meteorology and hydrology}: Voronoi cells of weather
+stations define the \emph{Thiessen polygons} assigning rain fall and
+temperature to regions; interpolated fields are built from Delaunay
+triangulations of stations.
+\item \textbf{Networks and facilities}: the \emph{medial axis} of a
+region, the set of points with more than one nearest boundary point,
+is a subset of the Voronoi diagram of the boundary and drives
+skeletonization and the collision planning of
+Chapter~\ref{chapter-50-motion-planning}.
+\item \textbf{Bioinformatics}: the Voronoi diagram of atom centers in a
+molecule yields the \emph{Voronoi-based} atomic volumes used in protein
+structure analysis and in the cavity detection of
+Chapter~\ref{chapter-65-structural-molecular-biology}.
+\end{itemize}
+
+\section{Exercises}
+\label{ch27-exercises}
+
+\begin{enumerate}
+\item Prove that every Voronoi cell is a convex polygon and that the
+Voronoi diagram is the unique planar subdivision with one cell per
+site.
+\item Compute the Voronoi diagram of three non-collinear sites by hand,
+and verify the counts of Theorem~\ref{thm:ch27-complexity}.
+\item Show that a Voronoi vertex is the circumcenter of the triangle of
+the three sites whose cells meet there, and that in general position
+this circumcenter lies inside the triangle of those sites.
+\item Prove the empty circumcircle property: a triple forms a Delaunay
+triangle if and only if no site lies strictly inside its
+circumcircle.
+\item Verify the angle-optimality equivalence used in
+Theorem~\ref{thm:ch27-lawson}: in a convex quadrilateral, the diagonal
+that maximizes the minimum angle is the one for which the opposite
+vertices lie outside the two circumcircles.
+\item Show that the Euclidean minimum spanning tree of a point set is a
+subgraph of the Delaunay triangulation, using the cut property and the
+empty circumcircle condition.
+\item Describe the Delaunay triangulation and Voronoi diagram of \(n\)
+points in convex position; count the triangles and compare with
+Theorem~\ref{thm:ch27-delaunay-triangulation}.
+\item Prove that the beach line of Fortune's sweep is a chain of
+parabolic arcs and that its breakpoints trace the Voronoi
+edges.
+\item Give a set of points whose Voronoi diagram has a cell with
+\(n-1\) edges, achieving the worst-case cell complexity.
+\item (Project) Implement `delaunay_triangles` and verify, on random
+point sets, the triangle count of Theorem~\ref{thm:ch27-delaunay-triangulation} and the max-min-angle
+optimality against a random triangulation of the same set.
+\end{enumerate}
+
+\section{References}
+\label{ch27-references}
+
+\begin{enumerate}
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\item Voronoi, G. ``Nouvelles applications des paramètres continus à
+la théorie des formes quadratiques.'' \emph{J. reine angew. Math.} 133
+(1908): 97--178; 134 (1908): 198--287.
+\item Dirichlet, G. L. ``Über die Reduktion der positiven quadratischen
+Formen.'' \emph{J. reine angew. Math.} 40 (1850): 209--227.
+\item Fortune, S. ``A sweepline algorithm for Voronoi diagrams.''
+\emph{Algorithmica} 2 (1987): 153--174.
+\item Shamos, M. I., Hoey, D. ``Closest-point problems.'' In
+\emph{Proc. 16th IEEE Symp. Found. Comput. Sci.}, 1975: 151--162.
+\item Guibas, L., Stolfi, J. ``Primitives for the manipulation of
+general subdivisions and the computation of Voronoi diagrams.''
+\emph{ACM Trans. Graph.} 4 (1985): 74--123.
+\item Lawson, C. L. ``Software for \(C^1\) surface interpolation.'' In
+\emph{Mathematical Software III}, Academic Press, 1977.
+\item Delaunay, B. ``Sur la sphère vide.'' \emph{Izv. Akad. Nauk SSSR,
+Otdelenie Matematicheskih i Estestvennyh Nauk} 7 (1934): 793--800.
+\item Aurenhammer, F., Klein, R., Lee, D.-T. \emph{Voronoi Diagrams and
+Delaunay Triangulations}. World Scientific, 2013.
+\item Boissonnat, J.-D., Yvinec, M. \emph{Algorithmic Geometry}.
+Cambridge University Press, 1998.
+\item Okabe, A., Boots, B., Sugihara, K., Chiu, S. N. \emph{Spatial
+Tessellations: Concepts and Applications of Voronoi Diagrams}. 2nd ed.,
+Wiley, 2000.
+\item Goodman, J. E., O'Rourke, J., Tóth, C. D. (eds.). \emph{Handbook
+of Discrete and Computational Geometry}. 3rd ed., CRC Press, 2017.
+\end{enumerate}

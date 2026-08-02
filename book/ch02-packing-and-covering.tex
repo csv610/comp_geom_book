@@ -1,0 +1,364 @@
+\chapter{Packing and Covering}
+\label{chapter-2-packing-and-covering}
+
+\section{Introduction}
+\label{ch2-introduction}
+
+Packing and covering problems ask how many congruent copies of a
+geometric shape can be placed without overlap, or how few are needed to
+cover a region. The \textbf{packing density} of a shape \(K\) is the
+supremum of the fraction of space occupied by non-overlapping translates
+of \(K\). The \textbf{covering density} is the infimum fraction covered
+by translates whose union contains the region.
+
+These problems sit at the intersection of geometry, number theory, and
+combinatorics. The most famous result is Kepler's conjecture (proved by
+Hales), which determines the optimal sphere packing in three dimensions.
+In higher dimensions, the situation is even more mysterious: the best
+known packings often come from lattices, but non-lattice packings can
+beat lattices in small dimensions.
+
+\section{Sphere Packing}
+\label{sphere-packing}
+
+The Kepler conjecture (proved by Hales) states that the densest packing
+of equal spheres in \(\mathbb{R}^3\) is achieved by the face-centered
+cubic (FCC) lattice with density \(\pi/\sqrt{18} \approx 0.74048\).
+
+For a lattice \(\Lambda \subset \mathbb{R}^d\), the packing density of
+spheres of radius \(r\) is:
+
+\[ \Delta(\Lambda) = \frac{\operatorname{vol}(B^d(r))}{\det(\Lambda)} \]
+
+where \(\operatorname{vol}(B^d(r))\) is the volume of a \(d\)-ball.
+
+\subsection{Lattice Packings}
+\label{lattice-packings}
+
+A \textbf{lattice packing} is a packing whose centers form a lattice.
+The most important lattices include:
+\begin{itemize}
+\item \(A_d\): the \(d\)-dimensional checkerboard lattice
+\item \(D_d\): the \(d\)-dimensional face-centered cubic analog
+\item \(E_8\): the exceptional 8-dimensional lattice
+\item \(\Lambda_{24}\): the Leech lattice
+\end{itemize}
+
+The \(A_d\) lattice is defined as:
+\[ A_d = \left\{ x \in \mathbb{Z}^{d+1} : \sum_{i=1}^{d+1} x_i = 0 \right\} \]
+with packing density \(\Delta(A_d) = \frac{\pi^{d/2}}{2^d \cdot d! \cdot \sqrt{d+1}}\).
+
+\subsection{Non-Lattice Packings}
+\label{non-lattice-packings}
+
+In dimension 8, the \(E_8\) lattice gives the densest known packing
+with density approximately 0.2537. In dimension 24, the Leech lattice
+achieves density approximately 0.00193. These results were proved by
+Viazovska (2016) for \(d=8\) and by Viazovska et al. (2017) for
+\(d=24\), using modular forms and a novel linear programming approach.
+
+For \(d \geq 10\), the best known packings are not always lattices.
+The current record in dimension 10 is a non-lattice packing due to
+Conway and Sloane, beating the \(D_{10}\) lattice by a small margin.
+
+\subsection{The Minkowski--Hlawka Theorem}
+\label{minkowski-hlawka}
+
+\textbf{Theorem (Minkowski--Hlawka, 1936):} For any \(d \geq 2\),
+there exists a lattice packing of spheres in \(\mathbb{R}^d\) with
+density at least \(2^{-d+1}\).
+
+This lower bound, while far from optimal, was the first general
+result on lattice packings in high dimensions. The best known lower
+bounds grow like \(2^{-0.599d}\) (Schmidt, 2014).
+
+\section{Covering Problems}
+\label{covering-problems}
+
+The \textbf{covering radius} of a lattice \(\Lambda\) is the smallest
+\(R\) such that closed balls of radius \(R\) centered at \(\Lambda\)
+cover \(\mathbb{R}^d\). The \textbf{covering density} is:
+
+\[ \Theta(\Lambda) = d \cdot \operatorname{vol}(B^d(1)) \cdot R^d \]
+
+\subsection{Critical Determinant and Covering}
+\label{critical-determinant}
+
+A central question is: what lattice minimizes the covering density?
+For \(d = 2\), the hexagonal lattice (equivalent to \(A_2\)) is optimal
+with covering density \(\frac{2\pi}{3\sqrt{3}} \approx 1.2092\).
+
+For \(d = 3\), the optimal lattice covering is achieved by the dual
+of the face-centered cubic lattice, with density approximately 1.626.
+
+\subsection{Besicovitch's Result on Covering}
+\label{besicovitch-covering}
+
+\textbf{Theorem (Besicovitch, 1940):} For any convex body \(K\) in
+\(\mathbb{R}^d\), there exists a covering of \(\mathbb{R}^d\) by
+translates of \(K\) with density arbitrarily close to 1.
+
+This surprising result shows that, unlike packing, covering can be
+arbitrarily efficient for any convex body. The construction uses a
+carefully chosen sequence of translates that become increasingly
+dense near any compact region.
+
+\section{Kissing Numbers}
+\label{kissing-numbers}
+
+The \textbf{kissing number} \(\tau_d\) is the maximum number of
+non-overlapping unit spheres that can touch a central unit sphere in
+\(\mathbb{R}^d\).
+
+Known values:
+\begin{itemize}
+\item \(\tau_1 = 2\) (trivial)
+\item \(\tau_2 = 6\) (hexagonal arrangement)
+\item \(\tau_3 = 12\) (Newton--Gregory problem, proved by Schütte and van der Waerden, 1953)
+\item \(\tau_4 = 24\) (related to the \(D_4\) lattice)
+\item \(\tau_8 = 240\) (related to the \(E_8\) lattice)
+\item \(\tau_{24} = 196560\) (related to the Leech lattice)
+\end{itemize}
+
+The 3-dimensional case was famously debated between Newton (who claimed
+13) and Gregory (who agreed with Newton). The correct answer, 12, was
+proved in 1953.
+
+\section{Sphere Packing Bounds}
+\label{sphere-packing-bounds}
+
+\subsection{The Linear Programming Bound}
+\label{lp-bound}
+
+Cohn and Elkies (2003) developed a linear programming method that
+proves optimality of lattice packings in certain dimensions. Their
+framework uses positive-definite functions \(f: \mathbb{R}^d \to \mathbb{R}\)
+satisfying:
+\begin{enumerate}
+\item \(f(x) \leq 0\) for \(|x| \geq 1\)
+\item \(f(0) > 0\)
+\item The Fourier transform \(\hat{f}(y) \geq 0\) for all \(y\)
+\end{enumerate}
+
+The bound states that the packing density satisfies:
+\[ \Delta \leq \frac{f(0)}{2\hat{f}(0)} \]
+
+For \(d = 8\) and \(d = 24\), this bound is tight when achieved by
+the \(E_8\) and Leech lattices respectively.
+
+\subsection{The Cohn--Kumar Bound}
+\label{cohn-kumar-bound}
+
+Cohn and Kumar (2007) generalized the linear programming bound to
+universal optimality: a packing is \textbf{universally optimal} if it
+minimizes the potential energy \(\sum_{i \neq j} \phi(|x_i - x_j|)\)
+for every completely monotone function \(\phi\).
+
+They proved that the \(E_8\) lattice and the Leech lattice are
+universally optimal among all packings in dimensions 8 and 24.
+
+\section{Lattice Reduction}
+\label{lattice-reduction}
+
+To find good lattice packings, one needs to reduce the basis. The
+Lenstra--Lenstra--Lovász (LLL) algorithm provides a polynomial-time
+approximation to the shortest vector problem.
+
+\textbf{Theorem (LLL, 1982):} Given a lattice basis \(b_1, \dots, b_d\),
+the LLL algorithm produces a basis \(b'_1, \dots, b'_d\) such that:
+\[ \|b'_1\| \leq 2^{(d-1)/2} \cdot \lambda_1(\Lambda) \]
+where \(\lambda_1(\Lambda)\) is the length of the shortest nonzero vector.
+
+While LLL does not directly optimize packing density, it provides a
+starting point for local search methods that can improve the result.
+
+\section{C++23 Implementation}
+\label{ch2-c23-implementation}
+
+```c++
+#include <geom/core/point.h>
+#include <geom/core/matrix.h>
+#include <geom/core/bbox.h>
+#include <geom/packing/packing.h>
+#include <geom/core/vector.h>
+#include <concepts>
+#include <vector>
+#include <optional>
+#include <ranges>
+#include <random>
+#include <print>
+#include <numbers>
+
+namespace geom {
+
+// A lattice represented by a basis matrix (columns are basis vectors)
+template <scalar T, size_t D>
+class Lattice {
+    Matrix<T, D, D> basis_;
+public:
+    constexpr Lattice(const Matrix<T, D, D>& b) : basis_(b) {}
+
+    // Compute a lattice point from integer coordinates
+    constexpr Point<T, D> operator*(const Point<int, D>& v) const {
+        Point<T, D> result{};
+        for (size_t j = 0; j < D; ++j)
+            for (size_t i = 0; i < D; ++i)
+                result[i] += static_cast<T>(v[i]) * basis_(i, j);
+        return result;
+    }
+
+    T determinant() const { return std::abs(basis_.determinant()); }
+};
+
+// Volume of a d-dimensional ball of radius r
+template <scalar T, size_t D>
+  requires(std::same_as<T, double> || std::same_as<T, float>)
+constexpr T volume_of_ball(T radius) {
+    // Use the formula: pi^(D/2) / Gamma(D/2 + 1) * r^D
+    // For common dimensions, use exact values
+    if constexpr (D == 2) {
+        return std::numbers::pi_v<T> * radius * radius;
+    } else if constexpr (D == 3) {
+        return (4.0 / 3.0) * std::numbers::pi_v<T> * radius * radius * radius;
+    } else {
+        // General formula using log-gamma (approximate for non-integer D/2)
+        T log_vol = (D / 2.0) * std::log(std::numbers::pi_v<T>)
+                    - std::lgamma(D / 2.0 + 1.0)
+                    + D * std::log(radius);
+        return std::exp(log_vol);
+    }
+}
+
+// Sphere packing density for a given lattice: vol(B^D(r)) / det(Lambda)
+template <scalar T, size_t D>
+T packing_density(const Lattice<T, D>& L, T radius) {
+    T ball_vol = volume_of_ball<T, D>(radius);
+    return ball_vol / L.determinant();
+}
+
+// Simple greedy sphere packing in a bounded domain
+template <scalar T>
+std::vector<Point<T, 2>> greedy_pack(
+    const BBox<T, 2>& domain, T radius, int max_spheres)
+{
+    std::vector<Point<T, 2>> centers;
+    std::mt19937 rng{42};
+    std::uniform_real_distribution<T> dist(T{0}, T{1});
+
+    for (int attempt = 0; attempt < max_spheres * 100; ++attempt) {
+        Point<T, 2> p;
+        for (size_t i = 0; i < 2; ++i)
+            p[i] = domain.min()[i] + dist(rng) * (domain.max()[i] - domain.min()[i]);
+
+        bool valid = std::ranges::all_of(centers, [&](const auto& c) {
+            return p.squared_distance(c) >= T{4} * radius * radius - T{1e-9};
+        });
+
+        if (valid && domain.contains(p)) {
+            centers.push_back(p);
+            if (centers.size() >= static_cast<size_t>(max_spheres))
+                break;
+        }
+    }
+    return centers;
+}
+
+// Check if a point is covered by any sphere in the set
+template <scalar T>
+bool is_covered(const Point<T, 2>& p,
+                std::span<const Point<T, 2>> centers, T radius) {
+    return std::ranges::any_of(centers, [&](const auto& c) {
+        return p.squared_distance(c) <= radius * radius;
+    });
+}
+
+// Estimate covering density via Monte Carlo sampling
+template <scalar T>
+T estimate_covering_density(std::span<const Point<T, 2>> centers,
+                            T radius, const BBox<T, 2>& domain, int samples) {
+    std::mt19937 rng{42};
+    std::uniform_real_distribution<T> dist_x(domain.min()[0], domain.max()[0]);
+    std::uniform_real_distribution<T> dist_y(domain.min()[1], domain.max()[1]);
+    int covered_count = 0;
+    for (int i = 0; i < samples; ++i) {
+        Point<T, 2> p{dist_x(rng), dist_y(rng)};
+        if (is_covered(p, centers, radius))
+            ++covered_count;
+    }
+    return static_cast<T>(covered_count) / static_cast<T>(samples);
+}
+
+} // namespace geom
+```
+
+\section{Algorithmic Aspects}
+\label{algorithmic-aspects}
+
+\subsection{Greedy Packing Algorithms}
+\label{greedy-packing}
+
+The greedy algorithm for sphere packing proceeds by placing spheres one
+at a time at positions that maximize the distance to existing spheres.
+This is a simple heuristic that often produces good results in practice,
+though it is not optimal.
+
+The computational complexity of the greedy algorithm is \(O(n^2)\) for
+\(n\) spheres, since each new sphere requires checking against all
+previous spheres. More sophisticated approaches use spatial data
+structures (e.g., k-d trees) to reduce this to \(O(n \log n)\).
+
+\subsection{Lattice-Based Packing Construction}
+\label{lattice-packings-algo}
+
+Given a lattice basis \(B = [b_1, \dots, b_d]\), the packing is
+constructed by placing sphere centers at all integer linear
+combinations of the basis vectors. The radius is chosen as half the
+length of the shortest nonzero lattice vector:
+
+\[ r = \frac{1}{2} \min_{v \in \mathbb{Z}^d \setminus \{0\}} \|Bv\| \]
+
+Finding this shortest vector is the \textbf{shortest vector problem}
+(SVP), which is NP-hard in general. However, for fixed dimension \(d\),
+there are polynomial-time algorithms (e.g., Fincke--Pohst enumeration).
+
+\section{Applications}
+\label{ch2-applications}
+
+\begin{itemize}
+\item \textbf{Error-correcting codes} via sphere packing (the relationship
+between packing density and channel capacity)
+\item \textbf{Quantization} and optimal codebooks in signal processing
+\item \textbf{Sensor placement} and coverage optimization in wireless networks
+\item \textbf{Crystallography} and materials science (atomic packing in crystals)
+\item \textbf{Wireless communications} (sphere packing in signal space)
+\item \textbf{Design of experiments} (optimal placement of test points)
+\end{itemize}
+
+\section{Open Problems}
+\label{open-problems}
+
+Despite significant progress, many fundamental questions remain open:
+
+\begin{enumerate}
+\item What is the kissing number \(\tau_d\) for \(d \geq 5\)?
+Known: \(\tau_5 \in [40, 45]\), \(\tau_6 \in [72, 78]\).
+\item What is the optimal covering density in \(\mathbb{R}^d\) for
+\(d \geq 4\)?
+\item Does the \(E_8\) and Leech lattice packings remain optimal in
+their dimensions under all possible perturbations?
+\item Can the linear programming bound be tight in other dimensions?
+\end{enumerate}
+
+\section{References}
+\label{ch2-references}
+
+\begin{enumerate}
+\item Conway, J. H., Sloane, N. J. A. \emph{Sphere Packings, Lattices and Groups}. 3rd ed., Springer, 1999.
+\item Rogers, C. A. \emph{Packing and Covering}. Cambridge University Press, 1964.
+\item Böröczky, K., Wills, J. M. ``Packing and covering with convex bodies.'' \emph{Handbook of Convex Geometry}, 1993.
+\item Cohn, H., Kumar, A. ``Universally optimal distribution of points on spheres.'' \emph{J. Amer. Math. Soc.} 20.1 (2007): 99--148.
+\item Viazovska, M. ``The sphere packing problem in dimension 8.'' \emph{Ann. of Math.} 185 (2017): 91--104.
+\item Cohn, H., Elkies, N. ``New upper bounds on sphere packings I.'' \emph{Invent. Math.} 159 (2005): 353--373.
+\item Schmidt, V. ``A new lower bound for lattice sphere packings.'' \emph{Discrete Comput. Geom.} 52 (2014): 779--792.
+\item Lenstra, A. K., Lenstra, H. W., Lovász, L. ``Factoring polynomials with rational coefficients.'' \emph{Math. Ann.} 261 (1982): 515--534.
+\end{enumerate}

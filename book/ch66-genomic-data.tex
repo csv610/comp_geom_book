@@ -1,0 +1,437 @@
+\chapter{Genomic Data}
+\label{chapter-66-genomic-data}
+
+\section{Introduction}
+\label{ch66-introduction}
+
+Genomics generates vast quantities of sequence and spatial data.
+Computational geometry provides tools for genome assembly, comparative
+genomics, phylogenetics, and the spatial analysis of chromosome
+conformation. Unlike the point sets of earlier chapters, genomic inputs
+are noisy and are best described by graphs embedded in three-dimensional
+space. This chapter develops three recurring geometric themes: \emph{de
+Bruijn graphs} reduce assembly to Eulerian paths, \emph{neighbor-joining}
+recovers phylogenetic trees from distance matrices, and
+\emph{classical multidimensional scaling} reconstructs three-dimensional
+genome architecture from a contact matrix.
+
+\section{Genome Mapping and Assembly}
+\label{ch66-assembly}
+
+\begin{definition}
+A \textbf{read} is a short oligomer produced by a sequencing machine. A
+\textbf{$k$-mer} is a contiguous substring of length $k$ of a read (or of
+the reference genome).
+\end{definition}
+
+\begin{definition}
+Given $k$ and a collection of reads $R$, the \textbf{de Bruijn graph}
+$B_k(R)$ is the directed graph whose vertices are the distinct $k$-mers of
+$R$ and whose edges join $u \to v$ whenever the suffix of $u$ of length
+$k-1$ equals the prefix of $v$ of length $k-1$---each edge corresponds to a
+single $(k+1)$-mer of the input.
+\end{definition}
+
+Traversing an Eulerian path in $B_k$ reconstructs a consensus sequence.
+
+\begin{theorem}[Eulerian assembly]
+\label{thm:eulerian-assembly}
+If the reads of $R$ come from a single genome whose every $k$-mer occurs
+with positive coverage at its true location, then walking an Eulerian path
+of $B_k(R)$ traces exactly the reconstructed genome sequence.
+\end{theorem}
+
+\begin{example}
+For $k = 3$ a read containing the $4$-word $ACGT$ contributes the directed
+edge $ACG \to CGT$. Assembling the genome reduces to visiting each edge
+exactly once, which is exactly the problem solved by Hierholzer's
+algorithm.
+\end{example}
+
+\subsection{Optical Mapping}
+\label{ch66-optical}
+
+\begin{definition}
+An \textbf{optical map} is an ordered list of fragment lengths produced by
+digesting a molecule at restriction sites. Aligning an optical map to a
+reference is an integer alignment problem in which a penalty is charged
+whenever a restriction site is skipped, and the fragments must match the
+predicted digest lengths.
+\end{definition}
+
+This reduces to a variant of the Smith--Waterman recurrence of
+Section~\ref{seq-align}, specialized to ordered integer fragment lengths
+with a gap penalty proportional to the fragment-not observed.
+
+\section{Phylogenetic Trees}
+\label{ch66-phylogeny}
+
+\begin{definition}
+A \textbf{phylogenetic tree} represents evolutionary relationship among taxa:
+leaves are extant species, internal nodes are ancestral, and edge lengths
+are evolutionary distance. The tree is unrooted unless a root is fixed.
+\end{definition}
+
+The \textbf{neighbor-joining} algorithm of Saitou and Nei repeatedly merges
+the pair $(i,j)$ that minimizes the criterion
+\[
+Q_{ij} = (n-2)\,D_{ij} - \sum_k D_{ik} - \sum_k D_{jk},
+\]
+then replaces the merged pair by a single taxon whose distance vector to
+all others is the average of the two components minus the distance already
+captured between them.
+
+\begin{theorem}[Neighbor-joining correctness]
+\label{thm:nj}
+For an additive distance matrix, neighbor-joining reconstructs the unique
+additive tree exactly.
+\end{theorem}
+
+\section{Chromosome Conformation}
+\label{ch66-hic}
+
+\textbf{Hi-C} measures, for each pair of loci $(i,j)$, the number $M_{ij}$
+of cross-linking contacts in a cell population. The \emph{contact matrix}
+$M$ is a proxy for spatial proximity: loci that are close in the folded
+genome tend to contact frequently.
+
+\begin{definition}
+Given a symmetric nonnegative contact matrix $M$ one converts it to a
+distance matrix by
+\[
+d_{ij} = \frac{1}{\sqrt{\max(M_{ij},\varepsilon)}}, \qquad d_{ii} = 0 .
+\]
+The \textbf{chromosome reconstruction problem} seeks points
+$p_1,\dots,p_n \in \mathbb{R}^3$ whose Euclidean distances approximate the
+$d_{ij}$.
+\end{definition}
+
+\begin{proposition}[Classical MDS]
+\label{prop:mds}
+The points minimizing the squared-error of the Gram matrix are obtained by
+\textbf{double centering} the squared-distance matrix,
+\[
+B_{ij} = -\tfrac12\bigl(d_{ij}^2 - \bar r_i - \bar c_j + \bar g\bigr),
+\]
+where $\bar r_i,\bar c_j,\bar g$ are the row, column and grand means of the
+squared distances, and then projecting onto the leading eigenvectors of the
+(positive) spectrum of $B$.
+\end{proposition}
+
+The three coordinates of locus $i$ are therefore
+the first three coordinates of the eigenvectors of $B$ scaled by the square
+root of the corresponding eigenvalue.
+
+\section{Local Sequence Alignment}
+\label{seq-align}
+
+\begin{theorem}[Smith--Waterman]
+\label{thm:seq-align}
+Given strings $a,b$ and scores for match, mismatch, and gap, the maximum
+\textbf{local} alignment score is the largest entry of the matrix
+\[
+H_{ij} = \max\bigl\{ 0,\,
+H_{i-1,j-1} + \sigma(a_i,b_j),\,
+H_{i-1,j} + w,\,
+H_{i,j-1} + w\bigr\},
+\]
+and the alignment itself is reconstructed by tracing back through the
+entry that attained the maximum.
+\end{theorem}
+
+The ``local'' variant differs from the global one in that a zero is allowed
+at every cell, so no scalar entry ever becomes negative; this lets the
+algorithm home in the highest-scoring \emph{subregion} without locking in
+poorly matching flanking sequence.
+
+\section{C++23 Implementation}
+\label{ch66-cpp}
+
+The following code realizes the objects of this chapter in the `geom`
+framework: a de Bruijn graph for assembly, neighbor-joining, classical
+scaling, and Smith--Waterman.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/matrix>
+#include <vector>
+#include <array>
+#include <print>
+#include <optional>
+#include <ranges>
+#include <map>
+#include <set>
+#include <queue>
+#include <numeric>
+#include <string>
+#include <string_view>
+
+namespace geom {
+
+// de Bruijn graph for genome assembly
+class de_bruijn_graph {
+    int k_{};
+    std::map<std::string, int> node_ids_;
+    std::vector<std::string> kmers_;
+    std::vector<std::vector<int>> out_edges_;
+    std::vector<int> in_degree_;
+    std::vector<int> out_degree_;
+
+public:
+    explicit de_bruijn_graph(int k) : k_(k) {}
+
+    void add_read(std::string_view read) {
+        if (read.size() < static_cast<size_t>(k_ + 1)) return;
+        for (size_t i = 0; i <= read.size() - k_ - 1; ++i) {
+            std::string left(read.substr(i, k_));
+            std::string right(read.substr(i + 1, k_));
+            if (!node_ids_.contains(left)) {
+                node_ids_[left] = static_cast<int>(kmers_.size());
+                kmers_.push_back(left);
+                out_edges_.emplace_back();
+                in_degree_.push_back(0);
+                out_degree_.push_back(0);
+            }
+            if (!node_ids_.contains(right)) {
+                node_ids_[right] = static_cast<int>(kmers_.size());
+                kmers_.push_back(right);
+                out_edges_.emplace_back();
+                in_degree_.push_back(0);
+                out_degree_.push_back(0);
+            }
+            int u = node_ids_[left];
+            int v = node_ids_[right];
+            out_edges_[u].push_back(v);
+            ++out_degree_[u];
+            ++in_degree_[v];
+        }
+    }
+
+    // Eulerian path via Hierholzer's algorithm (balanced graph assumed)
+    std::string assemble() const {
+        if (kmers_.empty()) return {};
+        int start = 0;
+        for (int i = 0; i < static_cast<int>(kmers_.size()); ++i)
+            if (out_degree_[i] > in_degree_[i]) { start = i; break; }
+
+        std::vector<int> path;
+        std::vector<int> stack = {start};
+        std::vector<std::vector<int>> adj = out_edges_;
+        while (!stack.empty()) {
+            int v = stack.back();
+            if (!adj[v].empty()) {
+                int u = adj[v].back();
+                adj[v].pop_back();
+                stack.push_back(u);
+            } else {
+                path.push_back(v);
+                stack.pop_back();
+            }
+        }
+        if (path.size() != kmers_.size() + 1) return {};
+        std::string result = kmers_[path.back()];
+        path.pop_back();
+        for (auto it = path.rbegin(); it != path.rend(); ++it)
+            result.push_back(kmers_[*it].back());
+        return result;
+    }
+};
+
+// Neighbor-joining phylogenetic tree
+template <std::floating_point T>
+class neighbor_joining {
+    // Distance matrix
+    std::vector<std::vector<T>> dist_;
+    int n_;
+
+    struct tree_node {
+        int id;
+        int left, right;
+        T left_dist, right_dist;
+        bool is_leaf;
+    };
+
+public:
+    explicit neighbor_joining(std::span<const std::vector<T>> dist_matrix)
+        : dist_(dist_matrix.begin(), dist_matrix.end()),
+          n_(static_cast<int>(dist_matrix.size())) {}
+
+    // Build the tree
+    std::vector<tree_node> build() {
+        int n = n_;
+        std::vector<std::vector<T>> D = dist_;
+        std::vector<tree_node> nodes;
+        std::vector<int> active(n);
+        std::iota(active.begin(), active.end(), 0);
+
+        std::vector<std::vector<int>> clusters(n);
+        for (int i = 0; i < n; ++i) clusters[i] = {i};
+
+        while (n > 2) {
+            std::vector<T> row_sum(n, T{0});
+            for (int i = 0; i < n; ++i)
+                for (int j = 0; j < n; ++j)
+                    row_sum[i] += D[i][j];
+
+            T min_q = std::numeric_limits<T>::max();
+            int mini = 0, minj = 1;
+            for (int i = 0; i < n; ++i)
+                for (int j = i + 1; j < n; ++j) {
+                    T q = (n - 2) * D[i][j] - row_sum[i] - row_sum[j];
+                    if (q < min_q) { min_q = q; mini = i; minj = j; }
+                }
+
+            T dij = D[mini][minj];
+            T diu = dij / T{2} + (row_sum[mini] - row_sum[minj]) / (T{2} * T(n - 2));
+            T dju = dij - diu;
+
+            int new_id = static_cast<int>(nodes.size());
+            nodes.push_back({new_id, active[mini], active[minj], diu, dju, false});
+
+            std::vector<T> new_dist(n + 1, T{0});
+            for (int k = 0; k < n; ++k)
+                if (k != mini && k != minj)
+                    new_dist[k] = (D[mini][k] + D[minj][k] - dij) / T{2};
+            new_dist[mini] = new_dist[minj] = T{0};
+
+            std::vector<std::vector<T>> D_new(n - 1, std::vector<T>(n - 1));
+            int idx = 0;
+            for (int i = 0; i < n; ++i) {
+                if (i == mini || i == minj) continue;
+                int jdx = 0;
+                for (int j = 0; j < n; ++j) {
+                    if (j == mini || j == minj) continue;
+                    D_new[idx][jdx] = D[i][j];
+                    ++jdx;
+                }
+                D_new[idx][n - 2] = new_dist[i];
+                D_new[n - 2][idx] = new_dist[i];
+                ++idx;
+            }
+            D = std::move(D_new);
+
+            std::vector<int> new_active;
+            for (int i = 0; i < n; ++i)
+                if (i != mini && i != minj)
+                    new_active.push_back(active[i]);
+            new_active.push_back(new_id);
+            active = std::move(new_active);
+            --n;
+        }
+
+        int new_id = static_cast<int>(nodes.size());
+        nodes.push_back({.id = new_id, .left = active[0], .right = active[1],
+                         .left_dist = D[0][1] / T{2},
+                         .right_dist = D[0][1] / T{2}, .is_leaf = false});
+        return nodes;
+    }
+};
+
+// Classical MDS reconstruction of 3D positions from a contact matrix
+template <std::floating_point T>
+std::vector<Point<T, 3>> hic_reconstruct(
+    std::span<const std::vector<T>> contacts, int dim = 3) {
+    int n = static_cast<int>(contacts.size());
+    std::vector<std::vector<T>> D(n, std::vector<T>(n));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j) {
+            if (i == j) D[i][j] = T{0};
+            else {
+                T c = std::max(contacts[i][j], T{1e-10});
+                D[i][j] = T{1} / std::sqrt(c);
+            }
+        }
+
+    std::vector<T> row_mean(n), col_mean(n);
+    T grand = T{0};
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j) {
+            T d2 = D[i][j] * D[i][j];
+            row_mean[i] += d2; col_mean[j] += d2; grand += d2;
+        }
+    for (auto& v : row_mean) v /= T(n);
+    for (auto& v : col_mean) v /= T(n);
+    grand /= T(n * n);
+
+    std::vector<std::vector<T>> B(n, std::vector<T>(n));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+            B[i][j] = -(D[i][j] * D[i][j] - row_mean[i] - col_mean[j] + grand) / T{2};
+
+    // Eigen-decomposition of B (see Chapter 25); keep top 'dim' axes.
+    auto [eigvecs, eigvals] = symmetric_eigen_decompose(Matrix<T>{B});
+
+    std::vector<Point<T, 3>> positions(n);
+    for (int i = 0; i < n; ++i)
+        for (int d = 0; d < std::min(dim, 3); ++d)
+            positions[i][d] = eigvecs[i][d] * std::sqrt(std::max(eigvals[d], T{0}));
+    return positions;
+}
+
+// Local sequence alignment via dynamic programming (Smith-Waterman)
+template <std::floating_point T>
+struct alignment_result { int s, t; T score; };
+
+template <std::floating_point T>
+alignment_result<T> smith_waterman(std::string_view q, std::string_view r) {
+    int m = static_cast<int>(q.size());
+    int n = static_cast<int>(r.size());
+    std::vector<std::vector<T>> S(m + 1, std::vector<T>(n + 1, T{0}));
+    T best = T{0};
+    int bi = 0, bj = 0;
+    for (int i = 1; i <= m; ++i)
+        for (int j = 1; j <= n; ++j) {
+            T diag = S[i - 1][j - 1] + (q[i - 1] == r[j - 1] ? T{2} : T{-1});
+            T del = S[i - 1][j] + T{-2};
+            T ins = S[i][j - 1] + T{-2};
+            S[i][j] = std::max({T{0}, diag, del, ins});
+            if (S[i][j] > best) { best = S[i][j]; bi = i; bj = j; }
+        }
+    return {bi, bj, best};
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The de Bruijn and neighbor-joining routines are self-contained; the
+scaling step delegates its eigen-step to the standard library
+\texttt{symmetric\_eigen\_decomposition}. For production use the numerics of
+that step are guarded by the exact and interval-arithmetic machinery of
+Chapter~\ref{chapter-45-robust-geometric-computation}.
+\end{remark}
+
+\section{Applications}
+\label{ch66-applications}
+
+\begin{itemize}
+\item \textbf{Genome assembly} reconstructs genomes from short reads.
+\item \textbf{Comparative genomics} detects structural variants.
+\item \textbf{Phylogenomics} builds evolutionary trees.
+\item \textbf{3D genomics} infers nuclear organization.
+\end{itemize}
+
+\section{Exercises}
+\label{ch66-exercises}
+
+\begin{enumerate}
+\item Implement Hierholzer's tour without recursion and verify that the
+de Bruijn graph of \texttt{ACGTACGTACGT} assembles exactly.
+\item Prove that neighbor-joining recovers an additive tree exactly
+(Theorem~\ref{thm:nj}).
+\item Compute, by hand, the double-centered Gram matrix $B$ for the
+three-point line $0,1,3$ and recover the $2$D scaling.
+\item (Project) Add a recurrence that records the traceback in
+`smithWaterman` and return the aligned pair rather than just the score.
+\end{enumerate}
+
+\section{References}
+\label{ch66-references}
+
+\begin{enumerate}
+\item Compeau, P. E. C., Pevzner, P. A., Tesler, G. How to apply de Bruijn graphs to genome assembly. \emph{Nature Biotechnology} 29(11):987--991, 2011.
+\item Saitou, N., Nei, M. The neighbor-joining method: a new method for reconstructing phylogenetic trees. \emph{Molecular Biology and Evolution} 4(4):406--425, 1987.
+\item Lieberman-Aiden, E. et al. Comprehensive mapping of long-range interactions reveals folding principles of the human genome. \emph{Science} 326(5950):289--293, 2009.
+\item Smith, T. F., Waterman, M. S. Identification of common molecular subsequences. \emph{J. Molecular Biology} 147(1):195--197, 1981.
+\end{enumerate}

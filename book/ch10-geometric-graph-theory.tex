@@ -1,0 +1,834 @@
+\chapter{Geometric Graph Theory}
+\label{chapter-10-geometric-graph-theory}
+
+\section{Introduction}
+\label{ch10-introduction}
+
+Geometric graph theory studies graphs whose vertices are points in the
+plane (or higher-dimensional space) and whose edges are drawn as
+straight-line segments between them. A \textbf{geometric graph} is such
+a drawing; the underlying abstract graph is its \textbf{combinatorial
+counterpart}. The subject asks how the geometry constrains the
+combinatorics, and vice versa: how many edges can a geometric graph
+have before crossings are unavoidable? How large a convex set must a
+point set contain? How are the number of unit distances and the number
+of distinct distances related to the number of points?
+
+The field grew out of a series of deceptively simple problems posed by
+Erd\H{o}s and his collaborators---the happy-ending problem, the unit
+distance problem, the crossing number problem---each of which turned
+out to require genuinely new ideas and to connect to deep mathematics.
+This chapter develops the central tools: the \emph{crossing lemma} and
+its offspring, the planar \emph{separator theorem}, the
+\emph{cups-and-caps} proof of the Erd\H{o}s--Szekeres theorem, the
+incidence structure behind the unit distance problem, and the
+straight-line drawing theorems of F\'ary and Tutte.
+
+Throughout, we write \(n = |V(G)|\) and \(m = |E(G)|\). A geometric
+graph is \emph{planar} if no two edges cross; \emph{convex} if all
+vertices lie on a circle; and \emph{topological} if edges are arbitrary
+curves meeting only at common endpoints. We follow the notation of
+Pach's book \emph{Combinatorial Geometry} and the survey of Sz\'ekely.
+
+\section{Crossing Numbers}
+\label{ch10-crossing-numbers}
+
+\begin{definition}
+The \textbf{crossing number} \(\operatorname{cr}(G)\) of an abstract
+graph \(G\) is the minimum, over all drawings of \(G\) in the plane, of
+the number of crossings between pairs of edges. The \textbf{rectilinear
+crossing number} \(\overline{\operatorname{cr}}(G)\) is the minimum
+over straight-line drawings. For a geometric graph \(G\), the number of
+crossings of its particular drawing is written \(\operatorname{cr}(G)\)
+when the drawing is understood.
+\end{definition}
+
+Planar graphs are characterized by \(m \le 3n - 6\); graphs with more
+edges must cross. The crossing lemma makes this quantitative in the
+optimal form.
+
+\begin{theorem}[Ajtai--Chv\'atal--Newborn--Szemer\'edi; Leighton]
+\label{ch10-thm-crossing-lemma}
+Let \(G\) be a graph with \(n\) vertices and \(m \ge 4n\) edges. Then
+\[
+\operatorname{cr}(G) \ge \frac{m^3}{64 n^2} .
+\]
+\end{theorem}
+
+\begin{proof}
+Fix a drawing with \(c = \operatorname{cr}(G)\) crossings. Choose a
+random induced subgraph \(H\) by keeping each vertex independently with
+probability \(p \in (0,1)\). The expected number of vertices, edges,
+and crossings of \(H\) is respectively \(pn\), \(p^2 m\), and \(p^4 c\).
+In the drawing of \(H\), remove one of the two edges from each crossing
+pair; this deletes at most \(p^4 c\) edges and produces a planar graph
+with \(pn\) vertices. A planar graph with \(n'\) vertices has at most
+\(3n' - 6\) edges, so
+\[
+p^2 m - p^4 c \le 3 p n .
+\]
+Rearranging, \(c \ge m/p^2 - 3n/p^3\). Since the inequalities hold for
+every choice of \(p\), we may take \(p = 4n/m \le 1\) (the assumption
+\(m \ge 4n\)), giving
+\[
+c \ge \frac{m^3}{16 n^2} - \frac{3 n m^3}{64 n^3}
+= \frac{m^3}{16 n^2} - \frac{3 m^3}{64 n^2}
+= \frac{m^3}{64 n^2} .
+\]
+\end{proof}
+
+\begin{corollary}[Incidence bound]
+\label{ch10-cor-sst}
+The number of incidences between \(n\) points and \(m\) lines in the
+plane is at most \(O(n^{2/3} m^{2/3} + n + m)\).
+\end{corollary}
+
+\begin{proof}
+Let \(I\) be the number of incidences. The incidence graph of points
+and lines is drawn in the plane by taking the points as vertices and
+drawing each line through its incident points, subdividing the line at
+every point through which it passes; the edges are the segments between
+consecutive points on each line. This is a geometric graph with \(n\)
+vertices and \(m' = I\) edges (each incidence creates an edge in the
+bipartite graph). Two edges cross only if the corresponding
+incidence-pairs lie on distinct lines, and two such edges cross at
+most once; the number of crossings is at most \(\binom{m}{2}\).
+Bipartiteness gives a better bound: each crossing involves two lines
+and four points, and any two points determine a line, so the number of
+crossings is at most \(\binom{n}{2}\). The crossing lemma
+(Theorem~\ref{ch10-thm-crossing-lemma}) applied with
+\(m' = I\) and \(n' = n\) says that if \(I \ge 4n\) then
+\(I^3/(64 n^2) \le \operatorname{cr} \le \binom{n}{2}\), whence
+\(I = O(n^{4/3})\). For \(m\) lines, the symmetric argument
+subdividing points on each line gives the full
+\(O(n^{2/3}m^{2/3} + n + m)\) bound. This is the celebrated
+Szemer\'edi--Trotter theorem.
+\end{proof}
+
+\begin{example}
+\label{ch10-ex-crossing}
+The complete graph \(K_6\) has \(n = 6\), \(m = 15 \ge 4n\), and the
+crossing lemma gives \(\operatorname{cr}(K_6) \ge 15^3/(64 \cdot 36) \approx
+1.46\), so at least \(2\) crossings; in fact
+\(\operatorname{cr}(K_6) = 3\). The complete graph \(K_7\) has
+\(\operatorname{cr}(K_7) = 9\), and it was a long-standing problem,
+resolved only by computer-assisted arguments, to determine
+\(\overline{\operatorname{cr}}(K_7) = 9\) for the rectilinear version.
+For general \(K_n\), the crossing lemma gives
+\(\operatorname{cr}(K_n) = \Omega(n^4)\), matching the classical
+construction of \(O(n^4)\) crossings.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.85]
+\foreach \p/\l in {(0,0)/1,(2.2,0)/2,(2.2,2.0)/3,(0,2.0)/4,(3.6,1.0)/5}
+  \filldraw[black] \p circle (2pt) node[font=\scriptsize] {$\l$};
+\draw[thick] (0,0)--(3.6,1.0) (2.2,0)--(0,2.0) (2.2,2.0)--(0,0) (0,2.0)--(2.2,0);
+\draw[thick] (3.6,1.0)--(2.2,0) (3.6,1.0)--(0,2.0);
+\filldraw[black] (1.1,1.0) circle (1.5pt) (2.9,0.5) circle (1.5pt) (2.9,1.5) circle (1.5pt);
+\node[font=\scriptsize] at (0.9,1.2) {$\times$};
+\node[font=\scriptsize] at (3.1,0.3) {$\times$};
+\end{tikzpicture}
+\caption{The complete graph \(K_5\) drawn in the plane: every pair of
+the five vertices is joined by a straight segment, and two crossings
+are marked. Any drawing of \(K_5\) needs at least one crossing, so
+\(K_5\) is the smallest nonplanar graph.}
+\label{ch10-fig-k5}
+\end{figure}
+
+\begin{theorem}[Pach--T\'oth, 1997]
+\label{ch10-thm-pach-toth}
+Let \(G\) be a graph drawn so that every edge is crossed at most
+\(k\) times. Then \(m \le 3 k n\) for \(k \le 4\), and
+\(m \le 4.108 \sqrt{k} n\) in general. In particular, a graph drawable
+with fewer than \(c \sqrt{n}\) crossings per edge is sparse.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) If every edge is crossed at most \(k\) times, then the
+number of crossings satisfies \(\operatorname{cr}(G) \le \frac12 k m\)
+(each crossing belongs to two edges). The crossing lemma gives
+\(m^3/(64 n^2) \le \frac12 k m\), hence \(m \le 32 k n^2/m\), and
+solving the implied bound together with the planar bound
+\(m \le 3n - 6\) yields the stated inequalities. The improvement for
+large \(k\) uses the \emph{separated} drawing technique, subdividing
+edges at crossing points and applying a more delicate counting; see
+the original paper.
+\end{proof}
+
+\begin{remark}
+The crossing lemma is one of the most useful inequalities in discrete
+geometry, because it is the engine behind optimal bounds for the
+Szemer\'edi--Trotter incidence theorem
+(Corollary~\ref{ch10-cor-sst}), the unit distance problem
+(Section~\ref{ch10-unit-distances}), and the distinct distance problem
+of Guth and Katz. The constant \(1/64\) is not optimal; the best
+current constants are due to Pach and T\'oth.
+\end{remark}
+
+\section{Planar Separators}
+\label{ch10-separators}
+
+Geometric graphs with many edges are unavoidable sparse structures
+carry a hidden divide-and-conquer structure. The planar separator
+theorem makes this precise: every planar graph has a small balanced
+separator.
+
+\begin{definition}
+A \textbf{separator} of a graph \(G = (V,E)\) is a set
+\(S \subseteq V\) such that \(V \setminus S\) splits into two parts
+\(A\) and \(B\) with no edge between them. It is \textbf{balanced} if
+\(|A|, |B| \le \frac{2}{3}|V|\).
+\end{definition}
+
+\begin{theorem}[Lipton--Tarjan, 1979]
+\label{ch10-thm-lipton-tarjan}
+Every planar graph with \(n\) vertices has a balanced separator of size
+at most \(2\sqrt{2}\, \sqrt{n}\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Assume first that \(G\) is a triangulated planar graph, i.e.\
+maximal planar, drawn with straight edges. Pick a spanning breadth-first
+tree \(T\) rooted at some vertex, and let \(L_i\) be the vertices at
+distance \(i\) from the root. Let \(S\) be the level set \(L_j\) where
+\(j\) is chosen so that all levels with index at most \(j\) contain at
+most \(n/2\) vertices and the levels above \(j\) contain at most
+\(n/2\) as well; such a level exists by the pigeonhole principle, and
+a counting argument bounds \(|L_j| \le \sqrt{2n}\).
+
+Now \(G \setminus L_j\) splits into the set \(A\) of vertices strictly
+below level \(j\) and the set \(B\) of vertices strictly above. If both
+have size at most \(2n/3\), we are done. Otherwise, one part is large,
+and the obstruction is that a single level \(L_j\) cannot ``close off''
+a planar subgraph of size more than \(2n/3\). The classical repair
+moves the cut to an interval of levels \([j', j'']\) whose union is a
+connected \emph{annular strip}: the set \(L_{j'} \cup \dots \cup
+L_{j''}\) of size \(O(\sqrt{n})\) whose removal splits the graph
+according to a fundamental cycle of the spanning tree. The analysis
+shows that choosing the strip where the subtree sizes balance yields a
+separator of size \(2\sqrt{2}\sqrt{n}\). Removing the triangulation
+assumption only improves the constants. We refer to the Lipton--Tarjan
+paper for the full details.
+\end{proof}
+
+\begin{corollary}
+\label{ch10-cor-separator-recursion}
+Planar graphs have \(O(\sqrt{n})\)-separators, and the recursion yields
+\[
+|E(G)| \le 3n - 6, \qquad \operatorname{cr}(G) \ge \frac{m^3}{64n^2},
+\]
+for every planar graph and every graph with \(m\) edges. More
+importantly, separator-based divide and conquer solves many problems on
+planar graphs in \(O(n^{3/2})\) or \(O(n \log n)\) time, including
+shortest paths, all-pairs distance computation, and the maximum
+independent set via treewidth bounds.
+\end{corollary}
+
+\begin{proof}
+The planar edge bound follows from Euler's formula. The recursion for
+separators is applied by splitting until pieces are constant-size,
+giving \(\log n\) levels with \(O(\sqrt{n})\) work per level on
+\(O(n)\) pieces, i.e.\ \(O(n^{3/2})\) total work in the naive form;
+more careful implementations achieve \(O(n \log n)\).
+\end{proof}
+
+\begin{remark}
+Miller, Teng, Thurston, and Vavasis proved a far-reaching generalization
+for the graphs defined by \emph{k}-nearest-neighbor and sphere-packing
+incidences: any graph that is a subgraph of a constant-degree
+intersection graph of balls in \(\mathbb{R}^d\) has a separator of size
+\(O(n^{1-1/d})\). This is the key to mesh-partitioning algorithms in
+scientific computing.
+\end{remark}
+
+\section{The Erd\H{o}s--Szekeres Theorem}
+\label{ch10-erdos-szekeres}
+
+In 1935, Erd\H{o}s and Szekeres formulated the \emph{happy-ending
+problem}: how many points in general position in the plane force the
+existence of \(k\) points in convex position? Their answer initiated
+geometric Ramsey theory.
+
+\begin{theorem}[Erd\H{o}s--Szekeres, 1935]
+\label{ch10-thm-es}
+Among any \(\binom{2k-4}{k-2} + 1\) points in general position in the
+plane, there are \(k\) points in convex position.
+\end{theorem}
+
+\begin{proof}
+The proof uses \emph{cups} and \emph{caps}. A \(k\)-cup is a set of
+\(k\) points in convex position whose convex hull is bounded above by
+the top two points, i.e.\ the points lie on the graph of a convex
+function; a \(k\)-cap is the mirror image, lying on the graph of a
+concave function.
+
+Let \(f(k,l)\) be the smallest number such that any \(f(k,l)\) points
+in general position contain a \(k\)-cup or an \(l\)-cap. The key
+estimate is
+\[
+f(k,l) \le f(k-1,l) + f(k,l-1),
+\]
+which holds because in a set of \(f(k-1,l) + f(k,l-1)\) points, take
+the point \(p\) with the smallest \(x\)-coordinate and split the
+remaining points into those above and below the line from \(p\) to
+each other point; a counting argument over the ``slopes from
+\(p\)'' produces either a \((k-1)\)-cup plus \(p\), a \(k\)-cup, an
+\(l\)-cap, or a \((l-1)\)-cap plus \(p\). Solving the Pascal-type
+recurrence with the boundary values \(f(k,3) = k\) and
+\(f(3,l) = l\) gives
+\[
+f(k,l) \le \binom{k+l-4}{k-2} + 1 .
+\]
+Every set of \(\binom{2k-4}{k-2} + 1\) points then contains a \(k\)-cup
+or a \(k\)-cap, and both are sets of \(k\) points in convex position.
+\end{proof}
+
+\begin{example}
+\label{ch10-ex-es-small}
+For \(k = 4\), the bound says any \(7 = \binom{4}{2} + 1\) points
+contain a convex quadrilateral: indeed, the smallest point set with no
+convex quadrilateral is the ``two nested triangles'' configuration of
+six points, and any seventh point creates a quadrilateral. For
+\(k = 5\), the bound gives \(9\) points, but the true minimum is
+\(9\): the happy-ending number \(g(5) = 9\), while
+\(g(6) = 17\) is not yet known in general.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\foreach \p/\l in {(0,0)/{1},(1.1,0.55)/{2},(2.2,0.8)/{3},(3.3,1.0)/{4},(4.4,1.35)/{5}}
+  \filldraw[black] \p circle (2pt) node[below,font=\scriptsize] {$\l$};
+\draw[thick] (0,0)--(1.1,0.55)--(2.2,0.8)--(3.3,1.0)--(4.4,1.35);
+\node[font=\scriptsize] at (2.2,1.45) {$5$-cup};
+\end{tikzpicture}
+\hspace{1.5cm}
+\begin{tikzpicture}[scale=0.9]
+\foreach \p/\l in {(0,1.35)/{1},(1.1,1.0)/{2},(2.2,0.8)/{3},(3.3,0.55)/{4},(4.4,0)/{5}}
+  \filldraw[black] \p circle (2pt) node[below,font=\scriptsize] {$\l$};
+\draw[thick] (0,1.35)--(1.1,1.0)--(2.2,0.8)--(3.3,0.55)--(4.4,0);
+\node[font=\scriptsize] at (2.2,0.15) {$5$-cap};
+\end{tikzpicture}
+\caption{A \(5\)-cup and a \(5\)-cap: two of the building blocks in the
+proof of the Erd\H{o}s--Szekeres theorem
+(Theorem~\ref{ch10-thm-es}). Points in a cup are in convex position,
+as are points in a cap.}
+\label{ch10-fig-cups-caps}
+\end{figure}
+
+\begin{corollary}[The classical Erd\H{o}s--Szekeres subsequence lemma]
+\label{ch10-cor-monotone}
+Every sequence of \((r-1)(s-1)+1\) distinct real numbers contains an
+increasing subsequence of length \(r\) or a decreasing subsequence of
+length \(s\). Consequently, any set of \(2^{k-2}+1\) points in the
+plane contains \(k\) points in convex position.
+\end{corollary}
+
+\begin{proof}
+The subsequence lemma is proved by the pigeonhole principle: label
+each element by the length of the longest increasing subsequence ending
+at it; if no increasing subsequence of length \(r\) exists, the labels
+take \(r-1\) values, so \(s\) elements share a label, and those
+elements form a decreasing subsequence of length \(s\). For the
+geometric consequence, sort points by \(x\)-coordinate and apply the
+subsequence lemma to the sequence of slopes; a monotone subsequence of
+length \(k-2\) together with the two extreme points is either a
+\(k\)-cup or a \(k\)-cap.
+\end{proof}
+
+\section{Unit Distances and Distinct Distances}
+\label{ch10-unit-distances}
+
+How many pairs of points at distance exactly \(1\) can an \(n\)-point
+set contain? And how few distinct distances can it determine? These
+Erd\H{o}s problems are among the most famous open questions in discrete
+geometry; the current bounds come from the incidence theory that grew
+out of the crossing lemma.
+
+\begin{theorem}[Erd\H{o}s; Spencer--Szemer\'edi--Trotter]
+\label{ch10-thm-unit-distances}
+Let \(u(n)\) be the maximum number of unit distances determined by
+\(n\) points in the plane. Then
+\[
+n^{1 + c/\log\log n} \le u(n) \le O(n^{4/3})
+\]
+for an absolute constant \(c > 0\).
+\end{theorem}
+
+\begin{proof}
+For the upper bound, count incidences between the \(n\) points and the
+family \(\mathcal{C}\) of unit circles centered at the points: a unit
+distance \(pq\) is an incidence between \(p\) and the unit circle about
+\(q\) (and also between \(q\) and the unit circle about \(p\)), so the
+number of unit distances \(u(n)\) satisfies \(I \le 2u(n)\) for the
+incidence count \(I\). The family of unit circles is a family of
+pseudo-circles in which any two members intersect in at most two
+points, and the Szemer\'edi--Trotter incidence bound
+(Corollary~\ref{ch10-cor-sst}) extends to such families: for \(n\)
+points and \(|\mathcal{C}| \le n\) circles,
+\[
+u(n) \le I \le O\bigl( n^{2/3}|\mathcal{C}|^{2/3} + n + |\mathcal{C}|
+\bigr) = O(n^{4/3}) .
+\]
+For the lower bound, Erd\H{o}s observed that the lattice points of a
+large square in \(\mathbb{Z}^2\) sit on many circles centered at
+lattice points: by the classical theorem on representations of integers
+as sums of two squares, a typical lattice point lies on
+\(n^{c/\log\log n}\) unit-distance neighbors within the square, which
+yields the stated lower bound. (The exponent \(c/\log\log n\) comes
+from the fact that the number of divisors of an average integer is
+\(\log^{O(1)} n\).)
+\end{proof}
+
+\begin{theorem}[Guth--Katz, 2015]
+\label{ch10-thm-guth-katz}
+Let \(g(n)\) be the minimum number of distinct distances determined by
+\(n\) points in the plane. Then
+\[
+g(n) = \Omega\!\left(\frac{n}{\log n}\right) .
+\]
+Together with the grid construction \(g_{\text{grid}}(n) =
+O(n/\sqrt{\log n})\), this determines \(g(n)\) up to a factor
+\(O(\sqrt{\log n})\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The proof uses the \emph{elephant in the room} method of
+partitioning pairs by distance, combined with the crossing lemma for
+``pencils of lines'': one first proves the \emph{pinned distances}
+estimate that a point \(p\) determines \(\Omega(n/\log n)\) distinct
+distances to the other points, using the structure of isosceles
+triangles. The isosceles triangles sharing a vertex form a
+``pencil'', and their circumcenters and incidences are controlled by a
+refined version of the Szemer\'edi--Trotter theorem for circles
+centered on a line. The elephant-in-the-room lemma reduces the general
+question to pinned distances, giving the stated bound. The full
+argument is long; the exposition in Guth's book is recommended.
+\end{proof}
+
+\begin{example}
+\label{ch10-ex-grid}
+The \(\sqrt{n} \times \sqrt{n}\) integer grid determines only
+\(O(n/\sqrt{\log n})\) distinct distances, because the number of
+representable integers up to \(n\) that are sums of two squares is
+\(O(n/\sqrt{\log n})\). The Guth--Katz lower bound shows the grid is
+close to optimal.
+\end{example}
+
+\begin{remark}
+The distinct distance problem is the flagship example of the power of
+\emph{polynomial method} techniques in incidence geometry, which are
+developed further in Chapter~\ref{chapter-37-real-algebraic-geometry}.
+The analogous problems in higher dimensions and for colored point sets
+remain open in general.
+\end{remark}
+
+\section{Thrackles}
+\label{ch10-thrackles}
+
+A drawing problem of a different flavor concerns graphs in which every
+pair of edges must meet.
+
+\begin{definition}
+A \textbf{thrackle} is a drawing of a graph in which every pair of
+edges meets in exactly one point, either a common endpoint (adjacent
+edges) or a proper crossing (nonadjacent edges). A \textbf{geometric
+thrackle} is a thrackle drawn with straight-line edges.
+\end{definition}
+
+The drawing condition is so strong that it must severely limit the
+number of edges. Conway's conjecture, from the 1960s, asserts that a
+thrackle cannot have more edges than vertices.
+
+\begin{theorem}[Lov\'asz--Pach--Szegedy, 1997]
+\label{ch10-thm-lps}
+Every thrackle with \(n\) vertices has at most \(2n - 3\) edges.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The proof proceeds in three steps. First, one shows that in a
+thrackle, no two \emph{odd cycles} can be vertex-disjoint: two disjoint
+odd cycles drawn in the plane cannot have every pair of their edges
+crossing, by a parity argument that counts the crossings between the
+two cycles modulo \(2\) and compares with the parity of the number of
+edges of each cycle.
+
+Second, one shows that the odd cycles of a thrackle form a
+``special'' structure: the drawing of each odd cycle is a
+\textbf{musquash}, a closed curve in which the edges wind around the
+boundary in alternating directions, and any two musquashes in the same
+thrackle intersect in at most one vertex. This uses a careful local
+argument on the order of the vertices around the cycle.
+
+Third, one removes one edge from each odd cycle to obtain a bipartite
+graph \(H\); by the first two steps, \(H\) is a planar graph on
+\(n\) vertices (its edges no longer cross), so \(H\) has at most
+\(2n - 4\) edges if connected on at least \(3\) vertices, and adding
+back one edge per odd cycle contributes at most one extra edge per
+cycle. The union bound gives \(m \le 2n - 3\). The constants are the
+substance of the paper.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.9]
+\draw[thick] (0,0) to[bend left=35] (2,0);
+\draw[thick] (2,0) to[bend left=35] (1,1.2);
+\draw[thick] (1,1.2) to[bend left=35] (0,0);
+\filldraw[black] (0,0) circle (2pt) (2,0) circle (2pt) (1,1.2) circle (2pt);
+\node[below,font=\scriptsize] at (0,0) {$a$};
+\node[below,font=\scriptsize] at (2,0) {$b$};
+\node[above,font=\scriptsize] at (1,1.2) {$c$};
+\node[font=\scriptsize] at (1.0,-0.4) {musquash: every two edges cross};
+\end{tikzpicture}
+\hspace{1.5cm}
+\begin{tikzpicture}[scale=0.9]
+\draw[thick] (0,0)--(2,0)--(1,0.9)--cycle;
+\filldraw[black] (0,0) circle (2pt) (2,0) circle (2pt) (1,0.9) circle (2pt);
+\draw[thick] (1,0.9)--(3.2,0.9) (3.2,0.9)--(1.6,-0.35) (1.6,-0.35)--(0,0);
+\filldraw[black] (3.2,0.9) circle (2pt) (1.6,-0.35) circle (2pt);
+\node[right,font=\scriptsize] at (3.2,0.9) {$d$};
+\node[below,font=\scriptsize] at (1.6,-0.35) {$e$};
+\node[font=\scriptsize] at (0.1,0.5) {$\times$};
+\node[font=\scriptsize] at (2.6,0.75) {$\times$};
+\end{tikzpicture}
+\caption{Left: a musquash, the drawing of an odd cycle in which every
+pair of nonadjacent edges crosses. Right: a thrackle built from a
+triangle and two extra edges; the crossed edges are marked.}
+\label{ch10-fig-thrackle}
+\end{figure}
+
+\begin{corollary}[Geometric thrackles]
+\label{ch10-cor-geometric-thrackle}
+Every geometric thrackle on \(n \ge 3\) vertices has at most \(n\)
+edges.
+\end{corollary}
+
+\begin{proof}
+In a straight-line drawing, two edges cross only if their four
+endpoints are in convex position. Woodall's classical argument shows
+that a geometric thrackle is in fact a \emph{convex thrackle}: all its
+edges can be extended to a common point in a suitable sense, which
+bounds the edge count by \(n\). An alternative proof observes that the
+directions of the edges of a geometric thrackle are pairwise distinct
+and come in antipodal pairs, so \(m \le n/2\) in the bipartite-free
+case; combining the structural claims yields \(m \le n\). Conway's
+conjecture (that even the topological case satisfies \(m \le n\))
+remains open.
+\end{proof}
+
+\section{F\'ary and Tutte: Drawing Planar Graphs}
+\label{ch10-fary-tutte}
+
+Geometric graph theory also asks the reverse question: given an
+abstract planar graph, can it be drawn with straight edges?
+
+\begin{theorem}[F\'ary, 1948]
+\label{ch10-thm-fary}
+Every planar graph admits a planar drawing in which all edges are
+straight-line segments and all faces are convex polygons. The drawing
+can be chosen to preserve the combinatorial embedding.
+\end{theorem}
+
+\begin{proof}
+It suffices to consider maximal planar graphs (triangulations), since
+adding edges preserves planarity and any straight-line drawing of a
+triangulation restricts to one of the original graph. We proceed by
+induction on \(n\), using the fact that every triangulation contains a
+vertex of degree at most \(5\). Remove such a vertex \(v\), draw the
+remaining graph by induction, and reinsert \(v\): the face in which
+\(v\) used to live is now a face of size at most \(5\), and one checks
+that a vertex of a face with \(3, 4\), or \(5\) sides can be placed
+inside it so that all new edges to its neighbors are straight and
+disjoint. For faces of size \(5\), the ``ear'' that v cuts off may not
+be visible, and the classical proof uses a preliminary retriangulation
+of the pentagonal face. The modern proof via the \emph{canonical
+ordering} of de Fraysseix--Pach--Pollack is cleaner and also yields
+drawings on an \(O(n) \times O(n)\) grid; we refer there for the
+details.
+\end{proof}
+
+\begin{theorem}[Tutte, 1963]
+\label{ch10-thm-tutte}
+Every \(3\)-connected planar graph has a convex straight-line drawing:
+fix the vertices of an outer face at the corners of a convex polygon,
+and let every other vertex be the average of its neighbors (the
+\emph{spring} solution). Then the drawing is planar and every face is
+a convex polygon. The solution is unique.
+\end{theorem}
+
+\begin{proof}
+The equations \(p_v = \frac{1}{\deg(v)} \sum_{u \sim v} p_u\) form a
+linear system whose solution exists and is unique once the outer
+vertices are fixed: the associated matrix is a weighted Laplacian,
+which is invertible. The graph is \(3\)-connected, so by Steinitz's
+theorem (Chapter~\ref{chapter-15-convex-polytopes}) it is the skeleton
+of a \(3\)-polytope, and the spring drawing realizes the
+\emph{orthogonal projection} of that polytope after an appropriate
+choice of the outer face. To see planarity, assume a vertex \(v\) is
+inside the convex hull of its neighbors; then the harmonicity forces a
+contradiction by the maximum principle, because the potential
+function measuring ``distance from the boundary'' is strictly convex
+at an interior vertex. The convexity of the faces follows because each
+interior face is the convex hull of its vertices. A full treatment is
+in Tutte's paper and in the textbook of de Fraysseix, Pach, and
+Pollack.
+\end{proof}
+
+\begin{example}
+\label{ch10-ex-tutte}
+Applied to the cube graph with the four vertices of one face fixed on a
+square, Tutte's equations produce the drawing of the cube as a square
+with four ``inner'' vertices arranged in a smaller square---the famous
+orthogonal projection of the cube onto a plane. Applied to the
+octahedron, they reproduce its projection as a square with an inner
+diamond.
+\end{example}
+
+\begin{remark}
+Tutte's theorem is the bridge from graph drawing to polytope theory and
+to numerical methods: the spring equations are the discrete analogue of
+harmonic functions, and their solutions are computed by relaxation,
+the algorithm at the heart of many mesh parameterization methods in
+computer graphics. The canonical-ordering drawings of de
+Fraysseix--Pach--Pollack and the polyline-drawing improvements of
+Schnyder are the standard tools of algorithmic graph drawing.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch10-c23-implementation}
+
+The following code implements the counting and drawing workhorses of
+this chapter: segment-segment intersection and crossing counts for
+geometric graphs, the crossing-lemma bound, the Szemer\'edi--Trotter
+incidence bound, and Tutte's spring drawing of a \(3\)-connected planar
+graph.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <concepts>
+#include <vector>
+#include <span>
+#include <array>
+#include <cmath>
+#include <queue>
+#include <numeric>
+#include <algorithm>
+#include <print>
+
+namespace geom {
+namespace ggraph {
+
+// Orientation of the triple (a,b,c): +1 CCW, -1 CW, 0 collinear.
+template <std::floating_point T>
+int orient(const Point<T, 2>& a, const Point<T, 2>& b,
+           const Point<T, 2>& c) {
+    const T v = (b - a).cross(c - a);
+    if (v >  T{1e-12}) return +1;
+    if (v < -T{1e-12}) return -1;
+    return 0;
+}
+
+// Proper crossing test for segments (a,b) and (c,d).
+template <std::floating_point T>
+bool proper_crossing(const Point<T, 2>& a, const Point<T, 2>& b,
+                     const Point<T, 2>& c, const Point<T, 2>& d) {
+    const int o1 = orient(a, b, c), o2 = orient(a, b, d);
+    const int o3 = orient(c, d, a), o4 = orient(c, d, b);
+    return o1 * o2 < 0 && o3 * o4 < 0;
+}
+
+// Number of crossings of a straight-line drawing of a geometric graph.
+template <std::floating_point T>
+std::size_t count_crossings(
+    const std::vector<Point<T, 2>>& pts,
+    const std::vector<std::pair<int, int>>& edges) {
+    std::size_t cr = 0;
+    for (std::size_t i = 0; i < edges.size(); ++i) {
+        for (std::size_t j = i + 1; j < edges.size(); ++j) {
+            const auto& [u1, v1] = edges[i];
+            const auto& [u2, v2] = edges[j];
+            if (u1 == u2 || u1 == v2 || v1 == u2 || v1 == v2) continue;
+            if (proper_crossing(pts[u1], pts[v1], pts[u2], pts[v2]))
+                ++cr;
+        }
+    }
+    return cr;
+}
+
+// Crossing-lemma lower bound: m^3 / (64 n^2) for m >= 4n.
+template <std::floating_point T>
+T crossing_lemma_lower_bound(std::size_t n, std::size_t m) {
+    if (m < 4 * n) return T{0};
+    const T t = T(m) * T(m) * T(m) / (T{64} * T(n) * T(n));
+    return t;
+}
+
+// Szemeredi-Trotter upper bound on point-line incidences,
+// computed exactly by a brute-force sweep for small instances.
+template <std::floating_point T>
+std::size_t count_incidences(
+    const std::vector<Point<T, 2>>& pts,
+    const std::vector<std::array<T, 3>>& lines) {
+    std::size_t inc = 0;
+    for (const auto& p : pts)
+        for (const auto& [a, b, c] : lines)
+            if (std::abs(a * p.x() + b * p.y() + c) < T{1e-9})
+                ++inc;
+    return inc;
+}
+
+// Tutte spring drawing: solve p_v = average(neighbors) by Jacobi
+// iteration, with the outer face fixed on a convex polygon.
+template <std::floating_point T>
+std::vector<Point<T, 2>> tutte_drawing(
+    const std::vector<std::vector<int>>& adj,
+    std::span<const int> outer, std::size_t iters) {
+    const std::size_t n = adj.size();
+    std::vector<Point<T, 2>> p(n);
+    const std::size_t k = outer.size();
+    for (std::size_t i = 0; i < k; ++i) {
+        const T angle = T(2 * i) * std::numbers::pi / T(k);
+        p[outer[i]] = Point<T, 2>{std::cos(angle), std::sin(angle)};
+    }
+    std::vector<bool> fixed(n, false);
+    for (int v : outer) fixed[v] = true;
+    for (std::size_t it = 0; it < iters; ++it) {
+        std::vector<Point<T, 2>> next = p;
+        for (std::size_t v = 0; v < n; ++v) {
+            if (fixed[v]) continue;
+            Point<T, 2> acc{0, 0};
+            for (int u : adj[v]) acc = acc + p[u];
+            next[v] = acc / T(adj[v].size());
+        }
+        p = std::move(next);
+    }
+    return p;
+}
+
+} // namespace ggraph
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The brute-force crossing counter and the Jacobi relaxation are intended
+for illustration; production implementations use sweep-line algorithms
+for crossings and direct linear solvers (or LAPACK) for the Laplacian
+system of Tutte's equations. The constants in
+`crossing_lemma_lower_bound` follow Theorem~\ref{ch10-thm-crossing-lemma}.
+\end{remark}
+
+\section{Applications}
+\label{ch10-applications}
+
+\begin{itemize}
+\item \textbf{Graph drawing}: F\'ary's and Tutte's theorems
+(Theorem~\ref{ch10-thm-fary}, Theorem~\ref{ch10-thm-tutte}) are the
+foundation of planar graph layout, applied to circuit schematics,
+class hierarchies, and network visualization. See
+Chapter~\ref{chapter-55-graph-drawing}.
+\item \textbf{VLSI design}: the crossing lemma measures the unavoidable
+number of wire crossings on a chip, guiding the placement step; the
+Leighton lower bound was developed for exactly this problem.
+\item \textbf{Divide-and-conquer algorithms}: the planar separator
+theorem (Theorem~\ref{ch10-thm-lipton-tarjan}) underlies fast
+algorithms for shortest paths, Gaussian elimination on planar systems,
+and the nested dissection method for sparse linear algebra.
+\item \textbf{Computational biology and chemistry}: the
+Erd\H{o}s--Szekeres theorem is used to bound the size of ``general
+position'' hypotheses in geometric inference, and incidence bounds
+control the number of near-tangencies in protein contact maps.
+\item \textbf{Robust statistics and machine learning}: the
+Szemer\'edi--Trotter bound (Corollary~\ref{ch10-cor-sst}) controls the
+complexity of arrangement-based range counting and of cell classifiers;
+the crossing lemma is the standard tool for lower bounds on
+arrangement complexity.
+\item \textbf{Computer graphics}: Tutte's spring embedding is the
+workhorse of texture mapping and mesh parameterization, where a planar
+layout of a curved surface is computed by harmonic relaxation.
+\end{itemize}
+
+\section{Exercises}
+\label{ch10-exercises}
+
+\begin{enumerate}
+\item Prove that \(K_6\) cannot be drawn with fewer than \(3\)
+crossings by a direct case analysis, and compare with the bound of
+the crossing lemma.
+\item Derive the full Szemer\'edi--Trotter bound \(O(n^{2/3}m^{2/3} +
+n + m)\) from the crossing lemma by considering the incidence graph
+subdivided at all points and choosing the probability \(p\) optimally.
+\item Show that every graph with \(n\) vertices and \(m > 3n - 6\)
+edges has a subgraph with minimum degree at least \(3\), and use this
+to give an alternative proof of the planar bound
+\(m \le 3n - 6\).
+\item Prove that the crossing lemma is tight up to constant factors
+for some graphs: exhibit graphs with \(m = \Theta(n)\) edges and
+\(\Theta(n)\) crossings, and graphs with \(m = \Theta(n^2)\) edges and
+\(\Theta(n^4)\) crossings.
+\item Verify the recurrence \(f(k,l) \le f(k-1,l) + f(k,l-1)\) for the
+cups-and-caps numbers of Theorem~\ref{ch10-thm-es}, and solve it to
+obtain \(f(k,k) \le \binom{2k-4}{k-2} + 1\).
+\item Show that the Erd\H{o}s--Szekeres subsequence lemma is tight:
+construct a sequence of \((r-1)(s-1)\) numbers with no increasing
+subsequence of length \(r\) and no decreasing subsequence of length
+\(s\).
+\item Prove that in a geometric thrackle, every two edges that do not
+share an endpoint must cross, and use the convexity of the drawing to
+show \(m \le n\) for convex thrackles.
+\item Let \(G\) be the incidence graph of points and unit circles.
+Show that \(G\) contains no \(K_{2,3}\), and deduce the upper bound
+\(u(n) = O(n^{4/3})\) directly from the 
+\(K_{2,3}\)-free crossing argument of Section~\ref{ch10-unit-distances}.
+\item (Project) Implement `count_crossings` from the listing and verify
+that the rectilinear crossing number of \(K_6\) is \(3\) by exhaustive
+enumeration of point orders.
+\item Prove that the spring equations of Tutte's theorem have a unique
+solution by showing that the Laplacian of a \(3\)-connected graph is
+invertible on the subspace of vectors vanishing on the outer face.
+\end{enumerate}
+
+\section{References}
+\label{ch10-references}
+
+\begin{enumerate}
+\item Ajtai, M., Chv\'atal, V., Newborn, M., Szemer\'edi, E.
+``Crossing-free subgraphs.'' \emph{Ann. Discrete Math.} 12 (1982):
+9--12.
+\item de Fraysseix, H., Pach, J., Pollack, R. ``Small sets supporting
+F\'ary embeddings of planar graphs.'' In \emph{Proc.\ 20th ACM Symposium
+on Theory of Computing}, 1988: 426--433.
+\item Erd\H{o}s, P., Szekeres, G. ``A combinatorial problem in
+geometry.'' \emph{Compositio Math.} 2 (1935): 463--470.
+\item F\'ary, I. ``On straight line representation of planar graphs.''
+\emph{Acta Sci. Math. (Szeged)} 11 (1948): 229--233.
+\item Guth, L., Katz, N. H. ``On the Erd\H{o}s distinct distances
+problem in the plane.'' \emph{Ann. of Math.} 181 (2015): 155--190.
+\item Leighton, F. T. \emph{Complexity Issues in VLSI}. MIT Press,
+1983.
+\item Lipton, R. J., Tarjan, R. E. ``A separator theorem for planar
+graphs.'' \emph{SIAM J. Appl. Math.} 36 (1979): 177--189.
+\item Lov\'asz, L., Pach, J., Szegedy, M. ``On Conway's thrackle
+conjecture.'' \emph{Discrete Comput. Geom.} 18 (1997): 369--376.
+\item Miller, G. L., Teng, S.-H., Thurston, W., Vavasis, S. A.
+``Separators for sphere-packings and nearest neighbor graphs.''
+\emph{J. ACM} 44 (1997): 1--29.
+\item Pach, J. \emph{Combinatorial Geometry and Its Algorithmic
+Applications: The Alcal\'a Lectures}. AMS, 1993.
+\item Spencer, J., Szemer\'edi, E., Trotter, W. T. ``Unit distances in
+the Euclidean plane.'' In \emph{Graph Theory and Combinatorics},
+Academic Press, 1984: 293--303.
+\item Sz\'ekely, L. A. ``Crossing numbers and hard Erd\H{o}s problems in
+discrete geometry.'' \emph{Combin. Probab. Comput.} 6 (1997):
+353--358.
+\item Tutte, W. T. ``How to draw a graph.'' \emph{Proc. London Math.
+Soc.} 13 (1963): 743--768.
+\item Woodall, D. R. ``Thrackles and deadlock.'' In \emph{Combinatorial
+Mathematics and Its Applications}, Academic Press, 1971: 335--347.
+
+
+% End of the References list.
+\end{enumerate}

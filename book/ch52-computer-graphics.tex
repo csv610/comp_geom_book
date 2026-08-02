@@ -1,0 +1,841 @@
+\chapter{Computer Graphics}
+\label{chapter-52-computer-graphics}
+
+\section{Introduction}
+\label{ch52-introduction}
+
+Computer graphics is the discipline of producing images from geometric
+descriptions of three-dimensional scenes. A modern rendering system
+accepts a scene graph---collections of polyhedra, spline patches,
+lights, and cameras---and produces an array of colored pixels. The
+subject is overwhelmingly geometric: every stage of the classical
+\emph{graphics pipeline}---modeling, viewing, projection, clipping,
+rasterization, hidden-surface removal, and shading---is a computational
+geometry problem in disguise, and many of the data structures studied in
+earlier chapters (bounding volumes, binary space partitions, Delaunay
+triangulations, point location) first reached maturity in graphics
+applications.
+
+The purpose of this chapter is to describe the geometric core of
+real-time and photorealistic rendering. We emphasize the mathematical
+statements that make the pipeline correct: why perspective projections
+preserve lines, why scan conversion finds the right pixels, why the
+\(z\)-buffer and the painter's algorithm solve hidden-surface removal,
+and how the shading models of Lambert and Phong relate to the physics of
+light. Throughout we follow the treatment of the standard references
+(Foley et al.\ and Shirley--Marschner) and connect each topic to the
+computational-geometry machinery developed elsewhere in this book.
+
+\section{Homogeneous Coordinates and Transformations}
+\label{ch52-transforms}
+
+\subsection{Affine Transformations}
+\label{ch52-affine}
+
+\begin{definition}
+An \textbf{affine transformation} of \(\mathbb{R}^d\) is a map
+\(x \mapsto Ax + b\), where \(A \in \mathbb{R}^{d\times d}\) is
+invertible and \(b \in \mathbb{R}^d\). The group of all such maps is the
+\textbf{affine group} \(\operatorname{Aff}(d)\).
+\end{definition}
+
+Every affine transformation can be encoded as a single \((d+1)\times
+(d+1)\) matrix acting on \textbf{homogeneous coordinates}: a point
+\(p \in \mathbb{R}^d\) is written as \(\tilde p = (p_1, \dots, p_d, 1)\),
+and the transformation becomes the block matrix
+\[
+M = \begin{bmatrix} A & b \\ 0 & 1 \end{bmatrix},
+\qquad
+\tilde p \longmapsto M \tilde p .
+\]
+Two vectors \(\tilde p, \tilde q\) with \(\tilde p =
+\lambda \tilde q\), \(\lambda \neq 0\), represent the same affine point;
+dividing the first \(d\) coordinates by the last coordinate recovers
+\(p\). This trick is the single most important algebraic device of
+computer graphics, because it makes composition of transformations a
+matter of matrix multiplication.
+
+\begin{theorem}[Composition of affine transformations]
+\label{ch52-thm-affine-matrix}
+Let \(f(x) = Ax + b\) and \(g(x) = Cx + d\) be affine transformations
+of \(\mathbb{R}^d\), represented by the homogeneous matrices \(M_f\) and
+\(M_g\). Then \(g \circ f\) is represented by the matrix product
+\(M_g M_f\). In particular the affine group is isomorphic to the group
+of \((d+1)\times(d+1)\) block matrices of the form above.
+\end{theorem}
+
+\begin{proof}
+Writing points in homogeneous coordinates,
+\[
+M_f \begin{bmatrix} x \\ 1 \end{bmatrix}
+= \begin{bmatrix} Ax + b \\ 1 \end{bmatrix},
+\qquad
+M_g \begin{bmatrix} y \\ 1 \end{bmatrix}
+= \begin{bmatrix} Cy + d \\ 1 \end{bmatrix}.
+\]
+Therefore
+\[
+M_g M_f \begin{bmatrix} x \\ 1 \end{bmatrix}
+= M_g \begin{bmatrix} Ax + b \\ 1 \end{bmatrix}
+= \begin{bmatrix} C(Ax+b) + d \\ 1 \end{bmatrix}
+= \begin{bmatrix} (CA)x + (Cb + d) \\ 1 \end{bmatrix},
+\]
+which is exactly the homogeneous coordinate vector of
+\((g\circ f)(x) = CAx + Cb + d\). Since block matrix multiplication
+respects the block structure, the correspondence is an isomorphism.
+\end{proof}
+
+\begin{remark}
+The same construction works for the larger group of
+\textbf{projective transformations}, in which the last row is not
+\((0,\dots,0,1)\): such a matrix maps homogeneous vectors linearly and
+therefore maps the \emph{projective} space \(\mathbb{R}\mathrm{P}^d\)
+to itself. Every projective transformation is a composition of a
+translation, a rotation and scaling, and a perspective projection---a
+fact that will be used in the next subsection.
+\end{remark}
+
+\subsection{Perspective Projection}
+\label{ch52-perspective}
+
+\begin{definition}
+Let \(\Pi \subset \mathbb{R}^3\) be a plane and \(O \notin \Pi\) a point,
+the \textbf{center of projection}. The \textbf{central projection} (or
+\textbf{perspective projection}) with center \(O\) onto \(\Pi\) maps a
+point \(p \neq O\) to the intersection of the line \(Op\) with
+\(\Pi\).
+\end{definition}
+
+This is the mathematical idealization of the \emph{pinhole camera}: \(O\)
+is the aperture, \(\Pi\) the image plane. In practice one places the
+image plane behind the center so that the image is not inverted, but the
+geometry is identical.
+
+\begin{theorem}[Perspective preserves lines]
+\label{ch52-thm-perspective}
+Let \(O\) be a center of projection, \(\Pi\) the image plane, and
+\(\ell \subset \mathbb{R}^3\) a line not passing through \(O\). Then the
+central projection of \(\ell\) onto \(\Pi\) is again a line (namely the
+intersection \(\Pi \cap \langle O, \ell\rangle\) of \(\Pi\) with the
+plane spanned by \(O\) and \(\ell\)), unless it is empty.
+\end{theorem}
+
+\begin{proof}
+The plane \(\langle O, \ell\rangle\) spanned by the center and the line
+is the set of points lying on lines through \(O\) that meet \(\ell\).
+Every point of the projection of \(\ell\) lies on such a line, hence in
+\(\langle O, \ell\rangle \cap \Pi\). Conversely, a point \(q \in
+\langle O, \ell\rangle \cap \Pi\) lies on the line \(Oq\), which meets
+\(\ell\) because both lie in the plane \(\langle O, \ell\rangle\);
+hence \(q\) is the projection of a point of \(\ell\). The intersection
+of two distinct planes is a line, and if the planes coincide or are
+parallel the projection is empty or degenerate.
+\end{proof}
+
+The theorem is the reason that straight edges of a model appear straight
+in a rendered image, and it is what makes scan conversion of projected
+polygons a problem about straight segments only. A projective
+transformation can always be composed with an affine one so that the
+projection of a bounded scene avoids the degenerate parallel case.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.0]
+\filldraw[black] (0,0) circle (2pt) node[below left,font=\scriptsize] {$O$};
+\draw[thick] (2,0.2)--(2,1.4) node[midway,right,font=\scriptsize] {image plane $\Pi$};
+\draw[very thick] (5.5,1.0)--(5.5,3.0) node[midway,right,font=\scriptsize] {object};
+\draw[dashed] (0,0)--(5.5,2.0);
+\draw (0,0)--(5.5,1.0);
+\draw (0,0)--(5.5,3.0);
+\filldraw[black] (0.667,1.0) circle (1.5pt);
+\filldraw[black] (0.222,1.0) circle (1.5pt);
+\node[above,font=\scriptsize] at (0.45,1.0) {inverted image};
+\end{tikzpicture}
+\caption{The pinhole camera model. Rays through the center of projection
+\(O\) carry each point of the scene onto the image plane \(\Pi\); the
+image of a line segment is a segment (Theorem~\ref{ch52-thm-perspective}),
+and the image scale is inversely proportional to depth.}
+\label{ch52-fig-pinhole}
+\end{figure}
+
+\subsection{The Camera Model and Clipping}
+\label{ch52-camera}
+
+\begin{definition}
+A \textbf{pinhole camera} is specified by its center \(O\), an
+\textbf{up vector}, and a focal length \(f\). In a coordinate system
+with the image plane \(z = f\) and the camera looking down the
+negative \(z\)-axis, a scene point \(p = (x,y,z)\) projects to the
+image point
+\[
+\left( f \frac{x}{z}, f \frac{y}{z}, f \right).
+\]
+\end{definition}
+
+The division by \(z\) is the source of the \emph{perspective
+foreshortening}: objects shrink with distance. Because the formulas are
+rational, they are represented exactly in the projective model of
+Section~\ref{ch52-perspective} as a \(4\times4\) matrix in homogeneous
+coordinates, and the whole transformation from model coordinates to
+screen coordinates---model, view, projection, viewport---is a single
+\(4\times4\) matrix product. The part of the scene in front of the
+camera is the \textbf{view frustum}, a truncated pyramid bounded by four
+side planes and two depth planes; \emph{clipping} computes the
+intersection of each primitive with this frustum, which is a convex
+polyhedron, using the intersection algorithms of
+Chapter~\ref{chapter-42-geometric-intersection}.
+
+\section{Scan Conversion and Rasterization}
+\label{ch52-rasterization}
+
+\begin{definition}
+A \textbf{raster} (or \textbf{framebuffer}) is a rectangular array of
+\textbf{pixels}, each holding a color and a depth value. Given the
+screen coordinates of a projected polygon, \textbf{scan conversion} (or
+\textbf{rasterization}) determines, for every pixel, whether its center
+lies inside the polygon, and if so at what depth.
+\end{definition}
+
+The central primitive is the triangle, because every projected polygon
+can be triangulated and every quad mesh is triangulated before
+rendering. The correctness of pixel classification rests on the
+Jordan curve theorem restricted to polygonal curves.
+
+\begin{theorem}[Even--odd rule]
+\label{ch52-thm-evenodd}
+Let \(P\) be a simple polygon in the plane and let \(q\) be a point not
+on the boundary of \(P\). Cast a ray from \(q\) in any direction that is
+not parallel to an edge of \(P\) and does not pass through a vertex.
+Then \(q\) lies in the interior of \(P\) if and only if the ray crosses
+the boundary of \(P\) an odd number of times.
+\end{theorem}
+
+\begin{proof}
+The ray \(R\) is a polygonal Jordan curve together with its endpoint at
+infinity, and the polygon boundary \(\partial P\) is a Jordan curve. As
+a point travels along \(R\) from \(q\) toward infinity, the parity of
+the number of boundary crossings flips each time the point crosses
+\(\partial P\), because each crossing moves the point between the
+interior and the exterior of \(P\) (which is open, by the Jordan curve
+theorem). No other event changes the interior/exterior status, and the
+point is outside once it is far enough away. Hence the number of
+crossings is odd exactly when \(q\) starts inside \(P\).
+\end{proof}
+
+The even--odd rule is the standard test implemented in every scan-line
+converter and is also used by the \texttt{nonzero winding} rule, in
+which one sums the signed crossing numbers; for simple polygons the two
+rules agree. The analogous question of point location in planar
+subdivisions is treated in detail in
+Chapter~\ref{chapter-38-point-location}.
+
+\begin{theorem}[Midpoint line algorithm]
+\label{ch52-thm-bresenham}
+Let \(0 \le \Delta y \le \Delta x\) and let \(L\) be the segment from
+\((x_0,y_0)\) to \((x_0 + \Delta x, y_0 + \Delta y)\) with integer
+endpoints. The midpoint (Bresenham) algorithm selects, for each
+\(x = x_0, \dots, x_0 + \Delta x\), the pixel whose center is closest to
+\(L\), maintaining an integer decision variable \(e\) with
+\[
+-1 < e \le 1
+\]
+throughout.
+\end{theorem}
+
+\begin{proof}
+The algorithm maintains the \emph{implicit} equation
+\(F(x,y) = 2 \Delta x\, (y - y_0) - \Delta y\, (x - x_0)\), which is
+negative below \(L\) and positive above it. At each column the choice is
+between the pixel at height \(y_k\) and the pixel at \(y_k + 1\), decided
+by the sign of \(F\) at the midpoint \((x_0 + k + 1, y_k +
+\tfrac{1}{2})\). By induction the selected pixel lies below the line when
+the midpoint test is negative and at or above otherwise, and the error
+of the chosen pixel relative to the ideal line is the distance to the
+line restricted to the vertical strip, which never exceeds one half
+pixel in magnitude. The invariant \(-1 < e \le 1\) is preserved by the
+two update rules \(e \leftarrow e + 2\Delta y\) and \(e \leftarrow e +
+2\Delta y - 2\Delta x\), since the midpoint test is exactly the sign of
+\(e\). Hence every output pixel is a closest lattice point to \(L\).
+\end{proof}
+
+\begin{example}
+For the segment from \((0,0)\) to \((5,2)\), the algorithm computes the
+pixel sequence \((0,0), (1,0), (2,1), (3,1), (4,2), (5,2)\). The pixel
+\((2,1)\), for instance, is chosen because at the midpoint
+\((2,\tfrac{1}{2})\) the implicit function is \(2\cdot 5 \cdot
+\tfrac{1}{2} - 2 \cdot 2 = 1 > 0\), so the higher pixel is closer to the
+ideal line.
+\end{example}
+
+\begin{remark}
+Scan conversion of \emph{filled} polygons proceeds row by row: for each
+scan line \(y\) the intersections with all edges are collected, sorted by
+\(x\), and pixels between consecutive intersection pairs are filled, a
+direct algorithmic reading of the even--odd rule
+(Theorem~\ref{ch52-thm-evenodd}). The edges are updated incrementally
+using the midpoint algorithm per edge, so the entire rasterization of a
+triangle costs \(O(\text{pixels})\) time. Anti-aliasing replaces the
+all-or-nothing test by an area-weighted coverage estimate; this is a
+numerical integration problem, not a combinatorial one, and is discussed
+in the exercises.
+\end{remark}
+
+\section{Hidden Surface Removal}
+\label{ch52-hidden-surface}
+
+After rasterization, several projected primitives may cover the same
+pixel. \textbf{Hidden-surface removal} decides which primitive is
+visible there. Two classical methods dominate: the painter's algorithm
+and the \(z\)-buffer.
+
+\begin{theorem}[Painter's algorithm]
+\label{ch52-thm-painter}
+Let \(S_1, \dots, S_m\) be opaque primitives such that whenever two
+primitives cover the same pixel, the farther one precedes the nearer one
+in the given order (that is, the \emph{depth order} is acyclic). Painting
+the primitives in that order, back to front, produces an image in which
+every pixel shows the color of the nearest primitive covering it.
+\end{theorem}
+
+\begin{proof}
+Fix a pixel \(q\) and let \(S_{i_1}, \dots, S_{i_k}\) be the primitives
+covering \(q\), listed in increasing order of depth along the viewing ray
+through \(q\). By hypothesis the painting order is a linear extension of
+the depth order, so \(S_{i_1}\) (the nearest) is painted after every
+other primitive covering \(q\). Since the primitives are opaque, each
+paint overwrites the previous color, and the final color at \(q\) is the
+color of \(S_{i_1}\), as required.
+\end{proof}
+
+The difficulty, of course, is that a global depth order need not exist:
+three mutually overlapping polygons in the plane perpendicular to the
+view direction (each overlapping the next in a cycle) admit no total
+order consistent with depth. The painter's algorithm is therefore used
+only when the scene is known to be depth-sortable, or combined with
+subdivision of the offending primitives.
+
+\begin{example}[Cyclic overlap]
+\label{ch52-ex-cyclic}
+Let \(A, B, C\) be three triangles such that \(A\) is in front of \(B\),
+\(B\) in front of \(C\), and \(C\) in front of \(A\) along the viewing
+direction (they overlap pairwise in three disjoint regions, so the three
+conditions are simultaneously satisfiable). Then the relation ``\(X\)
+must be painted before \(Y\)'' contains the cycle
+\(A \to B \to C \to A\), and no ordering satisfies
+Theorem~\ref{ch52-thm-painter}. The standard fix is to split one of the
+triangles along a line so that the cycle disappears.
+\end{example}
+
+\begin{theorem}[\(z\)-buffer correctness]
+\label{ch52-thm-zbuffer}
+Let a scene consist of primitives \(S_1, \dots, S_m\), rasterized in
+arbitrary order, where each rasterized fragment records its depth \(z\)
+and color. If the \(z\)-buffer is initialized to \(+\infty\) and a
+fragment is written only when its depth is smaller than the stored
+value, then after processing all primitives the stored color at every
+pixel is the color of the nearest primitive covering that pixel.
+\end{theorem}
+
+\begin{proof}
+Proceed by induction on the number of processed primitives. The claim is
+vacuous initially. Suppose it holds after processing \(S_1, \dots,
+S_{j-1}\), and consider a pixel \(q\). If \(S_j\) does not cover \(q\),
+nothing changes. If it does, let \(d^*\) be the depth of the stored
+fragment. The new fragment of \(S_j\) is written exactly when its depth
+is smaller than \(d^*\), which (by the induction hypothesis, \(d^*\) is
+the minimum depth among all previously processed primitives covering
+\(q\)) happens exactly when \(S_j\) is the nearest covering primitive so
+far. In both cases the stored fragment after step \(j\) is the one with
+minimum depth among \(S_1, \dots, S_j\), so the invariant is preserved.
+For \(j = m\) the stored fragment is the nearest among all primitives.
+\end{proof}
+
+The \(z\)-buffer is a memory-space/time trade: it costs \(O(1)\) work per
+fragment and works for arbitrary primitive order, which is why hardware
+rasterizers all implement it. Its geometric prerequisite is an exact,
+monotone depth function per fragment; for curved surfaces the depth is
+interpolated along the scan line, and the interpolation error is the
+subject of the robustness techniques of
+Chapter~\ref{chapter-45-robust-geometric-computation}.
+
+\section{Illumination and Shading}
+\label{ch52-shading}
+
+\begin{definition}
+Let a surface element have unit normal \(n\) and let a point light
+arrive from direction \(L\) with intensity \(I\). The
+\textbf{Lambertian} (diffuse) model sets the outgoing radiance to
+\[
+I_d = k_d\, I\, \max(0, n \cdot L),
+\]
+where \(k_d \in [0,1]\) is the \textbf{diffuse reflectivity}. The
+\textbf{Phong} model adds a specular term
+\[
+I_s = k_s\, I\, \max(0, R \cdot V)^\alpha,
+\]
+where \(R\) is the reflection of \(L\) about \(n\), \(V\) the view
+direction, and \(\alpha\) the \textbf{shininess}.
+\end{definition}
+
+\begin{theorem}[Lambert's cosine law]
+\label{ch52-thm-lambert}
+Consider a collimated beam of irradiance \(E_0\) incident on a planar
+surface. The irradiance \(E\) received by a surface patch whose normal
+makes angle \(\theta\) with the beam direction is
+\[
+E = E_0 \cos \theta .
+\]
+\end{theorem}
+
+\begin{proof}
+A beam of cross-sectional area \(A\) carries flux \(\Phi = E_0 A\).
+Striking the surface at angle \(\theta\), the beam covers an area
+\(A / \cos\theta\) of the patch (the projection of the patch onto the
+beam's cross-section has area \(A\)). The irradiance, flux per unit
+surface area, is therefore
+\[
+E = \frac{\Phi}{A/\cos\theta} = \frac{E_0 A}{A/\cos\theta}
+= E_0 \cos\theta .
+\]
+\end{proof}
+
+\begin{remark}
+The cosine law is the physical content of the diffuse term above: the
+Lambertian model is exact for perfectly diffuse (Lambertian) reflectors,
+in which the reflected radiance is independent of viewing angle. It also
+explains the \emph{seasonal} variation of daylight and is the reason
+shading computations cost one dot product per light. The Phong specular
+term is a heuristic approximation to physically based reflectance and is
+gradually being replaced by microfacet models, but its geometric form
+remains the standard in real-time systems.
+\end{remark}
+
+When a triangle is projected and rasterized, the vertex normals are
+interpolated across the pixel grid and the shading model is evaluated
+per pixel (\textbf{Phong shading}), or the colors at the vertices are
+computed first and then linearly interpolated across the triangle
+(\textbf{Gouraud shading}). Gouraud shading is cheaper but exhibits
+Mach bands at shared edges; both are linear interpolation problems on
+the barycentric coordinates of the pixel, exactly the machinery of
+Chapter~\ref{chapter-29-triangulations-mesh-generation}.
+
+\section{Ray Tracing}
+\label{ch52-ray-tracing}
+
+Rasterization answers ``what is visible at each pixel'' by projecting;
+ray tracing answers the same question by shooting rays. A ray is a
+parameterized line
+\[
+r(t) = o + t d, \qquad t \ge 0 ,
+\]
+with origin \(o\) (the eye or a surface point) and direction \(d\). The
+image plane is sampled at pixel centers, a primary ray is cast through
+each, and at every surface hit a secondary ray is reflected or
+refracted. The correctness of the intersection tests is elementary.
+
+\begin{theorem}[Ray--sphere intersection]
+\label{ch52-thm-raysphere}
+Let a ray \(r(t) = o + td\) meet a sphere with center \(c\) and radius
+\(\rho\). Write \(\Delta = (d \cdot (o-c))^2 - (\|d\|^2
+\|o-c\|^2 - \rho^2)\). The ray meets the sphere if and only if
+\(\Delta \ge 0\), and the first intersection is at
+\[
+t_* = \frac{-d \cdot (o-c) - \sqrt{\Delta}}{\|d\|^2}
+\]
+when this value is nonnegative.
+\end{theorem}
+
+\begin{proof}
+A point \(r(t)\) lies on the sphere exactly when
+\(\|o - c + td\|^2 = \rho^2\), i.e.\
+\[
+\|d\|^2 t^2 + 2\, d \cdot (o-c)\, t + \|o-c\|^2 - \rho^2 = 0 .
+\]
+This quadratic has discriminant \(4\Delta\), so it has real roots iff
+\(\Delta \ge 0\). The roots are the two solutions; the ray (which
+excludes \(t < 0\)) is hit first at the smaller nonnegative root,
+which is the formula for \(t_*\).
+\end{proof}
+
+\begin{theorem}[Slab method for boxes]
+\label{ch52-thm-raybox}
+Let \(B = \prod_{i=1}^3 [\ell_i, u_i]\) be an axis-aligned box. A ray
+\(r(t) = o + td\) with \(d_i \neq 0\) meets \(B\) if and only if, for the
+three coordinate slabs,
+\[
+\max_i t_{\min}^{(i)} \le \min_i t_{\max}^{(i)},
+\qquad
+t_{\min}^{(i)} = \min\left(\frac{\ell_i - o_i}{d_i},
+\frac{u_i - o_i}{d_i}\right),
+\qquad
+t_{\max}^{(i)} = \max\left(\frac{\ell_i - o_i}{d_i},
+\frac{u_i - o_i}{d_i}\right),
+\]
+and the resulting interval contains some \(t \ge 0\).
+\end{theorem}
+
+\begin{proof}
+The point \(r(t)\) lies in \(B\) iff it lies in every slab \([\ell_i,
+u_i]\) in each coordinate, which holds iff \(t \in
+[t_{\min}^{(i)}, t_{\max}^{(i)}]\) for each \(i\). A value \(t\) with all
+three properties exists iff the three intervals have nonempty
+intersection, i.e.\ iff \(\max_i t_{\min}^{(i)} \le \min_i t_{\max}^{(i)}\). The
+additional condition that the intersection meets \([0,\infty)\) is
+exactly the claim.
+\end{proof}
+
+Naive ray tracing is quadratic in the number of primitives. Acceleration
+structures---bounding volume hierarchies, uniform grids, and binary space
+partitions (BSP trees)---organize the scene so that the ray visits only
+cells it crosses. The \textbf{BSP tree} of a scene is a recursive
+subdivision by hyperplanes; ray traversal of a BSP tree is exactly the
+point-location problem of Chapter~\ref{chapter-38-point-location}, and
+its construction from arrangements is treated in
+Chapter~\ref{chapter-28-arrangements}.
+
+\begin{remark}
+The workhorse ray--surface test of polygon meshes is the
+\textbf{M\"oller--Trumbore algorithm} for ray--triangle intersection:
+writing the triangle vertices as \(v_0, v_1, v_2\) and the ray as
+\(r(t) = o + td\), the barycentric solution
+\[
+t = \frac{(e_2 \times t_1) \cdot e_1}{(e_1 \times d) \cdot e_2}, \qquad
+e_1 = v_1 - v_0,\; e_2 = v_2 - v_0
+\]
+(and the analogous formulas for the barycentric coordinates \(u, v\)
+of the hit) evaluates in a constant number of cross and dot products and
+is the kernel of every production BVH. It is the specialization of the
+slab argument of Theorem~\ref{ch52-thm-raybox} to the two-dimensional
+affine hull of a triangle.
+\end{remark}
+
+\begin{remark}
+The rendering equation of Kajiya formalizes global illumination: the
+radiance leaving a point is the sum of emitted radiance and the
+reflected radiance from all directions, an integral equation. Ray
+tracing with recursive secondary rays is a Monte Carlo estimator of its
+solution, and \emph{radiosity} methods solve a discretized version over
+a mesh. Both are outside the purely combinatorial core of this chapter,
+but both reduce ultimately to the ray--surface intersection tests above.
+\end{remark}
+
+\section{Collision Detection and Mesh Processing}
+\label{ch52-collision}
+
+\begin{definition}
+Two convex bodies \(A, B \subset \mathbb{R}^d\) are separated by a
+hyperplane \(H\) if they lie in opposite closed halfspaces bounded by
+\(H\). A \textbf{separating axis} is a unit vector \(u\) such that the
+orthogonal projections of \(A\) and \(B\) onto the line \(\mathbb{R}u\)
+are disjoint intervals.
+\end{definition}
+
+\begin{theorem}[Separating axis theorem]
+\label{ch52-thm-sat}
+Two disjoint convex polygons \(A, B\) in the plane admit a separating
+axis that is normal to an edge of one of the polygons. Hence \(A\) and
+\(B\) are disjoint if and only if for some edge of \(A\) or \(B\) the
+projections onto the edge normal are disjoint.
+\end{theorem}
+
+\begin{proof}
+If the projections onto every axis overlap, in particular those onto the
+normals of all edges of both polygons overlap; this will contradict
+disjointness. Conversely, suppose \(A\) and \(B\) are disjoint. By the
+strict separation theorem for convex sets there is a line \(L\)
+separating them. Translate \(L\) toward \(A\) until it first touches
+\(A\); the touching point is either a vertex or lies on an edge of \(A\).
+If it is a vertex \(v\), rotate \(L\) slightly about \(v\) until it
+touches \(A\) along one of the two edges incident to \(v\). In either
+case \(L\) supports \(A\) along an edge \(e\) whose interior does not
+meet \(B\). The normal \(u\) to \(e\) then separates the projections:
+the projection of \(A\) lies on one side of the value attained along
+\(e\), while the projection of \(B\), which lies strictly beyond \(L\),
+is disjoint from it. If instead the translation first touches \(B\), the
+symmetric argument gives an edge normal of \(B\).
+\end{proof}
+
+This is the theorem implemented in every physics engine for convex
+polygon (and polyhedron) overlap tests: one checks the \(O(n+m)\) edge
+normals and stops at the first separating axis. The
+three-dimensional analogue is identical with the edge normals replaced
+by the face normals of both bodies and the cross products of edge pairs
+(the \emph{edge--edge} separating axes).
+
+\begin{remark}[Mesh processing]
+Beyond rendering, graphics workloads include \textbf{mesh
+simplification} (reducing the triangle count of a mesh while
+preserving its shape, classically by iteratively contracting the
+vertex pair of smallest \emph{quadric error}), \textbf{remeshing} and
+\textbf{subdivision}, and \textbf{parameterization} (flattening a mesh
+to the plane). These are optimization problems on the mesh
+combinatorics of Chapter~\ref{chapter-29-triangulations-mesh-generation}
+and on the spline bases of Chapter~\ref{chapter-56-splines-modeling};
+we mention them only to fix vocabulary.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch52-c23-implementation}
+
+The following code implements a minimal ray tracer in the spirit of this
+chapter: a camera, ray--sphere and ray--plane intersections, a
+Lambertian shading model, and output of the image in PPM format. It uses
+the hypothetical \texttt{geom} headers introduced at the start of Part
+VII.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/vector>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <print>
+#include <vector>
+
+namespace geom::gfx {
+
+struct color {
+    double r, g, b;
+};
+
+struct material {
+    color diffuse;
+    double kd;   // diffuse reflectivity in [0,1]
+};
+
+struct sphere {
+    geom::point<double, 3> c;
+    double radius;
+    material mat;
+};
+
+struct plane {
+    geom::point<double, 3> p;
+    geom::vector<double, 3> n;
+    material mat;
+};
+
+struct ray {
+    geom::point<double, 3> o;
+    geom::vector<double, 3> d;
+};
+
+// First hit of the ray with a sphere, if any.
+bool hit(const sphere& s, const ray& r, double& t) {
+    geom::vector<double, 3> oc = r.o - s.c;
+    double a  = r.d.dot(r.d);
+    double b  = 2.0 * oc.dot(r.d);
+    double c  = oc.dot(oc) - s.radius * s.radius;
+    double disc = b * b - 4.0 * a * c;
+    if (disc < 0.0) return false;
+    double sq = std::sqrt(disc);
+    double t1 = (-b - sq) / (2.0 * a);
+    double t2 = (-b + sq) / (2.0 * a);
+    if (t1 > 1e-6) { t = t1; return true; }
+    if (t2 > 1e-6) { t = t2; return true; }
+    return false;
+}
+
+// First hit of the ray with a plane, if any.
+bool hit(const plane& pl, const ray& r, double& t) {
+    double denom = r.d.dot(pl.n);
+    if (std::abs(denom) < 1e-9) return false;
+    double num = (pl.p - r.o).dot(pl.n);
+    t = num / denom;
+    return t > 1e-6;
+}
+
+// Lambertian shade: kd * I * max(0, n dot L).
+color shade(const geom::point<double, 3>& p, const geom::point<double, 3>& light,
+            const geom::vector<double, 3>& n, const material& m) {
+    geom::vector<double, 3> L = (light - p);
+    double dist2 = L.dot(L);
+    double inv = 1.0 / std::sqrt(dist2);
+    L = L * inv;
+    double ndl = std::max(0.0, n.dot(L));
+    return { m.kd * ndl * m.diffuse.r,
+             m.kd * ndl * m.diffuse.g,
+             m.kd * ndl * m.diffuse.b };
+}
+
+struct scene {
+    std::vector<sphere> spheres;
+    std::vector<plane> planes;
+    geom::point<double, 3> light;
+
+    // Return false if nothing hit; otherwise shade the nearest surface.
+    bool trace(const ray& r, color& out) const {
+        double best = 1e30;
+        const material* m = nullptr;
+        geom::vector<double, 3> n;
+        geom::point<double, 3> hp;
+        for (const auto& s : spheres) {
+            double t;
+            if (hit(s, r, t) && t < best) {
+                best = t; m = &s.mat;
+                hp = r.o + r.d * t;
+                n = (hp - s.c) * (1.0 / s.radius);
+            }
+        }
+        for (const auto& pl : planes) {
+            double t;
+            if (hit(pl, r, t) && t < best) {
+                best = t; m = &pl.mat;
+                hp = r.o + r.d * t;
+                n = pl.n;
+            }
+        }
+        if (!m) return false;
+        out = shade(hp, light, n, *m);
+        return true;
+    }
+};
+
+void render(const scene& s, int w, int h) {
+    std::println("P3\n{} {}\n255", w, h);
+    double aspect = static_cast<double>(w) / static_cast<double>(h);
+    for (int j = h - 1; j >= 0; --j) {
+        for (int i = 0; i < w; ++i) {
+            double u = (2.0 * (i + 0.5) / w - 1.0) * aspect;
+            double v = 1.0 - 2.0 * (j + 0.5) / h;
+            ray r{ {0.0, 0.0, 0.0}, {u, v, -1.0} };
+            color c{0.02, 0.02, 0.05};
+            color hitc;
+            if (s.trace(r, hitc)) c = hitc;
+            int R = static_cast<int>(c.r * 255.0);
+            int G = static_cast<int>(c.g * 255.0);
+            int B = static_cast<int>(c.b * 255.0);
+            std::println("{} {} {}", std::min(R, 255), std::min(G, 255), std::min(B, 255));
+        }
+    }
+}
+
+} // namespace geom::gfx
+
+int main() {
+    using geom::point;
+    using geom::vector;
+    namespace g = geom::gfx;
+
+    g::scene s;
+    s.light = point<double, 3>{5.0, 5.0, 3.0};
+    s.spheres.push_back({ point<double, 3>{0.0, 0.0, -4.0}, 1.0,
+                          { {0.9, 0.2, 0.2}, 0.8 } });
+    s.spheres.push_back({ point<double, 3>{1.6, -0.9, -5.0}, 0.8,
+                          { {0.2, 0.8, 0.3}, 0.8 } });
+    s.planes.push_back({ point<double, 3>{0.0, -1.5, 0.0},
+                         vector<double, 3>{0.0, 1.0, 0.0},
+                         { {0.7, 0.7, 0.7}, 0.6 } });
+
+    g::render(s, 512, 512);
+}
+\end{lstlisting}
+
+\begin{remark}
+The code above is illustrative. Production ray tracers replace the
+linear scan of the \texttt{trace} member with a bounding volume
+hierarchy, use packet traversal on SIMD hardware, and perform exact
+intersection and robust orientation tests as in
+Chapter~\ref{chapter-45-robust-geometric-computation}; the
+\texttt{geom::gfx} namespace merely exposes the geometric core.
+\end{remark}
+
+\section{Applications}
+\label{ch52-applications}
+
+\begin{itemize}
+\item \textbf{Real-time rendering}: the GPU rasterization pipeline
+implements the viewport transform, clipping, scan conversion, and the
+\(z\)-buffer of this chapter in hardware, at billions of fragments per
+second.
+\item \textbf{Computer-aided design}: CAD systems render NURBS models
+(Chapter~\ref{chapter-56-splines-modeling}) by tessellating patches and
+then applying the same projection and hidden-surface pipeline.
+\item \textbf{Scientific visualization}: volume rendering, isosurface
+extraction (marching cubes), and streamline tracing all reduce to the
+intersection and point-location primitives of this chapter.
+\item \textbf{Computer animation}: deformation of meshes, skinning, and
+motion blur reuse the transformation machinery of
+Section~\ref{ch52-transforms} and the interpolation methods of
+Chapter~\ref{chapter-53-modeling-motion}.
+\item \textbf{Virtual and augmented reality}: head-tracked perspective
+projection and stereo rendering are two more instances of the pinhole
+model, with the camera parameters updated per frame.
+\item \textbf{Geographic information systems}: terrain rendering and
+map overlay use the same clipping, triangulation, and texturing
+algorithms; see Chapter~\ref{chapter-59-gis}.
+\end{itemize}
+
+\section{Exercises}
+\label{ch52-exercises}
+
+\begin{enumerate}
+\item Prove that a projective transformation of \(\mathbb{R}\mathrm{P}^d\)
+is determined by its values on \(d+2\) points in general position.
+\item Show that the perspective projection of a plane in \(\mathbb{R}^3\)
+onto the image plane is either the whole image plane, a half-plane, or a
+line, depending on the relative position of the plane and the center of
+projection.
+\item Give the precise conditions on \(\Delta y, \Delta x\) under which
+the midpoint algorithm of Theorem~\ref{ch52-thm-bresenham} reduces to
+the horizontal-only rule, and prove that the invariant
+\(-1 < e \le 1\) holds inductively.
+\item Let \(P\) be a simple polygon with \(n\) edges. Prove that the
+even--odd rule can be evaluated at \(m\) query points in \(O((n+m)\log
+n)\) time after \(O(n\log n)\) preprocessing by building a trapezoidal
+map (see Chapter~\ref{chapter-38-point-location}).
+\item Construct three convex polygons with pairwise overlapping
+projections that form a depth cycle, and show that splitting any one of
+them along a suitable chord removes the cycle
+(Example~\ref{ch52-ex-cyclic}).
+\item Prove the induction invariant of Theorem~\ref{ch52-thm-zbuffer}
+for partially transparent primitives by storing an alpha-weighted
+average instead of a replacement color.
+\item Derive the root formula of Theorem~\ref{ch52-thm-raysphere} for a
+ray with non-unit direction and show that it agrees with the formula in
+the statement when \(\|d\| = 1\).
+\item Prove the analogue of the slab method
+(Theorem~\ref{ch52-thm-raybox}) for a triangle in the plane: a ray meets
+the triangle iff it meets each of its three edge slabs in a common
+interval.
+\item (Project) Extend the program of Section~\ref{ch52-c23-implementation}
+with Phong specular highlights and a floor plane, and verify that the
+reflection vector \(R = 2(n\cdot L)n - L\) produces the classical
+specular lobe.
+\item (Project) Implement a uniform grid over the scene and traverse it
+using the slab method; measure the speedup over linear scan for a scene
+of \(10^4\) spheres.
+\end{enumerate}
+
+\section{References}
+\label{ch52-references}
+
+\begin{enumerate}
+\item Foley, J. D., van Dam, A., Feiner, S. K., Hughes, J. F.
+\emph{Computer Graphics: Principles and Practice}. 2nd ed., Addison-Wesley,
+1990.
+\item Shirley, P., Marschner, S. \emph{Fundamentals of Computer Graphics}.
+4th ed., A K Peters/CRC Press, 2016.
+\item Akenine-M\"oller, T., Haines, E., Hoffman, N.
+\emph{Real-Time Rendering}. 4th ed., CRC Press, 2018.
+\item Glassner, A. S. (ed.). \emph{An Introduction to Ray Tracing}.
+Academic Press, 1989.
+\item Whitted, T. ``An improved illumination model for shaded display.''
+\emph{Comm. ACM} 23 (1980): 343--349.
+\item Phong, B. T. ``Illumination for computer generated pictures.''
+\emph{Comm. ACM} 18 (1975): 311--317.
+\item Bresenham, J. E. ``Algorithm for computer control of a digital
+plotter.'' \emph{IBM Systems Journal} 4 (1965): 25--30.
+\item Catmull, E. ``A subdivision algorithm for computer display of
+curved surfaces.'' PhD thesis, University of Utah, 1974.
+\item Warnock, J. E. ``A hidden-surface algorithm for computer generated
+halftone pictures.'' PhD thesis, University of Utah, 1969.
+\item Porter, T., Duff, T. ``Compositing digital images.''
+\emph{Computer Graphics} 18 (1984): 253--259.
+\item Kajiya, J. T. ``The rendering equation.'' \emph{Computer Graphics}
+20 (1986): 143--150.
+\item de Berg, M., Cheong, O., van Kreveld, M., Overmars, M.
+\emph{Computational Geometry: Algorithms and Applications}. 3rd ed.,
+Springer, 2008.
+\end{enumerate}

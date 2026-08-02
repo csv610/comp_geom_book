@@ -1,0 +1,657 @@
+\chapter{Stochastic Geometry}
+\label{chapter-12-stochastic-geometry}
+
+\section{Introduction}
+\label{ch12-introduction}
+
+Stochastic geometry studies the geometric structures that arise from
+random point configurations: Poisson point processes, random geometric
+graphs, random convex hulls, random tessellations, and the Boolean
+model. It is the mathematical engine behind spatial statistics, the
+theory of wireless and sensor networks, and the probabilistic analysis
+of geometric algorithms, and it supplies the natural probabilistic
+answers to the ``typical case'' questions that discrete geometry
+cannot answer deterministically.
+
+The objects of study are all defined from a single source of
+randomness: a \textbf{Poisson point process}. Its defining property, the
+independence of counts in disjoint regions, makes it simultaneously
+tractable and universal, in the sense that conditioning on the number
+of points recovers the uniform point process on a bounded domain.
+Three classical themes organize the chapter:
+
+\begin{enumerate}
+\item \textbf{The point process itself}: Campbell's theorem and the
+Slivnyak--Mecke formula, the two integration formulas that turn
+expectations over the process into ordinary integrals.
+\item \textbf{Graphs and hulls built from the process}: the random
+geometric graph, whose connectivity threshold is governed by isolated
+vertices, and the random convex hull, whose size depends on the
+smoothness of the underlying body (R\'enyi--Sulanke theory).
+\item \textbf{Coverage and percolation}: the Boolean model and its
+phase transition, and the coverage radius at which random disks
+cover a domain.
+\end{enumerate}
+
+Throughout, we work in the plane unless stated otherwise, and we
+follow the notation of Kingman's \emph{Poisson Processes} and Penrose's
+\emph{Random Geometric Graphs}.
+
+\section{The Poisson Point Process}
+\label{ch12-poisson-point-process}
+
+\begin{definition}
+Let \(\mu\) be a locally finite measure on a Polish space \(E\). A
+\textbf{Poisson point process} with intensity measure \(\mu\) is a
+random countable set \(X \subset E\) such that for every bounded
+measurable \(A \subseteq E\), the count \(N(A) = |X \cap A|\) has the
+Poisson distribution with parameter \(\mu(A)\), and such that the
+counts \(N(A_1),\dots,N(A_k)\) are independent for disjoint bounded
+sets \(A_1,\dots,A_k\). When \(\mu = \lambda \cdot \operatorname{vol}\) on
+\(\mathbb{R}^d\), the constant \(\lambda\) is the \textbf{intensity}.
+\end{definition}
+
+The independence property is the definitional force of the process:
+what happens in one region of space has no influence whatsoever on
+what happens in a disjoint region. This memorylessness is what makes
+the process analytically tractable, and it is the reason so many
+large-data phenomena are well modeled by it.
+
+\begin{proposition}[Thinning]
+\label{ch12-prop-thinning}
+Let \(X\) be a Poisson process with intensity measure \(\mu\) on
+\(E\), and let each point be \emph{thinned} independently: a point is
+kept with probability \(p(x)\) and deleted with probability
+\(1-p(x)\). The kept points form a Poisson process with intensity
+measure \(p(x)\, d\mu(x)\), independent of the deleted points.
+\end{proposition}
+
+\begin{proof}
+It suffices to check the defining property on disjoint sets. For a
+bounded set \(A\), the number of kept points in \(A\) is a binomial
+thinning of a Poisson count; the generating function of a Poisson
+variable with mean \(\mu(A)\) thinned with success probability \(p\) is
+\[
+\mathbb{E}\bigl[s^{N_p(A)}\bigr]
+= \exp\bigl( (sp - 1 + p)\,\mu(A) \bigr)
+= \exp\bigl( (s-1)\, p \mu(A) \bigr) ,
+\]
+which is the generating function of a Poisson variable with mean
+\(p \mu(A)\). Independence for disjoint sets follows from the
+independence of the unthinned counts and the independence of the
+thinning decisions.
+\end{proof}
+
+\begin{theorem}[Campbell's theorem]
+\label{ch12-thm-campbell}
+Let \(X\) be a Poisson process on \(E\) with intensity measure
+\(\mu\), and let \(f : E \to \mathbb{R}_{\ge 0}\) be measurable. Then
+\[
+\mathbb{E}\Bigl[ \sum_{x \in X} f(x) \Bigr] = \int_E f(x)\, d\mu(x) .
+\]
+\end{theorem}
+
+\begin{proof}
+For an indicator function \(f = \mathbf{1}_A\), the statement reads
+\(\mathbb{E}[N(A)] = \mu(A)\), which holds since \(N(A) \sim
+\operatorname{Poisson}(\mu(A))\). By linearity it holds for every
+nonnegative simple function. Given a general measurable \(f \ge 0\),
+approximate it from below by simple functions \(f_m \nearrow f\); the
+monotone convergence theorem applied on both sides of the identity
+gives the result.
+\end{proof}
+
+\begin{theorem}[Slivnyak--Mecke formula]
+\label{ch12-thm-slivnyak}
+Let \(X\) be a Poisson process on \(E\) with intensity measure \(\mu\)
+and let \(h : E \times \mathcal{N} \to \mathbb{R}_{\ge 0}\) be
+measurable, where \(\mathcal{N}\) is the space of locally finite
+configurations. Then
+\[
+\mathbb{E}\Bigl[ \sum_{x \in X} h(x, X \setminus \{x\}) \Bigr]
+= \int_E \mathbb{E}\bigl[ h(x, X) \bigr]\, d\mu(x) .
+\]
+\end{theorem}
+
+\begin{proof}
+(Sketch.) By Campbell's theorem applied conditionally, one reduces to
+the statement for \(h\) of product form \(h(x, \xi) =
+\mathbf{1}_A(x) \prod_{i=1}^m \mathbf{1}_{B_i}(\xi \cap B_i)\)
+restricted to a finite domain; the result follows from the explicit
+Poisson factorial moment measures. The general case follows by
+measurable approximation. The formula is the "Palm calculus" of the
+process: it says that the distribution of the process \emph{seen from a
+typical point} is the process with one extra point added.
+\end{proof}
+
+\begin{example}
+\label{ch12-ex-palm}
+Take \(E = \mathbb{R}^2\), \(\mu = \lambda \cdot \operatorname{vol}\),
+and \(h(x, \xi) = \mathbf{1}\{\text{nearest neighbor of } x \text{ in }
+\xi \text{ is at distance } \le r\}\). The Slivnyak--Mecke formula
+yields the \emph{void probability}: the distribution of the distance
+from a typical point to its nearest neighbor is
+\[
+\mathbb{P}(d_{\mathrm{NN}} > r) = e^{-\lambda \pi r^2} ,
+\]
+because the nearest-neighbor distance exceeds \(r\) iff the ball of
+radius \(r\) about the point is empty of other points, an event of
+probability \(e^{-\lambda \pi r^2}\).
+\end{example}
+
+\section{Random Geometric Graphs}
+\label{ch12-random-geometric-graphs}
+
+The \textbf{random geometric graph} \(G(X_n, r)\) is built from \(n\)
+points \(X_n\) (uniform in a domain, or a Poisson process of intensity
+\(\lambda = n\) restricted to the domain) by joining pairs at distance
+at most \(r\). The model was introduced by Gilbert in 1961 to model
+radio communication networks, and its connectivity threshold is now
+understood precisely.
+
+\begin{theorem}[Connectivity threshold; Penrose, Gupta--Kumar]
+\label{ch12-thm-connectivity}
+Let \(X_n\) be \(n\) independent uniform points in the unit square
+\([0,1]^2\), and let \(G(X_n, r_n)\) be the random geometric graph with
+radius \(r_n\). If
+\[
+n \pi r_n^2 = \log n + \omega(n)
+\]
+for some function \(\omega(n) \to \infty\), then
+\(\mathbb{P}(G \text{ is connected}) \to 1\); if
+\(n \pi r_n^2 = \log n - \omega(n)\) with \(\omega(n) \to \infty\),
+then \(\mathbb{P}(G \text{ is connected}) \to 0\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The key observation is that, at this radius scale, the graph
+is connected if and only if it has no \emph{isolated vertex}. The
+expected number of isolated vertices is, by the void probability of
+Example~\ref{ch12-ex-palm} and the near-uniformity of the square,
+\[
+\mathbb{E}[I] \approx n\, e^{-n \pi r^2} ,
+\]
+which tends to \(0\) when \(n \pi r^2 = \log n + \omega(n)\) and to
+infinity when \(n \pi r^2 = \log n - \omega(n)\). A second-moment
+computation shows \(I\) concentrates around its mean, so the number of
+isolated vertices is \(0\) with high probability in the first regime
+and at least \(1\) with high probability in the second.
+
+It remains to show that isolated vertices are the \emph{only} barrier
+to connectivity, i.e.\ that the absence of isolated vertices forces
+connectivity. This is the substantial part, due to Penrose: at the
+radius scale \(r = \Theta(\sqrt{\log n / n})\), the graph contains a
+giant connected component of size \(n - o(n)\), and any vertex outside
+the giant component would have to be isolated. The proof combines the
+\emph{component-count} martingale argument with the fact that small
+components are exponentially unlikely. For the exact constants near
+the threshold, the percolation-theoretic machinery of Penrose's book
+is required.
+\end{proof}
+
+\begin{corollary}
+\label{ch12-cor-gilbert-threshold}
+The critical radius for connectivity of \(n\) random points in the unit
+square satisfies
+\[
+r_n \sim \sqrt{\frac{\log n}{\pi n}} .
+\]
+In particular, connectivity of the random geometric graph is governed
+by the same quantity as the longest nearest-neighbor edge.
+\end{corollary}
+
+\begin{proof}
+By Theorem~\ref{ch12-thm-connectivity}, the threshold radius \(r_n\)
+satisfies \(n \pi r_n^2 = \log n + o(\log n)\), which rearranges to the
+stated asymptotic. The claim about the longest nearest-neighbor edge
+follows from the void-probability computation of
+Example~\ref{ch12-ex-palm}: the maximum over the points of the
+nearest-neighbor distance is about
+\(\sqrt{\log n / (\pi n)}\).
+\end{proof}
+
+\begin{example}
+\label{ch12-ex-connectivity-sim}
+For \(n = 10^6\) points in the unit square, the connectivity threshold
+radius is \(r \approx \sqrt{\log(10^6)/(\pi \cdot 10^6)} \approx 2.1
+\cdot 10^{-3}\). Below this radius, the graph is a forest of tiny
+components; above it, a single giant connected component appears
+abruptly, in agreement with the double-jump phenomenon for the largest
+component size.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.3]
+\draw[thick] (0,0) rectangle (5,3);
+\foreach \x/\y in {0.8/2.2,1.4/1.2,2.0/2.5,2.4/0.6,3.0/1.8,3.4/0.3,4.1/2.1,4.4/1.1,1.9/1.9,2.8/1.0}
+  \filldraw[black] (\x,\y) circle (1.5pt);
+\draw[thick] (0.8,2.2)--(1.4,1.2) (1.4,1.2)--(2.4,0.6) (1.4,1.2)--(3.0,1.8)
+  (2.0,2.5)--(1.9,1.9) (1.9,1.9)--(0.8,2.2) (1.9,1.9)--(2.4,0.6)
+  (3.0,1.8)--(2.8,1.0) (3.4,0.3)--(2.4,0.6) (3.0,1.8)--(2.4,0.6)
+  (4.1,2.1)--(3.0,1.8) (4.1,2.1)--(4.4,1.1) (2.8,1.0)--(1.9,1.9);
+\node[font=\scriptsize] at (2.5,3.15) {isolated vertex};
+\filldraw[red] (4.4,1.1) circle (2.5pt);
+\end{tikzpicture}
+\caption{A realization of the random geometric graph just below the
+connectivity threshold: most vertices lie in one giant component, and
+the single isolated vertex (red) is the only obstacle to connectivity,
+in agreement with the proof of Theorem~\ref{ch12-thm-connectivity}.}
+\label{ch12-fig-rgg}
+\end{figure}
+
+\begin{remark}
+The connectivity threshold of Theorem~\ref{ch12-thm-connectivity} is
+only the simplest of a family of results about random geometric graphs.
+The \emph{coverage} threshold (when the disks cover the square), the
+Hamiltonian-cycle threshold (when the graph contains a Hamilton
+cycle), and the threshold for the graph to be rigid are all governed by
+similar extreme-value phenomena; see the exercises.
+\end{remark}
+
+\section{Random Convex Hulls}
+\label{ch12-random-convex-hulls}
+
+The convex hull of a random point set is the archetypal ``typical'' 
+geometric object. Its size depends dramatically on the smoothness of
+the body from which the points are drawn, a phenomenon discovered by
+R\'enyi and Sulanke in 1963.
+
+\begin{theorem}[R\'enyi--Sulanke]
+\label{ch12-thm-renyi-sulanke}
+Let \(P_n\) be \(n\) independent uniform points in a convex body
+\(K \subset \mathbb{R}^2\), and let \(V(P_n)\) be the number of vertices
+of \(\operatorname{conv}(P_n)\).
+\begin{enumerate}
+\item If \(K\) is a convex polygon, then
+\[
+\mathbb{E}[V(P_n)] = \frac{2}{3}\, c(K)\, \log n + O(1),
+\]
+where \(c(K) > 0\) is a constant depending only on the angles of
+\(K\). In particular \(\mathbb{E}[V(P_n)] = \Theta(\log n)\).
+\item If \(K\) has a \(C^2\)-smooth boundary with positive curvature,
+then
+\[
+\mathbb{E}[V(P_n)] = \Theta(n^{1/3}) ,
+\]
+and the constant factor depends only on the affine perimeter of
+\(K\).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(Sketch.) For a polygon, the boundary of \(K\) is a union of straight
+edges, and a point \(p \in P_n\) is a hull vertex only if it is
+\emph{visible from outside} along a strip of width comparable to the
+distance to its neighbors on the hull. Near a vertex \(v\) of \(K\)
+with interior angle \(\alpha_v\), the region from which a hull vertex
+can ``claim'' the corner is a wedge of angle \(\pi - \alpha_v\), and the
+probability that no point of \(P_n\) lies on the far side of a
+candidate is a geometric probability proportional to
+\(\cot(\alpha_v/2)\). Summing the resulting extreme-value
+contributions over the vertices of \(K\) yields the leading term
+\(\frac{2}{3} c(K) \log n\) with
+\[
+c(K) = \sum_{v \in K} \text{(contribution of } v\text{)},
+\]
+each contribution being expressible in terms of \(\cot(\alpha_v/2)\).
+The \(\frac{2}{3}\) factor is obtained from the tail integration over
+the two-dimensional geometry of the corner; the computation is the
+core of the R\'enyi--Sulanke paper.
+
+For a smooth body, the hull vertices are not concentrated near finitely
+many corners but are spread along the entire boundary, and the typical
+hull vertex subtends an arc of length \(\Theta(n^{-1/3})\): the
+corresponding cap has width \(n^{-2/3}\) and contains about \(n^{1/3}\)
+points, so the expected number of vertices is \(\Theta(n^{1/3})\). The
+constant is controlled by the affine perimeter, which is the
+scale-invariant geometric quantity arising from the asymptotic
+counting of caps.
+\end{proof}
+
+\begin{example}
+\label{ch12-ex-renyi-sim}
+For \(n = 10^4\) uniform points in a square, the expected number of
+hull vertices is about \(8.4\), and for a disk it is about \(25\).
+The contrast is visible in practice: hulls of random points in a
+polygon are sparse, while hulls of random points in a disk look
+"round'' with many vertices.
+\end{example}
+
+\begin{remark}
+The R\'enyi--Sulanke result is the two-dimensional case of a large
+theory. In \(\mathbb{R}^d\), for a smooth convex body the expected
+number of hull vertices of \(n\) uniform points is \(\Theta(n^{(d-1)/(d+1)})\),
+and for a polytope it is \(\Theta((\log n)^{d-1})\). The theory extends
+to points with arbitrary distributions (via the notion of
+\emph{contact set}) and to Poisson point processes, where the Poisson
+version follows from the uniform version by a standard coupling.
+\end{remark}
+
+\section{Coverage and the Boolean Model}
+\label{ch12-boolean-model}
+
+The \textbf{Boolean model} is the union of random disks placed at the
+points of a Poisson process; it models the coverage region of a
+wireless network and the occupied sites of a continuum percolation
+process.
+
+\begin{definition}
+Let \(X\) be a Poisson process of intensity \(\lambda\) on
+\(\mathbb{R}^2\), and fix \(r > 0\). The \textbf{Boolean model} with
+parameters \((\lambda, r)\) is the random set
+\[
+Z_r = \bigcup_{x \in X} B(x, r) ,
+\]
+the union of disks of radius \(r\) centered at the points of \(X\).
+\end{definition}
+
+\begin{theorem}[Phase transition for the Boolean model]
+\label{ch12-thm-percolation}
+There exists a critical value \(\lambda_c = \lambda_c(r)\) such that the
+Boolean model contains an unbounded connected component with
+probability \(1\) if \(\lambda > \lambda_c\), and no unbounded component
+with probability \(1\) if \(\lambda < \lambda_c\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The key monotonicity is that the occupied set \(Z_r\)
+increases with \(\lambda\), so the probability \(\theta(\lambda)\) that
+the component of the origin is unbounded is nondecreasing in
+\(\lambda\). For \(\lambda\) very small, a coupling with a sparse
+lattice shows \(\theta(\lambda) = 0\), since the expected number of
+"contact pairs'' is small and a branching-process bound on the
+cluster size is subcritical. For \(\lambda\) large, a discretization
+argument compares the Boolean model with a site percolation model on a
+lattice with very small percolation probability \(p_c < 1\), showing
+\(\theta(\lambda) > 0\). By Kolmogorov's zero-one law, the event that
+some unbounded component exists has probability \(0\) or \(1\), and the
+monotonicity in \(\lambda\) yields the sharp threshold at
+\[
+\lambda_c = \inf\{ \lambda : \theta(\lambda) > 0 \}.
+\]
+The proof that the threshold is finite and positive is due to Meester
+and Roy and to the classical theory of continuum percolation.
+\end{proof}
+
+\begin{theorem}[Coverage threshold of the unit square]
+\label{ch12-thm-coverage}
+Let \(X_n\) be \(n\) independent uniform points in the unit square, and
+let \(R_n\) be the smallest radius \(r\) such that the disks
+\(B(x_i, r)\) cover the square. Then
+\[
+\mathbb{P}\Bigl( \frac{n \pi R_n^2}{2 \log n} \to 1 \Bigr) = 1 .
+\]
+That is, the coverage radius satisfies
+\(n \pi R_n^2 = 2 \log n + o(\log n)\) almost surely.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The lower bound follows from the largest empty disk: if
+\(n \pi r^2 = (2 - \varepsilon) \log n\), then the expected number of
+uncovered points of a fine grid of scale \(\varepsilon/2\) is of order
+\(n^{\varepsilon/2} \to \infty\), and second-moment estimates show the
+grid is not covered; a geometric argument then shows a whole empty disk
+survives. For the upper bound, the dominant obstruction to coverage is
+the \emph{corners}: a corner is covered only if some point lies in the
+quarter-disk of radius \(r\) about it, which has probability
+\(1 - e^{-n\pi r^2/4}\); the union bound over the four corners and the
+interior grid, together with the standard inclusion-exclusion of
+Janson, shows that for \(n \pi r^2 = (2 + \varepsilon) \log n\) every
+point of the square is covered with probability tending to \(1\). The
+factor \(2\) (versus \(1\) for connectivity) reflects that coverage
+requires every location to be served, not merely every vertex to be
+connected.
+\end{proof}
+
+\begin{example}
+\label{ch12-ex-coverage}
+The contrast between the two thresholds of this chapter is instructive:
+connectivity needs \(n \pi r^2 \sim \log n\), while coverage needs
+\(n \pi r^2 \sim 2 \log n\). For \(10^6\) points in the unit square,
+connectivity sets in at radius \(r \approx 2.1 \cdot 10^{-3}\),
+coverage at \(r \approx 3.0 \cdot 10^{-3}\).
+\end{example}
+
+\begin{remark}
+The Boolean model and the coverage problem are connected by duality:
+the holes of the Boolean model are the components of the complement,
+and the critical intensity for \emph{percolation of holes} is the
+complementary phase transition of
+Theorem~\ref{ch12-thm-percolation}. The area and number of holes in
+the Boolean model are computable by integral geometry (the formulae of
+Miles), which give the expected area of the union of the disks in
+terms of the intensity and the disk area.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch12-c23-implementation}
+
+The following code implements the elementary experiments of this
+chapter: Poisson process sampling by thinning, connectivity and
+isolation statistics for random geometric graphs, the monotone-chain
+convex hull and its vertex count, and the Boolean-model coverage check.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/hull>
+#include <concepts>
+#include <vector>
+#include <span>
+#include <cmath>
+#include <random>
+#include <algorithm>
+#include <print>
+
+namespace geom {
+namespace stochastic {
+
+// Sample a Poisson process of intensity lambda on the square
+// [0,1]x[0,1]. Uses the count n ~ Poisson(lambda) and then draws
+// n uniform points.
+template <std::floating_point T>
+std::vector<Point<T, 2>> sample_poisson(T lambda,
+                                        std::uint64_t seed) {
+    std::mt19937_64 rng(seed);
+    std::poisson_distribution<int> pois(lambda);
+    std::uniform_real_distribution<T> u(T{0}, T{1});
+    const int n = pois(rng);
+    std::vector<Point<T, 2>> pts;
+    pts.reserve(n);
+    for (int i = 0; i < n; ++i)
+        pts.emplace_back(u(rng), u(rng));
+    return pts;
+}
+
+// Connectivity check of the random geometric graph with radius r.
+// Uses a union-find over the n points.
+template <std::floating_point T>
+bool rgg_connected(std::span<const Point<T, 2>> pts, T r) {
+    const std::size_t n = pts.size();
+    std::vector<int> parent(n);
+    for (std::size_t i = 0; i < n; ++i) parent[i] = static_cast<int>(i);
+    auto find = [&](auto&& self, int x) -> int {
+        if (parent[x] != x) parent[x] = self(self, parent[x]);
+        return parent[x];
+    };
+    auto unite = [&](int a, int b) {
+        parent[find(find, a)] = find(find, b);
+    };
+    const T r2 = r * r;
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = i + 1; j < n; ++j)
+            if ((pts[i] - pts[j]).squared_norm() <= r2)
+                unite(static_cast<int>(i), static_cast<int>(j));
+    const int root = find(find, 0);
+    for (std::size_t i = 1; i < n; ++i)
+        if (find(find, static_cast<int>(i)) != root) return false;
+    return true;
+}
+
+// Number of isolated vertices in the random geometric graph.
+template <std::floating_point T>
+std::size_t isolated_count(std::span<const Point<T, 2>> pts, T r) {
+    const std::size_t n = pts.size();
+    const T r2 = r * r;
+    std::size_t iso = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        bool alone = true;
+        for (std::size_t j = 0; j < n && alone; ++j)
+            if (i != j &&
+                (pts[i] - pts[j]).squared_norm() <= r2)
+                alone = false;
+        if (alone) ++iso;
+    }
+    return iso;
+}
+
+// Empirical vertex count of the convex hull (monotone chain).
+template <std::floating_point T>
+std::size_t hull_vertices(std::vector<Point<T, 2>> pts) {
+    auto hull = convex_hull(std::move(pts));
+    return hull.size();
+}
+
+// Coverage of the unit square by disks of radius r, checked on a
+// fine grid; returns true if every grid point is within r of a
+// point of the configuration.
+template <std::floating_point T>
+bool square_covered(std::span<const Point<T, 2>> pts, T r,
+                    std::size_t grid) {
+    const T step = T{1} / T(grid - 1);
+    const T r2 = r * r;
+    for (std::size_t i = 0; i < grid; ++i)
+        for (std::size_t j = 0; j < grid; ++j) {
+            const Point<T, 2> probe{T(i) * step, T(j) * step};
+            bool ok = false;
+            for (const auto& p : pts)
+                if ((p - probe).squared_norm() <= r2) { ok = true; break; }
+            if (!ok) return false;
+        }
+    return true;
+}
+
+} // namespace stochastic
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The routines above are Monte-Carlo experiment harnesses rather than
+production algorithms: the quadratic connectivity check is suitable
+only for a few thousand points, and coverage is tested on a grid. The
+theory of this chapter is what makes the experiments meaningful:
+Theorem~\ref{ch12-thm-connectivity} predicts connectivity at
+\(r \approx \sqrt{\log n / (\pi n)}\), and the experiments confirm the
+prediction with high probability.
+\end{remark}
+
+\section{Applications}
+\label{ch12-applications}
+
+\begin{itemize}
+\item \textbf{Wireless networks}: the Gilbert model and the
+connectivity threshold (Theorem~\ref{ch12-thm-connectivity}) determine
+the transmission radius needed to keep an ad-hoc network connected; the
+coverage threshold (Theorem~\ref{ch12-thm-coverage}) determines the
+range required for full coverage. These are the classic design
+formulae of Gupta and Kumar.
+\item \textbf{Spatial statistics}: the Poisson process and its Palm
+version underpin the analysis of point pattern data in ecology,
+astronomy, and epidemiology; Campbell's theorem
+(Theorem~\ref{ch12-thm-campbell}) is the basic tool for computing the
+expectations of summary statistics such as Ripley's \(K\)-function.
+\item \textbf{Computational geometry under the average case}: the
+R\'enyi--Sulanke asymptotics (Theorem~\ref{ch12-thm-renyi-sulanke})
+govern the expected size of convex hulls and Delaunay triangulations
+of random inputs, which is why hull algorithms run so fast in practice;
+see Chapter~\ref{chapter-26-convex-hull-computations}.
+\item \textbf{Continuum percolation and materials}: the Boolean model
+and its phase transition model the conductivity of random composites
+and the formation of an infinite cluster of overlapping disks.
+\item \textbf{Replica placement and distributed storage}: coverage
+theory predicts how many servers are needed so that every point of a
+geographic region is within range, and the void probability controls
+the redundancy required for fault tolerance.
+\item \textbf{Neuroscience and biology}: Poisson-process statistics
+model the spatial distribution of synapses and receptors; nearest
+neighbor distributions (Example~\ref{ch12-ex-palm}) are the standard
+goodness-of-fit statistics for spatial point patterns.
+\end{itemize}
+
+\section{Exercises}
+\label{ch12-exercises}
+
+\begin{enumerate}
+\item Prove that a Poisson variable of mean \(\lambda\) conditioned on
+being even... no: prove that conditioning a Poisson process on the
+event \(N(A) = n\) yields \(n\) independent uniform points in \(A\).
+\item Use Campbell's theorem to compute the expected number of pairs of
+points of a Poisson process of intensity \(\lambda\) in
+\(\mathbb{R}^2\) at distance at most \(r\).
+\item Prove that the number of isolated vertices \(I\) of the random
+geometric graph satisfies \(\mathbb{E}[I] = n e^{-n\pi r^2} +
+o(n e^{-n\pi r^2})\) uniformly in the threshold regime of
+Theorem~\ref{ch12-thm-connectivity}, by computing the second moment
+and showing \(\operatorname{Var}(I) = o(\mathbb{E}[I]^2)\).
+\item Show that the longest nearest-neighbor edge among \(n\) uniform
+points in the unit square has length
+\(\sqrt{\log n/(\pi n)} + o(\sqrt{\log n/n})\) almost surely.
+\item Compute the expected number of vertices of the convex hull of
+\(n\) uniform points in a square to first order, using the wedge
+computation of Theorem~\ref{ch12-thm-renyi-sulanke}, and verify the
+\(\frac{2}{3} c(K) \log n\) asymptotics numerically for the square.
+\item Prove that in \(\mathbb{R}^d\), the expected number of hull
+vertices of \(n\) uniform points in a smooth convex body is
+\(\Theta(n^{(d-1)/(d+1)})\), by counting the expected number of caps of
+area \(\Theta(n^{-2/(d+1)})\) along the boundary.
+\item Show that the void probability of the Poisson process, i.e.\ the
+probability that a disk of radius \(r\) contains no point, is
+\(e^{-\lambda \pi r^2}\), and derive the nearest-neighbor distance
+distribution of Example~\ref{ch12-ex-palm}.
+\item Let \(Z_r\) be the Boolean model with intensity \(\lambda\).
+Show that the expected area of \(Z_r \cap [0,1]^2\) is
+\(1 - e^{-\lambda \pi r^2}\).
+\item (Project) Implement `sample_poisson` and `rgg_connected` from
+the listing and estimate the probability of connectivity as a function
+of \(n \pi r^2\) for \(n = 2000\), confirming the sharp threshold at
+\(\log n\).
+\item Prove that the coverage threshold of the unit square is at least
+the connectivity threshold: any radius that covers the square is large
+enough to connect the points, and compare the two constants.
+\end{enumerate}
+
+\section{References}
+\label{ch12-references}
+
+\begin{enumerate}
+\item Bollob\'as, B., Riordan, O. \emph{Percolation}. Cambridge
+University Press, 2006.
+\item Chiu, S. N., Stoyan, D., Kendall, W. S., Mecke, J.
+\emph{Stochastic Geometry and Its Applications}. 3rd ed., Wiley, 2013.
+\item Daley, D. J., Vere-Jones, D. \emph{An Introduction to the Theory
+of Point Processes}. Vols.\ I--II, 2nd ed., Springer, 2003/2008.
+\item Gilbert, E. N. ``Random plane networks.'' \emph{J. SIAM} 9
+(1961): 533--543.
+\item Gupta, P., Kumar, P. R. ``Critical power for asymptotic
+connectivity in wireless networks.'' In \emph{Stochastic Analysis,
+Control, Optimization and Applications}, Birkh\"auser, 1998:
+547--566.
+\item Janson, S. ``Random coverings in several dimensions.''
+\emph{Acta Math.} 156 (1986): 83--118.
+\item Kingman, J. F. C. \emph{Poisson Processes}. Oxford Studies in
+Probability 3, Oxford University Press, 1993.
+\item Meester, R., Roy, R. \emph{Continuum Percolation}. Cambridge
+University Press, 1996.
+\item Miles, R. E. ``On the homogeneous planar Poisson point
+process.'' \emph{Math. Biosci.} 6 (1970): 85--127.
+\item Penrose, M. \emph{Random Geometric Graphs}. Oxford Studies in
+Probability 5, Oxford University Press, 2003.
+\item R\'enyi, A., Sulanke, R. ``\"Uber die konvexe H\"ulle von
+\(n\) zuf\"allig gew\"ahlten Punkten.'' \emph{Z. Wahrsch. Verw. Gebiete}
+2 (1963): 75--84, and part II in 3 (1964): 138--147.
+\item Stoyan, D., Kendall, W. S., Mecke, J. \emph{Stochastic Geometry
+and Its Applications}. 2nd ed., Wiley, 1995.
+
+% End of the References list.
+\end{enumerate}

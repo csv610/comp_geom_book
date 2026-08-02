@@ -1,0 +1,523 @@
+\chapter{Computational Convexity}
+\label{chapter-36-computational-convexity}
+
+\section{Introduction}
+\label{ch36-introduction}
+
+Convexity is the meeting ground of geometry, analysis, optimization,
+and probability. This chapter treats convexity from the point of view of
+computation: how convex bodies are represented, how their metric
+quantities---volume, width, diameter, support functions---are computed
+and approximated, how separation theorems power optimization, and how
+the Brunn--Minkowski theory governs the growth of volumes under
+Minkowski addition. The central algorithmic themes are the
+\emph{oracle model}, in which a convex body is known only through a
+membership or separation oracle and every result must be
+oracle-polynomial; the dichotomy between exact computation, which is
+intractable even for the volume, and randomized approximation, which is
+provably efficient; and the unifying role of the ellipsoid method,
+which shows that optimization and separation are computationally
+equivalent for convex bodies.
+
+\begin{definition}
+A \textbf{convex body} is a compact convex subset of
+\(\mathbb{R}^d\) with nonempty interior. The \textbf{support function}
+of a convex body \(K\) is
+\[
+h_K(u) = \max_{x \in K} x \cdot u,
+\qquad u \in \mathbb{R}^d,
+\]
+the \textbf{width} in direction \(u\) is
+\(w_K(u) = h_K(u) + h_K(-u)\), and the \textbf{diameter} is
+\(\operatorname{diam}(K) = \max_{u : \|u\| = 1} w_K(u)\). The
+\textbf{Hausdorff distance} between two convex bodies is
+\[
+d_H(K, L) = \max\bigl\{ \sup_{x \in K} \operatorname{dist}(x, L),\,
+\sup_{y \in L} \operatorname{dist}(y, K) \bigr\}.
+\]
+\end{definition}
+
+\section{Convex Bodies and their Metrics}
+\label{ch36-bodies}
+
+The support function is a complete representation of a convex body, and
+it turns the convex geometry into functional analysis.
+
+\begin{theorem}[Support functions determine convex bodies]
+\label{ch36-thm-support}
+A compact convex set \(K \subset \mathbb{R}^d\) equals
+\[
+K = \bigcap_{u \in \mathbb{R}^d} \{x : x \cdot u \le h_K(u)\},
+\]
+and two convex bodies with equal support functions are equal.
+\end{theorem}
+
+\begin{proof}
+The inclusion \(K \subseteq \bigcap_u H_u\), where \(H_u = \{x : x \cdot
+u \le h_K(u)\}\), is immediate from the definition of the maximum. For
+the reverse inclusion, take \(x \notin K\). By the separating hyperplane
+theorem (Theorem~\ref{ch36-thm-separation}) there is a vector \(u\) and
+a constant \(c\) with \(x \cdot u > c \ge h_K(u)\)---the second
+inequality because every point of \(K\) has \(u\)-projection at most
+\(h_K(u)\). Hence \(x \notin H_u\), and \(x\) is excluded from the
+intersection. The two bodies with equal support functions are both equal
+to the same intersection.
+\end{proof}
+
+\begin{proposition}
+The Hausdorff distance satisfies
+\[
+d_H(K, L) = \max_{\|u\| = 1} |h_K(u) - h_L(u)|,
+\]
+so the map \(K \mapsto h_K\) embeds the family of convex bodies into
+the space of convex, positively homogeneous functions with the uniform
+norm.
+\end{proposition}
+
+\begin{proof}
+For the upper bound, any \(x \in K\) lies in \(L + \delta B\) with
+\(\delta = d_H(K,L)\), so \(h_K(u) \le h_L(u) + \delta\). The reverse
+inequality is symmetric, giving \(|h_K(u) - h_L(u)| \le d_H(K,L)\). For
+the lower bound, if \(|h_K(u) - h_L(u)| = \delta\) for some unit \(u\),
+then one body contains a point at distance \(\delta\) outside a
+supporting halfspace of the other, so \(d_H(K,L) \ge \delta\).
+\end{proof}
+
+\begin{example}
+For the unit ball \(B\), \(h_B(u) = \|u\|\), and the width in every
+direction is \(2\). For a centered segment of half-length \(1\) along
+the first axis, the width in direction \(u\) is \(2|u_1|\), and the
+diameter is \(2\), realized in the direction of the segment itself.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.75]
+\draw[thick] (0,0)--(2.2,0)--(1.6,1.6)--(0.4,1.8)--cycle;
+\node[below,font=\scriptsize] at (1.1,0) {$A$};
+\draw[thick] (3.4,0)--(4.2,0)--(4.2,1)--(3.4,1)--cycle;
+\node[below,font=\scriptsize] at (3.8,0) {$B$};
+\draw[thick,blue] (6,0)--(8,0)--(8.4,0.8)--(7.8,2)--(6.6,2.4)--(5.8,1.2)--cycle;
+\node[below,font=\scriptsize] at (7,0) {$A \oplus B$};
+\end{tikzpicture}
+\caption{The Minkowski sum \(A \oplus B\) of a pentagon and a unit
+square. The edges of the sum are the edges of the two summands sorted
+by angle, which is the basis of the linear-time algorithm of
+Section~\ref{ch36-c23-implementation}.}
+\label{ch36-fig-sum}
+\end{figure}
+
+\section{Volume Computation}
+\label{ch36-volume}
+
+The volume functional is the most studied invariant of a convex body,
+and its computation exhibits the sharpest known contrast between exact
+and approximate algorithms.
+
+\begin{theorem}[Hardness of exact volume, Dyer--Frieze]
+\label{ch36-thm-volume-hard}
+Computing the volume of a convex polytope given by a system of linear
+inequalities is \#P-hard, even when the polytope is rational and the
+input size is bounded.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Reduce from counting linear extensions. Given a poset
+\(P = ([n], \prec)\), the \textbf{order polytope}
+\[
+O(P) = \{x \in [0,1]^n : x_i \le x_j \text{ for all } i \prec j\}
+\]
+is a rational polytope described by \(O(n^2)\) linear inequalities, and
+a classical volume formula (Stanley) gives
+\[
+\operatorname{vol}(O(P)) = \frac{e(P)}{n!},
+\]
+where \(e(P)\) is the number of linear extensions of \(P\). Counting
+linear extensions is \#P-complete (Brightwell--Winkler), so an exact
+polynomial-time volume algorithm would solve a \#P-complete problem.
+The reduction is tight in the sense that the polytopes involved have
+explicit small rational descriptions.
+\end{proof}
+
+The hardness theorem destroys any hope of exact polynomial-time volume
+computation. The resolution is a randomized approximation scheme.
+
+\begin{theorem}[Volume approximation, Dyer--Frieze--Kannan]
+\label{ch36-thm-fpras}
+For every convex body \(K \subset \mathbb{R}^n\) presented by a
+membership oracle, and every \(\varepsilon, \delta > 0\), there is a
+randomized algorithm that computes a number \(\widehat{V}\) with
+\[
+(1 - \varepsilon)\operatorname{vol}(K) \le \widehat{V} \le
+(1 + \varepsilon)\operatorname{vol}(K)
+\]
+with probability at least \(1 - \delta\), in time polynomial in
+\(n\), \(1/\varepsilon\), \(\log(1/\delta)\), and the input size, assuming
+\(K\) is rounded to be centered and of moderate radius.
+\end{theorem}
+
+\begin{proof}
+(Outline.) The algorithm samples nearly uniformly from \(K\) using a
+multilevel Monte Carlo scheme. Fix concentric expanding bodies
+\(B \subseteq K_0 \subseteq K_1 \subseteq \dots \subseteq K_m = K\),
+with \(K_0 = B\) a ball of known volume and each ratio
+\(\operatorname{vol}(K_{i+1})/\operatorname{vol}(K_i) \le 2\). Then
+\[
+\operatorname{vol}(K) = \operatorname{vol}(B)
+\prod_{i=0}^{m-1} \frac{\operatorname{vol}(K_{i+1})}{\operatorname{vol}(K_i)},
+\]
+and each ratio is estimated by sampling. The sampling uses a Markov
+chain whose states are grid points of a fine lattice inside the body,
+with steps along coordinate directions and acceptance via the
+membership oracle; the crucial estimate (Lovász--Simonovits) bounds the
+conductance of this chain by a polynomial in the dimension and shows
+that \(O(n^2)\) steps suffice to reach near stationarity. The number of
+levels is \(m = O(n \log(nR/r))\), and multiplying the estimates with
+the product bound on relative errors gives the \((1\pm\varepsilon)\)
+guarantee with high probability. The running time is
+\(O(n^4 (1/\varepsilon)^2)\) oracle queries in the standard version.
+\end{proof}
+
+\begin{remark}
+The FPRAS of Theorem~\ref{ch36-thm-fpras} is one of the landmarks of
+geometric computing: it is the first provably polynomial randomized
+algorithm for a problem that is \#P-hard exactly. The constants have
+been improved dramatically---the current best algorithms use hit-and-run
+walks and achieve \(O(n^3 (1/\varepsilon)^2)\)-level complexity---but
+the multilevel-sampling framework remains the conceptual core.
+\end{remark}
+
+\section{Separation, Optimization, and John's Ellipsoid}
+\label{ch36-separation}
+
+Convexity's computational power is concentrated in the separation
+theorems: disjoint convex sets can be strictly separated by a
+hyperplane, and this local fact is equivalent to the global power of
+optimization.
+
+\begin{theorem}[Separating hyperplane]
+\label{ch36-thm-separation}
+Let \(A, B \subset \mathbb{R}^d\) be nonempty disjoint convex sets with
+\(A\) compact. There is a hyperplane strictly separating them: a vector
+\(u \neq 0\) and a constant \(c\) with \(x \cdot u < c < y \cdot u\) for
+all \(x \in A\), \(y \in B\).
+\end{theorem}
+
+\begin{proof}
+The distance function \(\|a - b\|\) attains its minimum on the compact
+set \(A \times B\) (or on the closure of \(B\) intersected with a
+bounded neighborhood of \(A\)); let \((a_0, b_0)\) be a minimizer and
+set \(u = b_0 - a_0 \neq 0\). If some \(a \in A\) satisfied
+\((a - a_0) \cdot u > 0\), then for small \(t > 0\)
+\[
+\|(1-t)a_0 + t a - b_0\|^2 = \|a_0 - b_0\|^2 - 2t(a - a_0)\cdot u +
+O(t^2) < \|a_0 - b_0\|^2,
+\]
+contradicting the minimality, since the convex combination lies in
+\(A\). Hence \((a - a_0)\cdot u \le 0\) for all \(a \in A\). The same
+argument with \(B\) gives \((b - b_0)\cdot u \ge 0\) for all \(b \in B\),
+and the strict separation follows by taking \(c\) between
+\(\max_A x \cdot u = a_0 \cdot u\) and \(\min_B y \cdot u = b_0 \cdot u\).
+\end{proof}
+
+The separation theorem is algorithmically effective: it shows that a
+convex body presented by a \emph{separation oracle} can be optimized
+over, and vice versa, via the ellipsoid method.
+
+\begin{theorem}[Ellipsoid method]
+\label{ch36-thm-ellipsoid}
+Let \(K\) be a convex body in \(\mathbb{R}^d\) contained in the ball of
+radius \(R\), with \(\operatorname{vol}(K) \ge r^d\) for known
+\(r, R\). Given a separation oracle for \(K\), one can decide
+optimization over \(K\)---maximize a linear functional, or find a point
+of \(K\)---in \(O(d^4 \log(R/r))\) oracle calls and polynomial additional
+time.
+\end{theorem}
+
+\begin{proof}
+(Outline.) Maintain an ellipsoid \(E_i\) guaranteed to contain \(K\).
+Query the separation oracle at the center \(c_i\) of \(E_i\). If
+\(c_i \in K\), the optimization is feasible and the objective value is
+bounded by examining supporting halfspaces; otherwise the oracle
+returns a halfspace through \(c_i\) that misses \(K\), and the ellipsoid
+through that cut is recomputed. The volume of the ellipsoid shrinks by
+a factor \(e^{-1/(2d+2)}\) at every step, so after
+\(O(d \log(R/r))\) steps the volume is below \(r^d\) and cannot contain
+\(K\), forcing a feasible point. Each ellipsoid update is a matrix
+operation costing \(O(d^2)\) time, giving the stated bound.
+\end{proof}
+
+The two theorems combine into the rounding result that every convex body
+is not too far from an ellipsoid, a fact used by the volume algorithm.
+
+\begin{theorem}[Löwner--John ellipsoid]
+\label{ch36-thm-john}
+For every centrally symmetric convex body \(K \subset \mathbb{R}^d\)
+there is an ellipsoid \(E\) with
+\(E \subseteq K \subseteq \sqrt{d}\,E\), unique and of maximal volume
+among inscribed ellipsoids. For a general convex body the factor
+\(\sqrt{d}\) is replaced by \(d\).
+\end{theorem}
+
+\begin{proof}
+(Outline.) Existence: among all ellipsoids contained in \(K\) there is
+one of maximal volume by compactness; call it \(E\). If
+\(K \not\subseteq \sqrt{d}\,E\), a contact-point argument (John's
+theorem) shows the contact points of \(K\) with \(E\) lie on a sphere
+in a "balanced" configuration that forces the existence of a slightly
+larger inscribed ellipsoid, a contradiction. The symmetric case is
+proved by applying the general contact-point theorem to the
+normalized contact points. Uniqueness follows from a strict convexity
+argument on the volume functional.
+\end{proof}
+
+\begin{remark}
+John's ellipsoid is the geometric engine behind several algorithmic
+results: it yields the \(O(d \log n)\) approximation factor for the
+maximum-volume inscribed ellipsoid problem, it underlies the rounding
+step of the volume FPRAS (Theorem~\ref{ch36-thm-fpras}), and it is the
+key to Banach space computations in convex optimization.
+\end{remark}
+
+\section{Brunn--Minkowski Theory}
+\label{ch36-brunn-minkowski}
+
+Minkowski addition is the operation behind everything in this chapter,
+and its volume behavior is governed by one inequality.
+
+\begin{definition}
+The \textbf{Minkowski sum} of two sets \(A, B \subseteq \mathbb{R}^d\) is
+\[
+A \oplus B = \{a + b : a \in A,\ b \in B\}.
+\]
+The \(d\)-dimensional volume is written \(\operatorname{vol}_d\).
+\end{definition}
+
+\begin{theorem}[Brunn--Minkowski]
+\label{ch36-thm-brunn}
+For nonempty compact sets \(A, B \subseteq \mathbb{R}^d\),
+\[
+\operatorname{vol}_d(A \oplus B)^{1/d} \ge
+\operatorname{vol}_d(A)^{1/d} + \operatorname{vol}_d(B)^{1/d}.
+\]
+\end{theorem}
+
+\begin{proof}
+(Planar case; the general proof follows the same pattern.) In
+dimension one the inequality reads \(|A + B| \ge |A| + |B|\): after a
+translation, \(A\) and \(B\) are contained in intervals and the sum of
+their lengths is at most the length of the interval \(A+B\) containing
+both. For two boxes with side lengths \(a_1, a_2\) and \(b_1, b_2\), the
+sum is a box of sides \(a_1 + b_1, a_2 + b_2\), and the inequality
+becomes
+\[
+\bigl((a_1 + b_1)(a_2 + b_2)\bigr)^{1/2} \ge
+a_1^{1/2} a_2^{1/2} + b_1^{1/2} b_2^{1/2},
+\]
+which is the classical \((p, q)\)-Minkowski inequality (Hölder) with
+\(p = q = 2\). For a union of axis-parallel boxes the inequality holds
+by a scaling argument: subdividing the two families of boxes into
+congruent small boxes and applying the box case, one obtains the bound
+for the unions up to an additive error that vanishes as the mesh goes
+to zero. Since every compact set can be approximated in measure by
+finite unions of boxes, and since the two sides of the inequality are
+continuous in the Hausdorff metric, the general planar case follows. The
+\(d\)-dimensional statement is proved identically, with Hölder for
+\(p = q = d\).
+\end{proof}
+
+\begin{corollary}
+The volume functional is concave along Minkowski segments: for convex
+bodies \(K, L\) and \(0 \le t \le 1\),
+\[
+\operatorname{vol}_d\bigl((1-t)K \oplus tL\bigr)^{1/d} \ge
+(1-t)\operatorname{vol}_d(K)^{1/d} +
+t\operatorname{vol}_d(L)^{1/d}.
+\]
+\end{corollary}
+
+\begin{proof}
+Apply the theorem to \(A = (1-t)K\) and \(B = tL\), using the scaling
+identity \(\operatorname{vol}_d((1-t)K) = (1-t)^d\operatorname{vol}_d(K)\).
+\end{proof}
+
+\begin{remark}
+The Brunn--Minkowski inequality implies the classical isoperimetric
+inequality, the mixed-volume formulas of the theory of convex bodies,
+and the quantitative stability of volume under perturbations. It is
+also the analytic reason the volume FPRAS of
+Theorem~\ref{ch36-thm-fpras} can use the telescoping product of volume
+ratios: each ratio is bounded by the dimension alone.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch36-c23-implementation}
+
+The following code implements the Minkowski sum of two convex polygons
+in the plane in linear time by merging the edges sorted by direction, as
+illustrated in Figure~\ref{ch36-fig-sum}.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/polygon>
+#include <algorithm>
+#include <cmath>
+#include <concepts>
+#include <limits>
+#include <print>
+#include <utility>
+#include <vector>
+
+namespace geom {
+
+// Minkowski sum A + B of two convex polygons given in counterclockwise
+// order, each starting at its lowest vertex.  Runs in O(n + m).
+template <std::floating_point T>
+polygon<T> minkowski_sum(const polygon<T>& A, const polygon<T>& B) {
+    const auto& P = A.vertices();
+    const auto& Q = B.vertices();
+    std::size_t n = P.size();
+    std::size_t m = Q.size();
+    if (n == 0 || m == 0) return polygon<T>{};
+
+    auto edge = [](const std::vector<Point<T, 2>>& V, std::size_t k) {
+        return V[(k + 1) % V.size()] - V[k];
+    };
+    auto angle = [](const Point<T, 2>& e) {
+        return std::atan2(e.y(), e.x());
+    };
+    const T eps = std::numeric_limits<T>::epsilon();
+
+    std::vector<Point<T, 2>> out;
+    Point<T, 2> cur = P[0] + Q[0];
+    out.push_back(cur);
+
+    std::size_t i = 0, j = 0;
+    auto e1 = edge(P, i);
+    auto e2 = edge(Q, j);
+    while (i < n || j < m) {
+        Point<T, 2> e;
+        if (i >= n)        { e = e2; ++j; }
+        else if (j >= m)   { e = e1; ++i; }
+        else {
+            T a1 = angle(e1), a2 = angle(e2);
+            if      (a1 < a2 - eps) { e = e1; ++i; }
+            else if (a2 < a1 - eps) { e = e2; ++j; }
+            else                    { e = e1 + e2; ++i; ++j; }
+        }
+        cur = cur + e;
+        out.push_back(cur);
+        if (i < n) e1 = edge(P, i);
+        if (j < m) e2 = edge(Q, j);
+    }
+    out.pop_back();               // drop the duplicated starting vertex
+    return polygon<T>{std::move(out)};
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The merge is correct because for counterclockwise convex polygons the
+edge directions are in strictly increasing angular order, so the
+sorted merge of the two edge lists reproduces the boundary of the sum.
+The `cur = cur + e` step is exact in exact arithmetic; with floating
+point, the closing tolerance is the standard robustness concern of
+Chapter~\ref{chapter-45-robust-geometric-computation}.
+\end{remark}
+
+\section{Applications}
+\label{ch36-applications}
+
+\begin{itemize}
+\item \textbf{Optimization:} linear programming over convex bodies is
+solved by the ellipsoid method (Theorem~\ref{ch36-thm-ellipsoid}) in
+oracle-polynomial time, and separation oracles for specialized classes
+yield polynomial algorithms for matching, flow, and scheduling
+problems.
+\item \textbf{Robotics:} the Minkowski sum of a robot and an obstacle is
+the configuration-space obstacle; the linear-time polygon sum of
+Section~\ref{ch36-c23-implementation} is a standard component of
+collision-free motion planning.
+\item \textbf{Statistics and machine learning:} convex hull algorithms
+and support-function computations underpin SVMs, halfspace depth, and
+the geometry of high-dimensional probability.
+\item \textbf{Geometric integration:} the volume algorithms of
+Section~\ref{ch36-volume} are the basis of numerical integration over
+convex domains in Bayesian computation and in the approximate counting
+of linear extensions of posets.
+\item \textbf{Economics and game theory:} the theory of markets and of
+balanced sets is governed by separation theorems; the ellipsoid method
+settled the polynomial-time solvability of market equilibrium problems.
+\item \textbf{Approximation algorithms:} John's ellipsoid
+(Theorem~\ref{ch36-thm-john}) rounds convex relaxations and bounds the
+integrality gap of semi-definite programs.
+\end{itemize}
+
+\section{Exercises}
+\label{ch36-exercises}
+
+\begin{enumerate}
+\item Prove that the support function is positively homogeneous and
+subadditive in its argument, and that every such function is the
+support function of a unique convex body.
+\item Show that \(d_H(K \oplus E, L \oplus E) \le d_H(K, L)\) for
+every convex body \(E\), and deduce the translation-invariance of the
+Hausdorff metric.
+\item Verify the volume formula for the order polytope in the case of
+the two-element chain and the two-element antichain, and relate the
+volume to the number of linear extensions.
+\item Prove the one-dimensional Brunn--Minkowski inequality
+\(|A + B| \ge |A| + |B|\) for compact sets \(A, B \subset \mathbb{R}\).
+\item Show that the isoperimetric inequality in the plane follows from
+Theorem~\ref{ch36-thm-brunn}: a convex body of area \(A\) and perimeter
+\(P\) satisfies \(P^2 \ge 4\pi A\).
+\item Prove that a compact convex set with a nonempty interior is
+determined by the values of its support function on a dense subset of
+the unit sphere.
+\item (Project) Implement the volume FPRAS of
+Theorem~\ref{ch36-thm-fpras} for the unit cube with a grid-walk Markov
+chain, and verify the \((1\pm\varepsilon)\) accuracy empirically for
+\(d = 3\).
+\item Show that the ellipsoid method's volume-shrinkage factor is
+\(e^{-1/(2d+2)}\), and use it to bound the number of iterations in
+Theorem~\ref{ch36-thm-ellipsoid}.
+\item Give the contact-point argument for the Löwner--John ellipsoid in
+the symmetric case, proving that \(K \subseteq \sqrt{d}\,E\).
+\item Compute the Minkowski sum of a triangle and a square by hand
+using the edge-merge rule, and confirm the result matches
+Figure~\ref{ch36-fig-sum}.
+\end{enumerate}
+
+\section{References}
+\label{ch36-references}
+
+\begin{enumerate}
+\item Bronshteyn, E. M., Ivanov, L. D. ``The approximation of convex
+sets by polyhedra.'' \emph{Sibirsk. Mat. Zh.} 16 (1975): 111--117.
+\item Dyer, M., Frieze, A. ``On the complexity of computing the volume
+of a polyhedron.'' \emph{SIAM J. Comput.} 17 (1988): 967--974.
+\item Dyer, M., Frieze, A., Kannan, R. ``A random polynomial-time
+algorithm for approximating the volume of convex bodies.''
+\emph{J. ACM} 38 (1991): 1--17.
+\item Grötschel, M., Lovász, L., Schrijver, A. \emph{Geometric
+Algorithms and Combinatorial Optimization}. Springer, 1988.
+\item John, F. ``Extremum problems with inequalities as subsidiary
+conditions.'' In \emph{Studies and Essays Presented to R. Courant},
+Interscience, 1948, pp. 187--204.
+\item Lovász, L., Simonovits, M. ``Random walks in a convex body and an
+improved volume algorithm.'' \emph{Random Structures Algorithms} 4
+(1993): 359--412.
+\item Matoušek, J. \emph{Lectures on Discrete Geometry}. Springer, 2002.
+\item Rockafellar, R. T. \emph{Convex Analysis}. Princeton University
+Press, 1970.
+\item Schneider, R. \emph{Convex Bodies: The Brunn--Minkowski Theory}.
+2nd ed., Cambridge University Press, 2014.
+\item Stanley, R. P. ``Two poset polytopes.'' \emph{Discrete Comput.
+Geom.} 1 (1986): 9--23.
+\item Vempala, S. ``Recent progress and open problems in algorithmic
+convex geometry.'' In \emph{Proc. 30th IARCS Conf. on Foundations of
+Software Technology and Theoretical Computer Science}, 2010, pp.
+42--64.
+\end{enumerate}

@@ -1,0 +1,530 @@
+\chapter{Collision and Proximity}
+\label{chapter-39-collision-proximity}
+
+\section{Introduction}
+\label{ch39-introduction}
+
+Collision detection asks whether two or more moving objects overlap in
+space or time; proximity computation asks how far apart they are. The
+two questions are the same question at different resolutions: two convex
+bodies are disjoint exactly when their distance is positive, and the
+distance between them is the closest-approach distance in the Minkowski
+difference. This chapter develops the computational geometry of that
+question. We study the separating axis theorem and its algorithmic
+form, the Gilbert--Johnson--Keerthi (GJK) algorithm for distance between
+convex polytopes, bounding volume hierarchies that accelerate exact
+collision queries, the sweep-and-prune and kinetic data structures that
+maintain proximity information under motion, and continuous collision
+detection, in which the collision time itself is computed rather than
+detected by sampling.
+
+\begin{definition}
+Let \(A, B \subset \mathbb{R}^d\) be two objects. They \textbf{collide}
+if \(A \cap B \neq \emptyset\). The \textbf{distance} between them is
+\[
+\operatorname{dist}(A, B) = \inf\{\|a - b\| : a \in A,\ b \in B\},
+\]
+and the \textbf{Minkowski difference} is
+\[
+A \ominus B = \{a - b : a \in A,\ b \in B\}.
+\]
+A collision between \(A\) and \(B\) is exactly the condition
+\(0 \in A \ominus B\), and the distance satisfies
+\(\operatorname{dist}(A, B) = \|0 - (A \ominus B)\|\), the distance from
+the origin to the Minkowski difference.
+\end{definition}
+
+\section{The Separating Axis Theorem}
+\label{ch39-sat}
+
+The separating axis theorem converts the collision question for convex
+sets into a finite family of interval tests, and for polygons and
+polyhedra the family is the set of edge (and face) normals.
+
+\begin{theorem}[Separating axis theorem]
+\label{ch39-thm-sat}
+Two disjoint convex compact sets \(A, B \subset \mathbb{R}^d\) admit a
+hyperplane separating them. Consequently \(A\) and \(B\) are disjoint if
+and only if there is a direction \(u\) for which the orthogonal
+projections of \(A\) and \(B\) onto the line spanned by \(u\) are
+disjoint intervals.
+\end{theorem}
+
+\begin{proof}
+The first assertion is the separating hyperplane theorem
+(Theorem~\ref{ch36-thm-separation}): the pair minimizing the distance
+\((a_0, b_0)\) gives the direction \(u = b_0 - a_0\), and the
+hyperplane through \(a_0\) perpendicular to \(u\) separates the two
+bodies. For the second assertion, if the projections onto some direction
+\(u\) are disjoint intervals, then the hyperplane perpendicular to \(u\)
+separates the bodies, so they are disjoint. Conversely, if the bodies
+are disjoint, the separating hyperplane with normal \(u\) shows the
+projections onto \(u\) are disjoint. The condition is therefore
+necessary and sufficient.
+\end{proof}
+
+For convex polygons the search over all directions collapses to the
+edge normals.
+
+\begin{corollary}[Polygon separating axes]
+\label{ch39-cor-sat-polygons}
+Two convex polygons \(A, B\) in the plane are disjoint if and only if
+for some edge of \(A\) or \(B\), the projections of \(A\) and \(B\) onto
+the normal of that edge are disjoint intervals.
+\end{corollary}
+
+\begin{proof}
+If they intersect, no separating direction exists. If they are disjoint,
+take the separating direction \(u\) of
+Theorem~\ref{ch39-thm-sat} and a closest pair \((a_0, b_0)\) with
+\(a_0 \in A\), \(b_0 \in B\), \(b_0 - a_0 = \lambda u\). The point
+\(a_0\) lies either in the interior of a face of \(A\) or in the
+relative interior of an edge or at a vertex. If \(a_0\) lies in the
+relative interior of an edge \(e\) of \(A\), then the direction
+\(b_0 - a_0\) must be perpendicular to \(e\) (otherwise moving \(a_0\)
+slightly along \(e\) decreases the distance), so the normal of \(e\)
+separates. If \(a_0\) is a vertex, slide the closest pair to an
+incident edge unless \(b_0\) is likewise a vertex, in which case one of
+the two edges incident to the vertices separates after a small
+perturbation of the separating direction. In every case a separating
+axis perpendicular to an edge of \(A\) or \(B\) is found.
+\end{proof}
+
+\begin{example}
+Two axis-aligned squares collide exactly when their \(x\)-intervals and
+their \(y\)-intervals both overlap: the edge normals are the two
+coordinate axes, and the theorem reduces collision detection of boxes
+to four interval comparisons, the basis of the sweep-and-prune method
+of Section~\ref{ch39-sweep}.
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=0.7]
+\draw[thick,fill=black!10] (0,0)--(2,0)--(2.5,1)--(1.5,2)--(0,1)--cycle;
+\node[below,font=\scriptsize] at (1,0) {$A$};
+\draw[thick,fill=black!10] (3.5,0.5)--(5,0.5)--(5,2)--(3.5,2)--cycle;
+\node[below,font=\scriptsize] at (4.25,0.5) {$B$};
+\draw[dashed] (2.9,3.2)--(2.9,-0.6);
+\draw[->,thick] (2.9,2.6)--(4.6,2.6) node[below,font=\scriptsize,pos=0.6] {$u$};
+\node[font=\scriptsize] at (3.9,3.4) {separating axis};
+\end{tikzpicture}
+\caption{Two disjoint convex polygons and a separating axis. The
+projections of \(A\) and \(B\) onto the line spanned by \(u\) are
+disjoint intervals, certifying non-collision by the separating axis
+theorem.}
+\label{ch39-fig-sat}
+\end{figure}
+
+\section{Distance Computation: GJK}
+\label{ch39-gjk}
+
+Distance computation between convex polytopes is the foundation of
+penalty-based and query-based collision handling, and the standard
+algorithm is the GJK method.
+
+\begin{theorem}[Distance through the Minkowski difference]
+\label{ch39-thm-minkowski-distance}
+For convex sets \(A, B\),
+\[
+\operatorname{dist}(A, B) = \operatorname{dist}\!\bigl(0,\, A \ominus
+B\bigr),
+\]
+and the points \(a \in A, b \in B\) attaining the minimum satisfy
+\(a - b = 0\) if the bodies collide.
+\end{theorem}
+
+\begin{proof}
+By definition \(\operatorname{dist}(A,B) = \inf\{\|a-b\| : a \in A,\ b
+\in B\} = \inf\{\|c\| : c \in A \ominus B\} = \operatorname{dist}(0,
+A\ominus B)\). The infimum is attained because convex compact sets and
+the origin have closed distances, and when the distance is zero the
+corresponding difference \(a - b\) is the zero vector, giving a common
+point.
+\end{proof}
+
+\begin{theorem}[GJK convergence]
+\label{ch39-thm-gjk}
+For two convex polytopes in \(\mathbb{R}^d\), the GJK algorithm
+computes the closest point of the Minkowski difference to the origin, and
+hence the distance between the polytopes, in finitely many steps.
+\end{theorem}
+
+\begin{proof}
+(Outline.) GJK maintains a simplex---a set of at most \(d+1\)
+affinely independent points of \(A \ominus B\)---that contains the
+closest point of the polytope's convex hull to the origin among all
+convex hulls of the samples seen so far. In each iteration it computes
+the closest point \(\nu\) of the current simplex to the origin, and
+queries the support function of \(A \ominus B\) in the direction
+\(-\nu\), adding the vertex \(w\) of the difference that minimizes
+\(\nu \cdot w\). If \(w \cdot \nu \ge \|\nu\|^2\), then \(\nu\) is the
+true closest point: any point of \(A \ominus B\) has inner product at
+least \(w \cdot \nu\) with \(\nu\), so the distance from the origin in
+direction \(\nu\) cannot be improved, and the polytope's distance is
+\(\|\nu\|\). Otherwise \(w\) is added and the simplex is reduced to the
+subset whose convex hull still contains the closest point; the distance
+decreases at every iteration, and since a polytope has finitely many
+vertices and support vertices, the algorithm terminates with the exact
+answer. In floating point the strict decrease is replaced by a
+tolerance, and termination is by an \(\varepsilon\)-criterion.
+\end{proof}
+
+\begin{remark}
+The support function of the Minkowski difference is
+\(h_{A \ominus B}(u) = h_A(u) + h_B(-u)\), so GJK never constructs the
+difference explicitly; each iteration costs one support query on \(A\)
+and one on \(B\). For polytopes given by their vertex lists, the support
+query is linear in the number of vertices; for boxes and other highly
+symmetric bodies it is computed in constant time. The convergence of
+Theorem~\ref{ch39-thm-gjk} makes GJK the workhorse of distance and
+penetration-depth computation in physics engines.
+\end{remark}
+
+\section{Bounding Volume Hierarchies}
+\label{ch39-bvh}
+
+Exact collision queries between complex objects are typically decided
+by a two-stage process: a \emph{broad phase} that prunes candidate pairs
+with cheap bounding volumes, and a \emph{narrow phase} that tests the
+survivors exactly (with GJK or triangle-tests). The broad phase is
+organized by a bounding volume hierarchy.
+
+\begin{definition}
+A \textbf{bounding volume hierarchy} (BVH) for a set of \(n\) geometric
+objects is a binary tree whose leaves store the objects and whose
+internal nodes store a bounding volume (an axis-aligned box, a sphere,
+or an oriented box) containing the volumes of the children. It is
+\textbf{balanced} if every leaf has depth \(O(\log n)\).
+\end{definition}
+
+\begin{theorem}[Balanced BVH construction]
+\label{ch39-thm-bvh}
+A balanced BVH for \(n\) objects can be built in \(O(n \log n)\) time,
+uses \(O(n)\) storage, and answers a "find all objects intersecting a
+query region" query in \(O(\log n + k)\) expected time when the query
+region is small relative to the objects, where \(k\) is the number of
+reported objects.
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Build the hierarchy by the standard recursive split: partition
+the objects into two subsets of size \(n/2\) along the longest axis of
+their joint bounding box (or by sorting along a coordinate), build the
+subtrees recursively, and store at each node the bounding box of its
+subtree. Sorting per level costs \(O(n \log n)\) overall by the master
+theorem, and the storage is \(O(n)\) since there are \(2n-1\) nodes. A
+query region \(Q\) descends the tree: at each node, if \(Q\) misses the
+node's bounding volume, the whole subtree is pruned; otherwise both
+children are visited. On a "good" instance---the query region is
+contained in the bounding box of a bounded number of nodes---the search
+follows \(O(\log n)\) nodes before reaching the reported objects, and
+each reported object contributes \(O(1)\) additional work. The expected
+performance claim follows when the objects and query are in a random
+configuration for which the pruning is effective; worst-case instances
+force \(\Theta(n)\) visited nodes, which is unavoidable for a degenerate
+query that meets every object.
+\end{proof}
+
+\begin{remark}
+The narrow phase that follows the broad phase is where the proximity
+algorithms of this chapter enter: pairs of objects whose bounding
+volumes overlap are tested exactly, either by the separating axis test
+(Section~\ref{ch39-sat}) or by GJK distance computation
+(Section~\ref{ch39-gjk}). In practice the broad phase reduces the number
+of exact tests from quadratic to nearly linear, which is why BVHs,
+together with uniform grids and \(k\)-d trees
+(Chapter~\ref{chapter-32-proximity-algorithms}), dominate real-time
+collision pipelines.
+\end{remark}
+
+\section{Sweep and Prune and Kinetic Data Structures}
+\label{ch39-sweep}
+
+When objects move, proximity information must be maintained over time.
+The classical approach is \textbf{sweep and prune}: project every object
+onto the coordinate axes and maintain the sorted order of the
+projections; objects whose intervals overlap on all axes are candidate
+collision pairs. The efficiency rests on the number of "events" at
+which the sorted order changes.
+
+\begin{theorem}[Kinetic sweep-and-prune events]
+\label{ch39-thm-kinetic}
+For \(n\) moving boxes whose motions are described by low-degree
+algebraic functions of time (pseudo-algebraic motions), the number of
+events---changes in the sorted order of the projections onto a fixed
+axis---is \(O(n^2)\), and each event is processed in \(O(\log n)\) time.
+\end{theorem}
+
+\begin{proof}
+For two boxes, the difference of their \(x\)-projection positions is a
+fixed-degree polynomial in \(t\) (the difference of two low-degree
+algebraic functions), which has at most \(O(1)\) real roots; the two
+boxes swap relative order in the \(x\)-sorting exactly at these roots.
+There are \(\binom{n}{2}\) pairs of boxes, each contributing \(O(1)\)
+swaps, for a total of \(O(n^2)\) events. Each swap is an exchange of two
+adjacent elements in a sorted list, maintained by a kinetic tournament
+or a balanced tree, costing \(O(\log n)\) per event. The \(O(n^2)\)
+bound is tight: for \(n\) boxes moving with the same algebraic profile,
+each pair can be made to swap once.
+\end{proof}
+
+\begin{theorem}[Kinetic closest pair, Guibas et al.]
+\label{ch39-thm-kinetic-closest}
+Under pseudo-algebraic motions of bounded degree, the closest pair of a
+set of \(n\) moving points changes at most \(O(n^3)\) times, and the
+kinetic data structure of Guibas, Mitchell, and Sharir maintains the
+closest pair with that many events.
+\end{theorem}
+
+\begin{proof}
+(Outline.) The closest pair can change only when the distances of a
+triple of points satisfy a coincidence: at a change, three points
+\(p, q, r\) have \(d(p,q) = d(p,r)\) becoming the new minimum, or a
+pair's distance crosses the current minimum distance which is itself a
+function of the positions of a bounded number of points. Each of the
+\(\binom{n}{3}\) triples has a bounded number of critical times at which
+two of its pairwise distances cross (the difference of two
+bounded-degree algebraic functions has \(O(1)\) roots), and only at such
+times can the closest pair change. Hence the number of events is
+\(O(n^3)\). The data structure maintains, at every event, the current
+minimum and the certificate (the inequality \(d(p,q) \le d(p,r)\)
+witnessing it), and certifies the configuration between events;
+processing an event costs \(O(\log n)\).
+\end{proof}
+
+\begin{remark}
+The \(O(n^3)\) bound is the analogue, for the closest pair, of the
+quadratic bound for the sorted order: the closest pair is a
+third-order statistic of the configuration, and its kinetic complexity
+is cubic. Both bounds are examples of the general principle that the
+kinetic complexity of a geometric structure is controlled by the
+algebraic degree of the motions and the combinatorial dimension of the
+structure.
+\end{remark}
+
+\section{Continuous Collision Detection}
+\label{ch39-ccd}
+
+Discrete collision detection samples time and can miss a collision
+between samples. Continuous collision detection computes the exact time
+of first contact.
+
+\begin{theorem}[First contact of convex polygons]
+\label{ch39-thm-ccd}
+Let \(A, B\) be convex polygons in the plane moving with constant
+velocities \(v_A, v_B\) during a time interval \([0,1]\). The first
+collision time \(t^*\), if any, can be computed in \(O(n)\) time (and in
+\(O(\log n)\) time after \(O(n)\) preprocessing), where \(n\) is the
+total number of vertices.
+\end{theorem}
+
+\begin{proof}
+Write the relative motion of the Minkowski difference:
+\[
+\bigl(A + t v_A\bigr) \ominus \bigl(B + t v_B\bigr) =
+(A \ominus B) + t(v_A - v_B),
+\]
+since the Minkowski difference of two linearly moving sets moves
+linearly with the difference of the velocities. A collision at time
+\(t\) is exactly \(t(v_A - v_B) \in A \ominus B\), so the first collision
+time is the smallest \(t \in [0,1]\) for which the ray from the origin
+in direction \(v_A - v_B\), scaled by \(t\), meets the convex polygon
+\(A \ominus B\). Computing the intersection of a ray with a convex
+polygon is done by walking the polygon's boundary to find the two
+crossing edges in \(O(n)\) time, or in \(O(\log n)\) time with a
+standard convex-polygon search structure; reading the parameter \(t\)
+off the crossing point gives \(t^*\). The whole computation is exact in
+the algebraic sense, since all quantities are linear in the data, and no
+time sampling is involved.
+\end{proof}
+
+\begin{remark}
+For rotating bodies and for three-dimensional polytopes the same
+reduction holds but the relative motion of the Minkowski difference is
+no longer linear; the first contact time then satisfies a polynomial
+equation of degree equal to the motion's algebraic complexity, and
+continuous collision detection becomes the real algebraic decision
+problem of Chapter~\ref{chapter-37-real-algebraic-geometry}. This is
+why the two chapters are tightly coupled in practice.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch39-c23-implementation}
+
+The following code implements the separating axis test for two convex
+polygons in the plane (Corollary~\ref{ch39-cor-sat-polygons}): project
+both polygons onto every edge normal and test the intervals for
+overlap.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <geom/polygon>
+#include <algorithm>
+#include <cmath>
+#include <concepts>
+#include <print>
+#include <utility>
+#include <vector>
+
+namespace geom {
+
+// Edge normals of a convex polygon given in counterclockwise order.
+template <std::floating_point T>
+std::vector<Point<T, 2>> edge_normals(const Polygon<T>& P) {
+    const auto& V = P.vertices();
+    std::vector<Point<T, 2>> out;
+    for (std::size_t i = 0; i < V.size(); ++i) {
+        Point<T, 2> e = V[(i + 1) % V.size()] - V[i];
+        out.push_back(Point<T, 2>{-e.y(), e.x()});
+    }
+    return out;
+}
+
+// Projection interval of P onto the (not necessarily unit) vector u.
+template <std::floating_point T>
+std::pair<T, T> project(const Polygon<T>& P, const Point<T, 2>& u) {
+    const auto& V = P.vertices();
+    T lo = V[0] * u;
+    T hi = V[0] * u;
+    for (const auto& p : V) {
+        T d = p * u;
+        lo = std::min(lo, d);
+        hi = std::max(hi, d);
+    }
+    return {lo, hi};
+}
+
+// Separating axis test: false means the polygons are disjoint.
+template <std::floating_point T>
+bool intersect(const polygon<T>& A, const polygon<T>& B) {
+    for (const auto& u : edge_normals(A)) {
+        auto [a0, a1] = project(A, u);
+        auto [b0, b1] = project(B, u);
+        if (a1 < b0 || b1 < a0) return false;
+    }
+    for (const auto& u : edge_normals(B)) {
+        auto [a0, a1] = project(A, u);
+        auto [b0, b1] = project(B, u);
+        if (a1 < b0 || b1 < a0) return false;
+    }
+    return true;
+}
+
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The test runs in \(O(n + m)\) time and is exact in exact arithmetic;
+with floating-point coordinates the interval comparisons need the
+tolerance machinery of Chapter~\ref{chapter-45-robust-geometric-computation}.
+GJK (Section~\ref{ch39-gjk}) computes the \emph{distance} as well as
+the collision predicate, and its support queries can be implemented on
+top of the same `polygon` and `point` types.
+\end{remark}
+
+\section{Applications}
+\label{ch39-applications}
+
+\begin{itemize}
+\item \textbf{Video games and physics engines:} broad-phase BVHs and
+sweep-and-prune with narrow-phase GJK are the standard collision
+pipeline of real-time simulation.
+\item \textbf{Robotics:} configuration-space obstacles are Minkowski
+sums of robot and obstacle shapes (Chapter~\ref{chapter-36-computational-convexity}),
+and motion planning queries collision and distance in that space.
+\item \textbf{Computer-aided design:} assembly verification and tool
+path planning detect interferences between solid models with exact
+collision and penetration-depth computations.
+\item \textbf{Animation and virtual reality:} continuous collision
+detection (Theorem~\ref{ch39-thm-ccd}) prevents the tunneling of fast
+moving avatars and cloth through surfaces.
+\item \textbf{Clustering and databases:} the kinetic closest-pair
+structure of Theorem~\ref{ch39-thm-kinetic-closest} maintains the
+nearest pair in dynamic data sets, and proximity queries over moving
+data use the same event-driven framework.
+\item \textbf{Structural biology and molecular simulation:} collision
+and contact queries between protein models and between molecules are
+performed with convex-hull hierarchies built on the algorithms of this
+chapter.
+\end{itemize}
+
+\section{Exercises}
+\label{ch39-exercises}
+
+\begin{enumerate}
+\item Prove Theorem~\ref{ch39-thm-sat} for convex polygons directly by
+showing that if two convex polygons intersect, their projections
+overlap on every edge normal.
+\item Show that two convex polygons with a combined \(n\) vertices can
+be tested for intersection in \(O(n)\) time by
+Corollary~\ref{ch39-cor-sat-polygons}, and that the bound is optimal in
+the worst case.
+\item Prove that the support function of the Minkowski difference
+satisfies \(h_{A \ominus B}(u) = h_A(u) + h_B(-u)\), and use it to
+explain why GJK never materializes the difference.
+\item Show that for two axis-aligned boxes, the separating axis test
+reduces to checking the three coordinate axes, and that the number of
+axes to check for two convex polyhedra in \(\mathbb{R}^3\) is the number
+of face normals plus the number of cross products of edge directions.
+\item (Project) Implement the GJK algorithm of
+Theorem~\ref{ch39-thm-gjk} for convex polygons in the plane, and verify
+the returned distance against the brute-force computation of
+\(\min \|a - b\|\) on random inputs.
+\item Prove that the balanced BVH of Theorem~\ref{ch39-thm-bvh} has
+exactly \(2n-1\) nodes and that its construction cost is
+\(O(n \log n)\), analyzing the per-level sorting explicitly.
+\item Give a set of \(n\) moving points and velocities for which the
+closest pair changes \(\Theta(n^2)\) times, and explain why the
+\(\Theta(n^3)\) bound of Theorem~\ref{ch39-thm-kinetic-closest} is not
+attained by that example.
+\item Prove the event bound of Theorem~\ref{ch39-thm-kinetic} is tight
+by constructing \(n\) boxes whose projections swap \(\Theta(n^2)\)
+times.
+\item Show that the first contact time in
+Theorem~\ref{ch39-thm-ccd} is found by intersecting the ray
+\(t(v_A - v_B)\), \(t \ge 0\), with the boundary of \(A \ominus B\), and
+derive the formula for the crossing parameter \(t\).
+\item Discuss how rotation of the bodies destroys the linearity of the
+Minkowski difference motion, and explain why the resulting first-contact
+equation is a polynomial root-finding problem.
+\end{enumerate}
+
+\section{References}
+\label{ch39-references}
+
+\begin{enumerate}
+\item Ericson, C. \emph{Real-Time Collision Detection}. Morgan
+Kaufmann, 2005.
+\item Gilbert, E. G., Johnson, D. W., Keerthi, S. S. ``A fast procedure
+for computing the distance between complex objects in
+three-dimensional space.'' \emph{IEEE J. Robotics Automation} 4 (1988):
+193--203.
+\item Gottschalk, S., Lin, M. C., Manocha, D. ``OBBTree: a hierarchical
+structure for rapid interference detection.'' In \emph{Proc. ACM
+SIGGRAPH}, 1996, pp. 171--180.
+\item Guibas, L. J., Mitchell, J. S. B., Sharir, M. ``Planar kinetic
+approximate minimum spanning trees.'' In \emph{Proc. ACM Symp. on
+Computational Geometry}, 2006, pp. 210--219.
+\item Guibas, L. J. ``Kinetic data structures: a state of the art
+report.'' In \emph{Proc. 3rd Workshop on the Algorithmic Foundations of
+Robotics}, 1998, pp. 191--209.
+\item Hubbard, P. M. ``Approximating polyhedra with spheres for
+time-critical collision detection.'' \emph{ACM Trans. Graphics} 15
+(1996): 179--210.
+\item Lin, M. C., Manocha, D. ``Collision and proximity queries.'' In
+\emph{Handbook of Discrete and Computational Geometry}, 3rd ed., CRC
+Press, 2017, pp. 1029--1056.
+\item Redon, S., Kheddar, A., Coquillart, S. ``Fast continuous
+collision detection for rigid polyhedra.'' \emph{Proc. IEEE
+International Conference on Robotics and Automation}, 2002.
+\item Teschner, M., Kimmerle, S., Heidelberger, B., Zachmann, G.,
+Raghupathi, L., Fuhrmann, A., Cani, M.-P., Faure, F., Magnenat-Thalmann,
+N., Strasser, W., Volino, P. ``Collision detection for deformable
+objects.'' \emph{Computer Graphics Forum} 24 (2005): 61--81.
+\item van den Bergen, G. \emph{Collision Detection in Interactive 3D
+Environments}. Morgan Kaufmann, 2004.
+\item Weller, R. \emph{New Geometric Data Structures for Collision
+Detection and Haptics}. Springer, 2013.
+\end{enumerate}

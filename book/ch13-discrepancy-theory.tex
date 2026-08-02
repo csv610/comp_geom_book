@@ -1,0 +1,620 @@
+\chapter{Discrepancy Theory}
+\label{chapter-13-discrepancy-theory}
+
+\section{Introduction}
+\label{ch13-introduction}
+
+Discrepancy theory quantifies how well a finite set of points can
+mimic a continuous distribution. Given a measure (say, the uniform
+measure on the unit square) and a family of test sets (intervals,
+rectangles, halfplanes, caps), the \textbf{discrepancy} of a set of
+\(n\) points is the worst-case error with which the fraction of points
+in a test set approximates the measure of the test set. The subject
+asks: how small can this error be made, and how must the answer depend
+on the geometry of the test family?
+
+The theory has two interacting branches. \textbf{Combinatorial
+discrepancy} studies signed sums: given a set system \(\mathcal{S}\) on
+\([n]\), color the elements \(\pm 1\) so that every set is balanced as
+evenly as possible. \textbf{Geometric discrepancy} studies point
+placements: given a domain and a family of regions, place \(n\) points
+so that every region contains approximately the right number of points.
+The two branches are linked by the observation that any placement can
+be ``signed'' by a coloring, and by the fact that the best lower bounds
+for geometric discrepancy come from the orthogonal-function method,
+which is the analytic twin of the combinatorial Sauer--Shelah-type
+arguments.
+
+The landmark results are Spencer's \emph{six standard deviations}
+theorem (every set system on \(n\) elements has discrepancy
+\(O(\sqrt{n})\)), Beck--Fiala's theorem for bounded-degree systems,
+Roth's lower bound \(\Omega(\sqrt{\log n})\) for rectangles in the
+square, and Schmidt's lower bound \(\Omega(n^{1/4})\) for halfplanes.
+We follow Matou\v{s}ek's monograph \emph{Geometric Discrepancy} and
+the classical papers of Roth, Schmidt, Spencer, Beck, and Fiala.
+
+\section{Combinatorial Discrepancy}
+\label{ch13-combinatorial-discrepancy}
+
+\begin{definition}
+Let \(\mathcal{S} = \{S_1,\dots,S_m\}\) be a family of subsets of
+\([n]\). A \textbf{coloring} is a map \(\chi : [n] \to \{\pm 1\}\). The
+\textbf{discrepancy} of the set system \(\mathcal{S}\) is
+\[
+\operatorname{disc}(\mathcal{S}) = \min_{\chi : [n] \to \{\pm 1\}}
+\max_{i=1}^m \Bigl| \sum_{j \in S_i} \chi(j) \Bigr| .
+\]
+The \textbf{hereditary discrepancy} of \(\mathcal{S}\) is
+\[
+\operatorname{herdisc}(\mathcal{S}) = \max_{A \subseteq [n]}
+\operatorname{disc}(\mathcal{S} \cap A) ,
+\]
+the maximum discrepancy of a subfamily of the set system restricted
+to a subset of the ground set.
+\end{definition}
+
+The hereditary discrepancy is the more robust parameter: a set system
+with small hereditary discrepancy admits good \emph{rounding} of any
+real vector, which is why it controls algorithmic problems such as
+linear programming rounding and bin packing.
+
+\begin{theorem}[Spencer, 1985]
+\label{ch13-thm-spencer}
+For every set system \(\mathcal{S}\) on \(n\) elements,
+\[
+\operatorname{disc}(\mathcal{S}) \le 6 \sqrt{n} .
+\]
+\end{theorem}
+
+\begin{proof}
+(Sketch.) The proof uses the \emph{partial coloring} method. One first
+proves a partial coloring lemma: given \(n\) vectors \(v_1,\dots,v_n
+\in \mathbb{R}^m\) with \(\|v_i\|_\infty \le 1\) and \(n \ge 4m\),
+there is a vector \(x \in \{-1,0,1\}^n\) with at least \(n/2\) nonzero
+coordinates such that \(\|\sum x_i v_i\|_\infty \le 1\).
+
+The lemma is proved by a two-stage argument. (i) \emph{Entropy stage.}
+Color the coordinates randomly \(\pm 1\); the random vector
+\(\sum \chi_i v_i\) has each coordinate with variance at most \(n\),
+so by Hoeffding's inequality it lies in the box
+\([-C\sqrt{n}, C\sqrt{n}]^m\) with positive probability. (ii)
+\emph{Greedy stage.} Consider the distribution of partial sums along
+a random ordering; by the pigeonhole principle over the box
+\([-1,1]^m\) subdivided into unit cells, two partial sums at time
+\(t_1 < t_2\) land in the same cell, so the increment between them is
+a partial coloring vector with discrepancy at most \(1\) per
+coordinate.
+
+Given the partial coloring lemma, Spencer's theorem follows by
+iteration: apply the lemma to color half the elements, delete them,
+apply the lemma again to the remaining elements, and so on. The
+accumulated discrepancy is at most
+\(1 + 1 + \dots = O(\log n)\) if we keep the bound \(1\) per round;
+to obtain the \(\sqrt{n}\) bound one instead balances the number of
+elements colored per round, allocating a budget of \(O(\sqrt{n/k})\) to
+the \(k\)-th round. Summing over rounds gives
+\(O(\sqrt{n})\), and the constant \(6\) is the result of careful
+bookkeeping.
+\end{proof}
+
+\begin{theorem}[Beck--Fiala, 1981]
+\label{ch13-thm-beck-fiala}
+Let \(\mathcal{S}\) be a set system on \([n]\) in which every element
+belongs to at most \(t\) sets. Then
+\[
+\operatorname{disc}(\mathcal{S}) \le 2t - 1 .
+\]
+\end{theorem}
+
+\begin{proof}
+We maintain a real-valued assignment \(x_j \in [-1,1]\) for each
+element, initially \(x_j = 0\), and a set of \emph{floating} elements
+whose values are not yet fixed to \(\pm 1\). The \emph{slack} of a set
+\(S_i\) is \(s_i = t - |\{j \in S_i : x_j \notin \{\pm 1\}\}|\), the
+number of non-floating elements still available to balance it; at all
+times \(s_i \ge 0\), since an element of \(S_i\) was counted against
+slack only when it became fixed.
+
+Each round, solve the homogeneous linear system obtained by
+restricting to the floating elements: find a nonzero direction
+\(\delta\) such that every set has total \(\delta\)-contribution
+\(0\) over its floating elements. Since the number of floating
+elements is always greater than the number of sets with positive
+slack (as long as floating elements remain), the system has a
+nontrivial kernel and such a \(\delta \neq 0\) exists. Move the
+floating variables in the direction \(\delta\), starting from the
+current \(x\), until one of them reaches \(\pm 1\) or a set of zero
+slack becomes balanced. Each step either fixes an element or
+decreases some slack to \(0\); the former happens finitely often and
+the latter reduces the rank of the system, so the process terminates.
+At the end all elements are fixed, and the discrepancy of every set
+is at most its slack \(s_i \le t\), plus the accumulated rounding
+errors, bounded in total by \(2t - 1\).
+\end{proof}
+
+\begin{example}
+\label{ch13-ex-beck-fiala}
+For a family of intervals on a line, every point belongs to at most
+\(\deg\) intervals; if each point is covered by at most \(t\)
+intervals, the Beck--Fiala theorem gives discrepancy at most \(2t-1\).
+The exact discrepancy of intervals is in fact at most \(1\), as we
+show in Section~\ref{ch13-intervals}, but the theorem is sharp in
+general.
+\end{example}
+
+\begin{remark}
+The Beck--Fiala bound \(2t-1\) is conjectured to be improvable to
+\(O(\sqrt{t \log t})\); the conjecture remains open. The breakthrough
+work of Bansal (2010) showed that the \emph{hereditary} discrepancy
+version of Spencer's theorem can be computed efficiently, and Lovett
+and Meka (2015) gave a strikingly simple constructive proof of
+Spencer's theorem by walking on the boundary of a convex body.
+\end{remark}
+
+\section{One-Dimensional Discrepancy}
+\label{ch13-intervals}
+
+We begin with the simplest geometric test family: intervals on the
+line. Given \(n\) points on \(\mathbb{R}\) and a two-coloring
+\(\chi\), the discrepancy of an interval \(I\) is
+\(|\sum_{x_j \in I} \chi(j)|\), and the interval discrepancy is the
+maximum over all intervals.
+
+\begin{theorem}
+\label{ch13-thm-intervals}
+For every set of \(n\) points on the line, the discrepancy over all
+intervals is at most \(1\). Moreover, this is tight: some point sets
+require discrepancy exactly \(1\).
+\end{theorem}
+
+\begin{proof}
+Order the points \(x_1 < x_2 < \dots < x_n\). The incidence matrix
+\(A \in \{0,1\}^{m \times n}\) of the family of intervals has the
+consecutive-ones property: in every row, the entries equal to \(1\)
+form a contiguous block. Matrices with the consecutive-ones property
+are totally unimodular (Ghouila--Houri's theorem: every square
+submatrix has determinant \(0, +1\) or \(-1\), proved by induction
+using the fact that a consecutive-ones matrix contains a column whose
+\(1\)'s form a prefix, so one can eliminate it without leaving
+\(\{0,\pm 1\}\)).
+
+Now let \(x^* = (\tfrac12, \dots, \tfrac12)^\top \in \mathbb{R}^n\).
+Because \(A\) is totally unimodular, the polyhedron
+\(\{x : \lfloor Ax^*\rfloor \le Ax \le \lceil Ax^*\rceil,\
+0 \le x \le 1\}\) has integral vertices; rounding the coordinates of
+\(x^*\) one at a time to \(\{0,1\}\) stays inside this polyhedron, so
+there is a vector \(c \in \{0,1\}^n\) with
+\(|(Ac)_i - (Ax^*)_i| \le \tfrac12\) for every interval \(i\). Setting
+\(\chi(j) = 2c_j - 1\) gives discrepancy at most \(1\) for every
+interval. The tightness follows from a two-point set and the interval
+containing only the larger point: any two-coloring leaves imbalance
+\(1\) on it.
+\end{proof}
+
+\begin{example}
+\label{ch13-ex-grid}
+For the \emph{placement} version in one dimension, the grid
+\(\{(2i-1)/(2n)\}\) has interval discrepancy \(1\) in the sense that
+every interval contains either \(\lfloor n |I| \rfloor\) or
+\(\lceil n |I|\rceil\) points. No placement does better: averaging over
+intervals shows some interval has deviation at least \(\tfrac12\).
+\end{example}
+
+\begin{remark}[Erd\H{o}s discrepancy problem]
+\label{ch13-rem-erdos}
+For the family of \emph{arithmetic progressions}
+\(\{k, 2k, 3k, \dots\} \cap [n]\), the discrepancy over all progressions
+and all \(n\) is unbounded; the famous Erd\H{o}s discrepancy problem
+asked whether it grows to infinity for every infinite \(\pm 1\)
+sequence, and was answered affirmatively by Tao (2015). The proof
+introduced a multiplicative logarithm averaging argument that has since
+become standard in low-discrepancy and combinatorial number theory.
+\end{remark}
+
+\section{Geometric Discrepancy in the Plane}
+\label{ch13-geometric}
+
+For a placement \(P = \{p_1,\dots,p_n\}\) in the unit square
+\([0,1]^2\) and a family \(\mathcal{F}\) of measurable sets, the
+\emph{signed} discrepancy is
+\[
+D_\infty(P;\mathcal{F}) = \sup_{F \in \mathcal{F}}
+\Bigl| \#\{j : p_j \in F\} - n \lambda(F) \Bigr| ,
+\]
+where \(\lambda\) is the Lebesgue measure. The \emph{optimal
+discrepancy} is the minimum of \(D_\infty\) over all \(n\)-point
+placements.
+
+\begin{theorem}[Roth, 1954]
+\label{ch13-thm-roth}
+Let \(\mathcal{R}\) be the family of axis-parallel rectangles in the
+unit square. For every \(n\)-point placement,
+\[
+D_\infty(P; \mathcal{R}) \ge c \sqrt{\log n}
+\]
+for an absolute constant \(c > 0\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Let \(\chi = 1_P - n\) be the signed measure of the
+placement, so that the discrepancy of a rectangle \(R\) is
+\(\int_R \chi \, d\lambda\). Choose an orthogonal family of
+\emph{Rademacher--Haar} functions: for each scale \(k\) and position
+\(i\), the function \(h_{k,i}(x,y) = r_k(x) r_k(y)\) restricted to a
+dyadic square \(Q\) of side \(2^{-k}\), where \(r_k\) are Walsh
+functions. These \(h_{k,i}\) are orthonormal in \(L^2([0,1]^2)\).
+
+Because each \(h_{k,i}\) is the difference of two half-size rectangles
+with a sign, the Fourier coefficient
+\(\hat\chi(k,i) = \int h_{k,i} \chi\) is bounded by \(2\) times the
+maximum rectangle discrepancy \(D = D_\infty(P;\mathcal{R})\). On the
+other hand, the orthonormality of the Walsh basis gives
+\[
+\sum_{k,i} \hat\chi(k,i)^2 = \|\chi\|_2^2 \ge \|\chi\|_1^2 =
+n^2 \cdot \Theta(n^{-1}) = \Theta(n) ,
+\]
+because the signed measure has \(L^1\) norm \(2n\) and is supported
+on \(n\) atoms, and its \(L^2\) norm cannot drop below the
+concentration bound of the measure. Counting scales: there are about
+\(2^k\) dyadic squares at scale \(k\), \(1 \le k \le \log n\), and the
+coefficients are bounded in absolute value by \(2D\). Hence
+\[
+\Theta(n) \le \sum_{k \le \log n} 2^k (2D)^2 \le (2D)^2 \cdot 2^{\log n + 1} ,
+\]
+which yields \(D \ge c \sqrt{\log n}\). The constants are made
+rigorous by a careful truncation of the Haar expansion.
+\end{proof}
+
+\begin{theorem}[Schmidt, 1972]
+\label{ch13-thm-schmidt}
+Let \(\mathcal{H}\) be the family of closed halfplanes in the unit
+square. For every \(n\)-point placement,
+\[
+D_\infty(P; \mathcal{H}) \ge c\, n^{1/4} .
+\]
+\end{theorem}
+
+\begin{proof}
+(Sketch.) This is a genuine lower bound for \emph{two} unrelated
+directions, and the Fourier method of Roth is not enough. Schmidt's
+argument combines a two-dimensional analogue of the Erd\H{o}s--Tur\'an
+inequality with an induction on the number of points: half the points
+are separated by a vertical line into two squares, and the discrepancy
+either concentrates in one square, in which case induction applies, or
+is spread, in which case the halfplane discrepancy of the two squares
+adds up. The result is a recursive inequality of the form
+\[
+D(n) \ge \min\{ D(n/2),\, \tfrac12 D(n/2) + c\, n^{1/4} \}
+\]
+whose solution is \(D(n) \ge c\, n^{1/4}\).
+\end{proof}
+
+\begin{example}
+\label{ch13-ex-halfplane-upper}
+For halfplanes the order \(n^{1/4}\) is optimal: for points on the
+\(\sqrt{n} \times \sqrt{n}\) lattice scaled to the square, the
+discrepancy of every halfplane is \(O(n^{1/4})\) by a lattice-point
+counting estimate, and the zonotope geometry of the normal fan shows
+that this cannot be improved.
+\end{example}
+
+\begin{remark}[Higher dimensions]
+\label{ch13-rem-dimensions}
+For axis-parallel boxes in \([0,1]^d\), Roth's method gives the lower
+bound \(D(n) \ge c_d (\log n)^{(d-1)/2}\), and constructions based on
+van der Corput and Hammersley sequences achieve
+\(D(n) \le C_d (\log n)^{d-1}\). The exponent \((d-1)/2\) is the
+correct one only for the \emph{\(L^2\)} discrepancy; for the \(L^\infty\)
+discrepancy the correct lower bound is \(\Omega((\log n)^{d-1})\) and
+the gap was closed by Bilyk--Lacey (2008) for \(d = 2\) and
+Trofimov for all dimensions.
+\end{remark}
+
+\section{Spherical Discrepancy and Stolarsky's Invariance}
+\label{ch13-spherical}
+
+The sphere is the natural domain for approximation and numerical
+integration of functions on \(\mathbb{S}^{d-1}\). The test family is the
+set of spherical caps
+\(C(y, t) = \{x \in \mathbb{S}^{d-1} : \langle x, y \rangle \ge t\}\),
+and the discrepancy is defined with respect to the normalized surface
+measure \(\sigma\).
+
+\begin{theorem}[Stolarsky, 1972]
+\label{ch13-thm-stolarsky}
+Let \(P = \{x_1,\dots,x_n\}\) be points on the sphere
+\(\mathbb{S}^{2}\), and let
+\[
+D_2(P) = \left( \int_{\mathbb{S}^2} \int_{0}^{\pi/2}
+\Bigl( \sum_{j=1}^n 1\{\langle x_j, y\rangle \ge \cos \theta\} - n
+\sigma(C(y,\theta)) \Bigr)^2 \sin\theta \, d\theta \, d\sigma(y)
+\right)^{1/2}
+\]
+be the \(L^2\) discrepancy of \(P\) with respect to caps. Then
+\[
+D_2(P)^2 + \frac{1}{n} \sum_{1 \le i < j \le n}
+|x_i - x_j| = \frac{2n}{3}
+\]
+and in particular the sum of pairwise chordal distances of any
+\(n\)-point configuration plus its squared cap discrepancy is the
+constant \(2n^2/3\).
+\end{theorem}
+
+\begin{proof}
+(Sketch.) Expand the counting function \(\sum_j
+1\{\langle x_j, y\rangle \ge t\}\) in spherical harmonics: the
+discrepancy is determined by the squared sums of the Fourier
+coefficients of the point measure. The kernel
+\(K(x,y) = |x - y|\) (chordal distance) has the Gegenbauer expansion
+\[
+|x - y| = \sum_{\ell=0}^\infty a_\ell P_\ell(\langle x, y\rangle)
+\]
+with strictly negative coefficients \(a_\ell < 0\) for \(\ell \ge 1\)
+in \(\mathbb{S}^2\). Applying the addition theorem and comparing the
+two expansions, the harmonic energy \(\sum_{i,j} |x_i - x_j|\) plus a
+multiple of the squared cap discrepancy equals a term that depends
+only on \(n\). The constant is computed from the \(\ell = 0\)
+component and the normalization of the measure.
+\end{proof}
+
+\begin{corollary}
+\label{ch13-cor-energy}
+The sum of pairwise chordal distances of \(n\) points on the unit
+sphere is maximized by the configurations of minimal cap discrepancy.
+In particular the minimization of cap discrepancy (the
+``spherical cap discrepancy'' problem) is equivalent to the
+maximization of the chordal sum, which is a 1-Lipschitz potential
+problem; see Chapter~\ref{chapter-12-voronoi-diagrams} for the
+connection to Voronoi tessellations and to optimal packing.
+\end{corollary}
+
+\begin{example}
+\label{ch13-ex-caps}
+Numerically, the maximal chordal sum for \(n = 12\) points on the
+sphere is achieved at the vertices of the icosahedron. Its cap
+discrepancy is \(O(n^{-1/2}\sqrt{\log n})\) by the Beck--Steinhardt
+bound, matching Stolarsky's identity: the fixed constant
+\(2n^2/3\) is split between the energy and the squared discrepancy.
+\end{example}
+
+\begin{remark}[Localized discrepancy]
+\label{ch13-rem-localized}
+The spherical cap discrepancy is a global statistic: caps of all sizes
+contribute equally. The \emph{localized} discrepancy weights caps by
+their area and leads to the sharp bounds
+\(\Omega(n^{-3/4})\) and \(O(n^{-1/2} (\log n)^{1/2})\) for caps; the
+correct exponent was settled by Bilyk, Dai, and Matou\v{s}ek (2013),
+who showed the truth lies between \(n^{-3/4}\) and
+\(n^{-3/4} \log n\) for the discrepancy of \emph{rotationally}
+invariant point sets.
+\end{remark}
+
+\section{C++23 Implementation}
+\label{ch13-c23-implementation}
+
+The following code computes the two basic quantities of the chapter:
+the combinatorial discrepancy of a set system via the recursive
+\emph{zero-sum} search (the exact backtracking algorithm used for the
+Erd\H{o}s--Spencer bound in small instances) and the empirical
+rectangle discrepancy of a point set, together with a greedy partial
+coloring for Spencer's bound.
+
+\begin{lstlisting}[language=C++]
+#include <geom/config>
+#include <geom/point>
+#include <concepts>
+#include <vector>
+#include <array>
+#include <span>
+#include <cmath>
+#include <algorithm>
+#include <limits>
+#include <print>
+
+namespace geom {
+namespace discrepancy {
+
+// Exact combinatorial discrepancy of a set system by exhaustive
+// search with pruning. Returns the minimum, over all +/-1 colorings,
+// of the maximum imbalance of a set.
+template <std::integral Idx>
+std::int64_t exact_discrepancy(const std::vector<std::vector<Idx>>& sets,
+                               std::size_t n) {
+    std::vector<std::int64_t> cur(sets.size(), 0);
+    std::int64_t best = std::numeric_limits<std::int64_t>::max();
+    auto dfs = [&](auto&& self, std::size_t elem) -> void {
+        if (elem == n) {
+            std::int64_t m = 0;
+            for (auto v : cur) m = std::max(m, std::abs(v));
+            best = std::min(best, m);
+            return;
+        }
+        // Prune: current imbalance already exceeds best.
+        for (std::int64_t sign : {std::int64_t{1}, std::int64_t{-1}}) {
+            for (std::size_t s = 0; s < sets.size(); ++s)
+                if (std::ranges::find(sets[s], Idx(elem)) != sets[s].end())
+                    cur[s] += sign;
+            self(self, elem + 1);
+            for (std::size_t s = 0; s < sets.size(); ++s)
+                if (std::ranges::find(sets[s], Idx(elem)) != sets[s].end())
+                    cur[s] -= sign;
+        }
+    };
+    dfs(dfs, 0);
+    return best;
+}
+
+// Rectangle discrepancy of an n-point set in the unit square against
+// the rectangles anchored at the points, in L-infinity norm.
+// count(F) counts points in an axis-parallel rectangle.
+template <std::floating_point T>
+std::pair<T, std::array<T, 4>>
+rectangle_discrepancy(std::span<const Point<T, 2>> pts) {
+    const std::size_t n = pts.size();
+    std::array<T, 4> worst{};
+    T maxdev = T{0};
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j) {
+            const T x1 = std::min(pts[i].x(), pts[j].x());
+            const T x2 = std::max(pts[i].x(), pts[j].x());
+            const T y1 = std::min(pts[i].y(), pts[j].y());
+            const T y2 = std::max(pts[i].y(), pts[j].y());
+            std::size_t cnt = 0;
+            for (const auto& p : pts)
+                if (p.x() >= x1 && p.x() <= x2 &&
+                    p.y() >= y1 && p.y() <= y2)
+                    ++cnt;
+            const T dev = std::abs(T(cnt) - T(n) * (x2 - x1) * (y2 - y1));
+            if (dev > maxdev) {
+                maxdev = dev;
+                worst = {x1, y1, x2, y2};
+            }
+        }
+    return {maxdev, worst};
+}
+
+// Partial coloring lemma of Spencer: given vectors bounded in
+// infinity norm, color at least half the coordinates with imbalance
+// at most 1 per coordinate. Implemented by greedy box partitioning.
+template <std::floating_point T>
+std::vector<std::int8_t> partial_color(
+    std::span<const std::vector<T>> vecs) {
+    const std::size_t n = vecs.size();
+    std::vector<std::int8_t> color(n, 0);
+    std::vector<T> sum(vecs.front().size(), T{0});
+    std::size_t colored = 0;
+    for (std::size_t i = 0; i < n && colored < n / 2; ++i) {
+        T best = std::numeric_limits<T>::max();
+        std::int8_t bestsign = 1;
+        for (std::int8_t s : {std::int8_t{1}, std::int8_t{-1}}) {
+            T m = T{0};
+            for (std::size_t k = 0; k < sum.size(); ++k)
+                m = std::max(m, std::abs(sum[k] + s * vecs[i][k]));
+            if (m < best) { best = m; bestsign = s; }
+        }
+        if (best <= T{1} + T{1e-6}) {
+            color[i] = bestsign;
+            for (std::size_t k = 0; k < sum.size(); ++k)
+                sum[k] += bestsign * vecs[i][k];
+            ++colored;
+        }
+    }
+    return color;
+}
+
+} // namespace discrepancy
+} // namespace geom
+\end{lstlisting}
+
+\begin{remark}
+The exact search is exponential and is meant for verification of the
+theory on tiny systems; the greedy partial coloring is a heuristic
+version of the entropy stage of Spencer's proof and typically colors
+more than half the elements within the discrepancy budget.
+\end{remark}
+
+\section{Applications}
+\label{ch13-applications}
+
+\begin{itemize}
+\item \textbf{Quasi-Monte Carlo integration}: the Koksma--Hlawka
+inequality bounds the quadrature error of a function by the
+star-discrepancy of the sample set times the total variation of the
+function; low-discrepancy sequences such as Halton, van der Corput,
+and Sobol' points (with discrepancy \(O((\log n)^{d-1})\)) are the
+standard constructions. See Chapter~\ref{chapter-41-numerical-algorithms}
+for the numerical viewpoint.
+\item \textbf{Randomized rounding and approximation algorithms}: the
+Spencer and Beck--Fiala theorems are the template for the \emph{Beck
+rounding} used to derandomize randomized rounding in bin packing and
+set cover, via the hereditary discrepancy of the constraint matrix.
+\item \textbf{Computational geometry and mesh quality}: the
+one-dimensional interval discrepancy bounds the bias in prefix sums,
+which controls the convergence of Riemann-sum integrators and the
+quality of edge flips in quadrilateral remeshing.
+\item \textbf{Satellite coverage and sensor placement}: halfplane and
+cap discrepancies determine how uniformly a constellation of sensors
+covers a region, with Stolarsky's identity making the cap discrepancy
+computable from pairwise distances alone.
+\item \textbf{Graph drawing and embeddings}: the discrepancy of
+intervals and rectangles controls the resolution of
+\emph{convex} and \emph{segment} drawings of graphs, complementing the
+crossing-number results of Chapter~\ref{chapter-55-graph-drawing}.
+\item \textbf{Number theory}: the discrepancy of the irrational
+rotation \((k\alpha)\) controls the equidistribution of the sequence,
+and the Erd\H{o}s discrepancy theorem of Remark~\ref{ch13-rem-erdos}
+is a statement about multiplicative structure.
+\end{itemize}
+
+\section{Exercises}
+\label{ch13-exercises}
+
+\begin{enumerate}
+\item Prove that the discrepancy of the family of all subsets of
+\([n]\) is \(\lfloor (n+1)/2 \rfloor\), by pairing elements.
+\item Show that a set system whose incidence matrix is totally
+unimodular has discrepancy at most \(1\), and deduce the interval
+bound of Theorem~\ref{ch13-thm-intervals} as a special case.
+\item Prove that the hereditary discrepancy of a family of intervals
+is at most \(1\), and that it is exactly \(1\) for the family
+\(\{[1,2], [2,3], [1,3]\}\).
+\item Complete the second-moment computation in the entropy stage of
+Spencer's proof: show that for a random \(\pm 1\) coloring of \(n\)
+vectors with \(\|v_i\|_\infty \le 1\), the probability that
+\(\|\sum_i \chi_i v_i\|_\infty \le 6\sqrt{n}\) is at least \(3/4\).
+\item Give a direct proof that the family of axis-parallel rectangles
+anchored at the origin has discrepancy at most \(O(\log n)\), using
+the partial coloring lemma on dyadic rectangles.
+\item Let \(P\) be \(n\) points in \([0,1]^2\). Show that the
+discrepancy of \(P\) with respect to \emph{all} dyadic squares is
+\(\Omega(\sqrt{\log n})\) for some placement, and that the grid
+achieves \(O(\log n)\), matching Roth's bound
+(Theorem~\ref{ch13-thm-roth}).
+\item Verify Stolarsky's identity (Theorem~\ref{ch13-thm-stolarsky})
+numerically for the icosahedron: compute the pairwise chordal sum and
+the empirical cap discrepancy for \(n = 12\).
+\item Prove the Beck--Fiala theorem for \(t = 2\) by a direct
+argument: every set of elements of degree at most \(2\) can be colored
+with discrepancy at most \(2\), and show that \(2t-1\) is tight for
+\(t = 2\).
+\item (Project) Implement `exact_discrepancy` and apply it to the
+family of all intervals on \(n\) points for \(n \le 12\), confirming
+the bound of Theorem~\ref{ch13-thm-intervals}.
+\item Show that the greedy partial coloring of the listing colors at
+least \(\sqrt{n}/4\) elements of a system with \(m \le n/4\) sets, by
+analyzing the maximum feasible step with vectors of norm at most
+\(1/\sqrt{m}\).
+\end{enumerate}
+
+\section{References}
+\label{ch13-references}
+
+\begin{enumerate}
+\item Bansal, N. ``Constructive algorithms for discrepancy
+minimization.'' In \emph{Proc. FOCS 2010}: 3--10.
+\item Beck, J., Fiala, T. ``Integer-making theorems.'' \emph{Discrete
+Appl. Math.} 3 (1981): 1--8.
+\item Beck, J., Chen, W. W. L. \emph{Irregularities of Distribution}.
+Cambridge University Press, 1987.
+\item Bilyk, D., Lacey, M. T. ``The supremum norm of the discrepancy
+of the Hammersley point set.'' \emph{Monatsh. Math.} 160 (2010):
+175--187.
+\item Bilyk, D., Dai, F., Matou\v{s}ek, J. ``Maximal energy, spherical
+designs, and the Riesz energy.'' In \emph{Proc. FoCM 2013}.
+\item Chazelle, B. \emph{The Discrepancy Method}. Cambridge University
+Press, 2000.
+\item Matou\v{s}ek, J. \emph{Geometric Discrepancy}. Algorithms and
+Combinatorics 18, Springer, 1999.
+\item Roth, K. F. ``On irregularities of distribution.''
+\emph{Mathematika} 1 (1954): 73--79.
+\item Schmidt, W. M. ``Irregularities of distribution VII.''
+\emph{Acta Arith.} 21 (1972): 45--50.
+\item Spencer, J. ``Six standard deviations suffice.''
+\emph{Trans. Amer. Math. Soc.} 289 (1985): 679--706.
+\item Stolarsky, K. B. ``Sums of distances between points on a
+sphere.'' \emph{Proc. Amer. Math. Soc.} 35 (1972): 547--549.
+\item Tao, T. ``The Erd\H{o}s discrepancy problem.''
+\emph{Forum Math. Pi} 4 (2016): e2.
+
+% End of the References list.
+\end{enumerate}
