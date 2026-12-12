@@ -189,7 +189,7 @@ interior point.}
 \end{figure}
 
 \subsection{Realizability and Universality}
-\label{realizability}
+\label{ch1-realizability}
 
 \begin{definition}
 An order type (or chirotope) is \textbf{realizable} if it is the
@@ -240,7 +240,7 @@ An oriented matroid abstracts the sign patterns of determinants, just as
 an ordinary matroid abstracts linear dependence.
 
 \subsection{Axiomatics}
-\label{axiomatics}
+\label{ch1-axiomatics}
 
 \begin{definition}[Chirotope axioms]
 A function \(\chi : [n]^r \to \{-1,0,+1\}\) is a \textbf{chirotope of
@@ -346,7 +346,7 @@ containing \(P\). The faces of the convex hull form a polytope. Three
 classical theorems describe the fine structure of convex hulls.
 
 \begin{theorem}[Carathéodory]
-\label{thm:caratheodory}
+\label{ch1-thm-caratheodory}
 Let \(p \in \mathbb{R}^d\) and \(X \subseteq \mathbb{R}^d\). If
 \(p \in \operatorname{conv}(X)\), then \(p \in
 \operatorname{conv}(X_0)\) for some subset \(X_0 \subseteq X\) with
@@ -370,7 +370,7 @@ a representation with fewer terms, contradicting minimality. Hence
 \end{proof}
 
 \begin{theorem}[Radon]
-\label{thm:radon}
+\label{ch1-thm-radon}
 Every set of \(d+2\) points in \(\mathbb{R}^d\) can be partitioned into
 two disjoint subsets whose convex hulls intersect.
 \end{theorem}
@@ -396,7 +396,7 @@ or two against two (a \emph{2--2 partition}), and it detects exactly
 whether a point lies inside the triangle of the others.
 
 \begin{theorem}[Helly]
-\label{thm:helly}
+\label{ch1-thm-helly}
 Let \(\mathcal{F}\) be a finite family of convex sets in
 \(\mathbb{R}^d\). If every \(d+1\) members of \(\mathcal{F}\) have a
 common point, then all members of \(\mathcal{F}\) have a common point.
@@ -409,7 +409,7 @@ trivial for \(m \le d+1\). Assume it holds for \(m\) and consider
 \(\mathcal{F}_i = \mathcal{F}\setminus\{C_i\}\) has a common point,
 say \(p_i \in \bigcap_{j \neq i} C_j\). If some \(p_i\) lies in \(C_i\),
 we are done. Otherwise, choose \(d+2\) of the \(p_i\), say
-\(p_1,\dots,p_{d+2}\); by Radon's theorem (Theorem~\ref{thm:radon})
+\(p_1,\dots,p_{d+2}\); by Radon's theorem (Theorem~\ref{ch1-thm-radon})
 there is a partition into two sets \(A, B\) with
 \(\operatorname{conv}(A) \cap \operatorname{conv}(B) \neq \emptyset\).
 But every point of \(A \subseteq \{p_i\}\), hence every point of
@@ -576,7 +576,7 @@ The following code implements the elementary objects of this chapter:
 exact orientation tests via determinants, the monotone-chain convex
 hull, and a chirotope-based order-type comparison.
 
-```c++
+\begin{lstlisting}[language=C++]
 #include <geom/core/point.h>
 #include <geom/core/vector.h>
 #include <geom/core/matrix.h>
@@ -684,7 +684,7 @@ public:
 };
 
 } // namespace geom
-```
+\end{lstlisting}
 
 \begin{remark}
 The code above is illustrative; the exact determinant, matrix, and

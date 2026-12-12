@@ -190,7 +190,7 @@ where \(A_{i_j}\) denotes the \(i_j\)-th column of \(A\).
 \section{C++23 Implementation}
 \label{ch6-c23-implementation}
 
-```c++
+\begin{lstlisting}[language=C++]
 #include <geom/core/point.h>
 #include <geom/core/vector.h>
 #include <geom/robust/exact_predicates.h>
@@ -246,7 +246,7 @@ public:
         return it != values_.end() ? it->second : sign::ZERO;
     }
 
-    // Grassmann--Plücker verification for 3-term relations
+    // Grassmann--Plucker verification for 3-term relations
     bool satisfies_grassmann_pluecker(std::span<const Idx> elements) const {
         constexpr int R = Rank;
         const auto& elems = *elements.data();
@@ -275,7 +275,7 @@ struct covector {
     std::map<Idx, sign> signs;
     int rank;
 
-    // Composition (A, B) -> A ∘ B  (relaxation)
+    // Composition (A, B) -> A * B  (relaxation)
     friend covector operator*(const covector& a, const covector& b) {
         covector result{a};
         for (auto& [i, s] : result.signs) {
@@ -335,11 +335,11 @@ public:
         return true;
     }
 
-    // Realizability check via oriented matroid programming (when rank ≤ 3)
+    // Realizability check via oriented matroid programming (when rank <= 3)
     std::expected<bool, std::string> is_realizable() const {
         if (rank_ > 3)
             return std::unexpected("Realizability undecidable for rank > 3 in general");
-        // For rank ≤ 3, check via oriented matroid programming
+        // For rank <= 3, check via oriented matroid programming
         return true;
     }
 
@@ -348,7 +348,7 @@ public:
 };
 
 } // namespace geom::om
-```
+\end{lstlisting}
 
 \section{Applications}
 \label{ch6-applications}

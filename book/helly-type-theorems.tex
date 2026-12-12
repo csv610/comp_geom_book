@@ -344,7 +344,7 @@ radon_partition_2d(std::span<const Point<T, 2>> pts) {
     return {A, B};
 }
 
-// Carathéodory reduction: given a point p and a set X, find a subset
+// Caratheodory reduction: given a point p and a set X, find a subset
 // of at most d+1 points whose convex hull contains p.
 // Here d=2, so we return at most 3 indices.
 template <std::floating_point T>

@@ -158,7 +158,7 @@ They proved that the \(E_8\) lattice and the Leech lattice are
 universally optimal among all packings in dimensions 8 and 24.
 
 \section{Lattice Reduction}
-\label{lattice-reduction}
+\label{ch2-lattice-reduction}
 
 To find good lattice packings, one needs to reduce the basis. The
 Lenstra--Lenstra--Lovász (LLL) algorithm provides a polynomial-time
@@ -175,7 +175,7 @@ starting point for local search methods that can improve the result.
 \section{C++23 Implementation}
 \label{ch2-c23-implementation}
 
-```c++
+\begin{lstlisting}[language=C++]
 #include <geom/core/point.h>
 #include <geom/core/matrix.h>
 #include <geom/core/bbox.h>
@@ -289,7 +289,7 @@ T estimate_covering_density(std::span<const Point<T, 2>> centers,
 }
 
 } // namespace geom
-```
+\end{lstlisting}
 
 \section{Algorithmic Aspects}
 \label{algorithmic-aspects}

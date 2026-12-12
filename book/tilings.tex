@@ -366,7 +366,7 @@ std::vector<Polygon2d> voronoi_cells(
             auto mid = (sites[i] + sites[j]) / 2.0;
             auto normal = sites[j] - sites[i];
 
-            // Half-plane: points p where (p - mid) · normal <= 0
+            // Half-plane: points p where (p - mid) * normal <= 0
             // Keep the side containing sites[i]
             auto bisector = std::vector<Point2d>{
                 mid + Point2d{-normal.y(), normal.x()},
